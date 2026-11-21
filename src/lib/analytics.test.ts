@@ -21,8 +21,16 @@ describe("sanitizeUrl", () => {
     expect(sanitizeUrl(`${site}/?x=1#topo`)).toBe(`${site}/`);
   });
 
+  it("troca o username também nas rotas do Beatback e limpa parâmetros do B2B", () => {
+    expect(sanitizeUrl(`${site}/beatback/u/luaulp`)).toBe(`${site}/beatback/u/[perfil]`);
+    expect(sanitizeUrl(`${site}/en/beatback/u/ana`)).toBe(`${site}/en/beatback/u/[perfil]`);
+    expect(sanitizeUrl(`${site}/es/beatback/u/ana?slide=3`)).toBe(`${site}/es/beatback/u/[perfil]`);
+    expect(sanitizeUrl(`${site}/beatback/b2b?a=luaulp&b=ana`)).toBe(`${site}/beatback/b2b`);
+  });
+
   it("mantém as outras páginas", () => {
     expect(sanitizeUrl(`${site}/privacidade`)).toBe(`${site}/privacidade`);
+    expect(sanitizeUrl(`${site}/beatback`)).toBe(`${site}/beatback`);
   });
 
   it("endereço inválido não é enviado", () => {

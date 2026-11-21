@@ -1,0 +1,107 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { BeatbackExperience } from "@/components/beatback/BeatbackExperience";
+import { ErrorState } from "@/components/ErrorState";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { LogoLink } from "@/components/Logo";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { VinylLoader } from "@/components/VinylLoader";
+import { OG_LOCALE } from "@/i18n/config";
+import { getI18n } from "@/i18n/server";
+import { validateUsername } from "@/lib/lastfm/validate";
+
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/[lang]/beatback/u/[username]">): Promise<Metadata> {
+  const username = validateUsername(safeDecode((await params).username));
+  const { lang, t } = await getI18n();
+  const title = username.ok ? t.beatback.meta.userTitle(username.value) : t.beatback.meta.title;
+  const description = username.ok ? t.beatback.meta.userDescription(username.value) : t.beatback.meta.description;
+  const ogUrl = `/og/beatback/${lang}`;
+  return {
+    title,
+    description,
+    openGraph: {
+      title: `${title} · sulco`,
+      description,
+      locale: OG_LOCALE[lang],
+      type: "website",
+      images: [{ url: ogUrl, width: 1200, height: 630, alt: t.beatback.og.alt }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} · sulco`,
+      description,
+      images: [{ url: ogUrl, alt: t.beatback.og.alt }],
+    },
+    // Páginas de perfil nunca entram em buscadores (privacidade do username).
+    robots: { index: false, follow: true },
+  };
+}
+
+/** Página do Beatback 2026 de um perfil do Last.fm (Stories interativos + áudio de 30 s). */
+export default function BeatbackUserPage({ params }: PageProps<"/[lang]/beatback/u/[username]">) {
+  return (
+    <main id="conteudo" className="flex w-full flex-1 flex-col">
+      <header className="border-b border-rule">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <LogoLink />
+            <BeatbackBadge />
+          </div>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <LanguageSwitcher />
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-3 py-4 sm:px-6">
+        <Suspense
+          fallback={
+            <div className="flex flex-1 items-center justify-center py-12">
+              <VinylLoader size="lg" />
+            </div>
+          }
+        >
+          <BeatbackProfile params={params} />
+        </Suspense>
+      </div>
+    </main>
+  );
+}
+
+async function BeatbackBadge() {
+  const { href } = await getI18n();
+  return (
+    <Link
+      href={href("/beatback")}
+      className="rounded-full border border-line bg-card px-2.5 py-0.5 font-mono text-[11px] font-medium text-terra-text transition hover:border-line-strong"
+    >
+      beatback 2026
+    </Link>
+  );
+}
+
+async function BeatbackProfile({ params }: Pick<PageProps<"/[lang]/beatback/u/[username]">, "params">) {
+  const { username: rawUsername } = await params;
+  const decoded = safeDecode(rawUsername);
+  const valid = validateUsername(decoded);
+  if (!valid.ok) {
+    return (
+      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center py-8">
+        <ErrorState code="BAD_REQUEST" username={decoded} />
+      </div>
+    );
+  }
+  return <BeatbackExperience key={valid.value} username={valid.value} />;
+}

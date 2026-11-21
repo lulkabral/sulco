@@ -56,6 +56,14 @@
   --animate-record: vinyl-spin 2.1s linear infinite;
   --animate-breathe: breathe 4.8s ease-in-out infinite;
   --animate-blob: blob 8s ease-in-out infinite;
+  /* Coreografia editorial dos capítulos do Beatback 2026 (respeita prefers-reduced-motion). */
+  --animate-story-next: story-next 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-story-prev: story-prev 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-beat-up: beat-up 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-vinyl-peek: vinyl-peek 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-tower-drop: tower-drop 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-bar-rise: bar-rise 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-eq-wave: eq-wave 0.9s ease-in-out infinite;
 
   @keyframes marquee {
     from {
@@ -138,6 +146,73 @@
     }
     to {
       transform: scaleX(1);
+    }
+  }
+  @keyframes story-next {
+    from {
+      opacity: 0;
+      transform: translateX(20px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes story-prev {
+    from {
+      opacity: 0;
+      transform: translateX(-20px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes beat-up {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes vinyl-peek {
+    from {
+      opacity: 0;
+      transform: translateX(-28px) scale(0.92);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes tower-drop {
+    from {
+      opacity: 0;
+      transform: translateY(-10px) scaleX(0.9);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes bar-rise {
+    from {
+      transform: scaleY(0);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+  @keyframes eq-wave {
+    0%,
+    100% {
+      transform: scaleY(0.32);
+    }
+    50% {
+      transform: scaleY(1);
     }
   }
 }

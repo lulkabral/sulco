@@ -4,6 +4,7 @@ import {
   MAX_YEAR_RANGE_SECONDS,
   validateAlbumName,
   validateArtistName,
+  validateChartLimit,
   validateLimit,
   validatePage,
   validateRange,
@@ -155,3 +156,17 @@ describe("validateAlbumName", () => {
     expect(validateAlbumName("").ok).toBe(false);
   });
 });
+
+describe("validateChartLimit", () => {
+  it("padrão 50, aceita até 200", () => {
+    expect(validateChartLimit(null)).toEqual({ ok: true, value: 50 });
+    expect(validateChartLimit("")).toEqual({ ok: true, value: 50 });
+    expect(validateChartLimit("1")).toEqual({ ok: true, value: 1 });
+    expect(validateChartLimit("200")).toEqual({ ok: true, value: 200 });
+  });
+
+  it.each(["0", "201", "-5", "abc", "12.5"])("recusa %s", (raw) => {
+    expect(validateChartLimit(raw).ok).toBe(false);
+  });
+});
+

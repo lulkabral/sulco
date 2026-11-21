@@ -16,8 +16,8 @@ export function sanitizeUrl(url: string): string | null {
   } catch {
     return null;
   }
-  const profile = /^(\/(?:pt|en|es))?\/u\/./.exec(parsed.pathname);
-  const path = profile ? `${profile[1] ?? ""}/u/[perfil]` : parsed.pathname;
+  const profile = /^(\/(?:pt|en|es))?(\/beatback)?\/u\/./.exec(parsed.pathname);
+  const path = profile ? `${profile[1] ?? ""}${profile[2] ?? ""}/u/[perfil]` : parsed.pathname;
   return `${parsed.origin}${path}`;
 }
 

@@ -1,3 +1,4 @@
+import { HomeBeatbackBanner } from "@/components/beatback/HomeBeatbackBanner";
 import { HomeHero } from "@/components/HomeHero";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { LogoLink } from "@/components/Logo";
@@ -28,6 +29,8 @@ export default async function Home() {
           </div>
         </div>
       </header>
+
+      <HomeBeatbackBanner />
 
       <HomeHero covers={covers} caption={caption} />
     </main>

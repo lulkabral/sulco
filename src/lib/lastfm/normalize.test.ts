@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  countChartItems,
   normalizeAlbumCover,
+  normalizeAlbumTrackCount,
+  normalizeArtistStats,
   normalizeTrackCover,
   normalizeChartTracks,
   normalizeTrackDuration,
@@ -382,3 +385,42 @@ describe("normalizeArtistTopCover", () => {
     expect(normalizeArtistTopCover(null)).toBeNull();
   });
 });
+
+describe("normalizeAlbumTrackCount", () => {
+  it("conta a lista de faixas e trata faixa única como objeto", () => {
+    expect(
+      normalizeAlbumTrackCount({ album: { tracks: { track: [{ name: "A" }, { name: "B" }, { name: "C" }] } } }),
+    ).toBe(3);
+    expect(normalizeAlbumTrackCount({ album: { tracks: { track: { name: "Única" } } } })).toBe(1);
+  });
+
+  it("sem faixas ou resposta vazia: null", () => {
+    expect(normalizeAlbumTrackCount({ album: { tracks: { track: [] } } })).toBeNull();
+    expect(normalizeAlbumTrackCount({})).toBeNull();
+    expect(normalizeAlbumTrackCount(null)).toBeNull();
+  });
+});
+
+describe("normalizeArtistStats", () => {
+  it("extrai listeners e playcount numéricos mesmo vindos como texto", () => {
+    const raw = { artist: { name: "ROSALÍA", stats: { listeners: "1963711", playcount: "204000000" } } };
+    expect(normalizeArtistStats(raw)).toEqual({ listeners: 1963711, playcount: 204000000 });
+  });
+
+  it("zera para null quando ausente ou zero", () => {
+    expect(normalizeArtistStats({ artist: { stats: { listeners: "0", playcount: "" } } })).toEqual({
+      listeners: null,
+      playcount: null,
+    });
+    expect(normalizeArtistStats(null)).toEqual({ listeners: null, playcount: null });
+  });
+});
+
+describe("countChartItems", () => {
+  it("conta todos os itens do gráfico antes do corte", () => {
+    const full = normalizeChart("artists", weeklyArtistsRaw, 50).length;
+    expect(countChartItems("artists", weeklyArtistsRaw)).toBe(full);
+    expect(countChartItems("artists", {})).toBe(0);
+  });
+});
+

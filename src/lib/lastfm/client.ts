@@ -9,8 +9,11 @@ import { parseShowcase } from "@/lib/showcase";
 import { rankTrendingAlbums, type TrendingCover } from "@/lib/trending";
 import { LastfmError, mapLastfmError } from "./errors";
 import {
+  countChartItems,
   getLastfmErrorNumber,
   normalizeAlbumCover,
+  normalizeAlbumTrackCount,
+  normalizeArtistStats,
   normalizeTrackCover,
   normalizeTrackDuration,
   normalizeTrackAlbum,
@@ -47,6 +50,7 @@ const ALLOWED_METHODS = [
   "user.getTopAlbums",
   "user.getTopTracks",
   "user.getRecentTracks",
+  "artist.getInfo",
   "artist.getTopTags",
   "artist.getTopAlbums",
   "tag.getInfo",
@@ -313,26 +317,70 @@ const CHART_LIMIT = 50;
  * com `from`/`to` livres (não documentado, mas testado: a soma bate com o total de
  * scrobbles; ver docs/LASTFM.md). Intervalo encerrado fica 1 dia em cache.
  */
-export async function getChart(username: string, type: TopType, from: number, to: number): Promise<ChartResponse> {
+export async function getChart(
+  username: string,
+  type: TopType,
+  from: number,
+  to: number,
+  limit = CHART_LIMIT,
+): Promise<ChartResponse> {
   const closed = isClosedRange(to, Date.now() / 1000);
   const raw = await callLastfm(
     CHART_METHODS[type],
     { user: username, from: String(from), to: String(to) },
     closed ? "day" : "short",
   );
-  return { type, from, to, items: normalizeChart(type, raw, CHART_LIMIT), totalPlays: sumChartPlays(type, raw) };
+  return {
+    type,
+    from,
+    to,
+    items: normalizeChart(type, raw, limit),
+    totalPlays: sumChartPlays(type, raw),
+    totalItems: countChartItems(type, raw),
+  };
 }
 
 /**
- * Capa de um álbum (`album.getInfo`), com cache de 30 dias. Álbum que o Last.fm não
- * conhece (erro 6) devolve null em vez de erro.
+ * Capa e contagem de faixas de um álbum (`album.getInfo`), com cache de 30 dias.
+ * Álbum que o Last.fm não conhece (erro 6) devolve tudo null em vez de erro.
  */
-export async function getAlbumCover(artist: string, album: string): Promise<string | null> {
+export async function getAlbumInfo(
+  artist: string,
+  album: string,
+): Promise<{ imageUrl: string | null; trackCount: number | null }> {
   try {
     const raw = await callLastfm("album.getInfo", { artist, album, autocorrect: "1" }, "month");
-    return normalizeAlbumCover(raw);
+    return {
+      imageUrl: normalizeAlbumCover(raw),
+      trackCount: normalizeAlbumTrackCount(raw),
+    };
   } catch (err) {
-    if (err instanceof LastfmError && err.code === "USER_NOT_FOUND") return null;
+    if (err instanceof LastfmError && err.code === "USER_NOT_FOUND") {
+      return { imageUrl: null, trackCount: null };
+    }
+    throw err;
+  }
+}
+
+/** Capa de um álbum (`album.getInfo`), reaproveitando o mesmo cache de 30 dias. */
+export async function getAlbumCover(artist: string, album: string): Promise<string | null> {
+  return (await getAlbumInfo(artist, album)).imageUrl;
+}
+
+/**
+ * Alcance global de um artista (`artist.getInfo`: ouvintes e plays no Last.fm),
+ * com cache de 30 dias compartilhado entre todos os usuários.
+ */
+export async function getArtistStats(
+  artist: string,
+): Promise<{ listeners: number | null; playcount: number | null }> {
+  try {
+    const raw = await callLastfm("artist.getInfo", { artist, autocorrect: "1" }, "month");
+    return normalizeArtistStats(raw);
+  } catch (err) {
+    if (err instanceof LastfmError && err.code === "USER_NOT_FOUND") {
+      return { listeners: null, playcount: null };
+    }
     throw err;
   }
 }

@@ -110,4 +110,21 @@ export type ChartResponse = {
   items: TopItem[];
   /** Soma dos plays da lista INTEIRA (antes do corte). Nos artistas, é o total de scrobbles. */
   totalPlays: number;
+  /** Quantidade total de itens distintos na lista INTEIRA (antes do corte). */
+  totalItems: number;
+};
+
+/** Alcance global de um artista (`artist.getInfo`). */
+export type ArtistStatsResponse = {
+  artist: string;
+  listeners: number | null;
+  playcount: number | null;
+};
+
+/** Capa e total de faixas de um álbum (`album.getInfo`). */
+export type AlbumInfoResponse = {
+  artist: string;
+  album: string;
+  imageUrl: string | null;
+  trackCount: number | null;
 };

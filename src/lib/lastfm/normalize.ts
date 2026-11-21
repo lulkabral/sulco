@@ -233,6 +233,23 @@ export function normalizeAlbumCover(raw: unknown): string | null {
   return pickImage(obj(obj(raw).album).image);
 }
 
+/** Número de faixas de um álbum em `album.getInfo`, ou null se a lista não vier. */
+export function normalizeAlbumTrackCount(raw: unknown): number | null {
+  const tracks = toArray(obj(obj(obj(raw).album).tracks).track).filter(isObj);
+  return tracks.length > 0 ? tracks.length : null;
+}
+
+/** Estatísticas globais de um artista (`artist.getInfo`: ouvintes e total de reproduções). */
+export function normalizeArtistStats(raw: unknown): { listeners: number | null; playcount: number | null } {
+  const stats = obj(obj(obj(raw).artist).stats);
+  const listeners = num(stats.listeners);
+  const playcount = num(stats.playcount);
+  return {
+    listeners: listeners > 0 ? listeners : null,
+    playcount: playcount > 0 ? playcount : null,
+  };
+}
+
 /**
  * Capa do álbum mais popular de um artista (`artist.getTopAlbums`): a primeira que tiver
  * imagem de verdade (não a estrela), ou null.
@@ -280,4 +297,10 @@ export function sumChartPlays(type: TopType, raw: unknown): number {
   return toArray(obj(obj(raw)[keys.root])[keys.item])
     .filter(isObj)
     .reduce((sum: number, item) => sum + num(item.playcount), 0);
+}
+
+/** Quantidade de itens distintos no gráfico inteiro (antes do corte). */
+export function countChartItems(type: TopType, raw: unknown): number {
+  const keys = CHART_KEYS[type];
+  return toArray(obj(obj(raw)[keys.root])[keys.item]).filter(isObj).length;
 }
