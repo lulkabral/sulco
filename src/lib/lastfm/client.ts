@@ -3,7 +3,7 @@
 import "server-only";
 
 import { cacheLife } from "next/cache";
-import { computeCheckedGenres, looksLikeGenre, mapWithLimit, type Genre } from "@/lib/genres";
+import { computeCheckedGenres, computeTopGenres, looksLikeGenre, mapWithLimit, type Genre } from "@/lib/genres";
 import vitrine from "@/data/vitrine.json";
 import { parseShowcase } from "@/lib/showcase";
 import { rankTrendingAlbums, type TrendingCover } from "@/lib/trending";
@@ -267,6 +267,28 @@ export async function getTopGenres(
   return computeCheckedGenres(
     artists.map((a, i) => ({ ...a, tags: tags[i] ?? [] })),
     isGenreTag,
+  );
+}
+
+/**
+ * Versão rápida para comparar gêneros com o período anterior: reaproveita o cache de 7 dias
+ * das tags dos artistas e ordena em memória sem chamadas extras de `tag.getInfo`.
+ */
+export async function getQuickTopGenres(
+  artists: { name: string; playcount: number }[],
+  limit: number,
+): Promise<Genre[] | null> {
+  const tags = await mapWithLimit(artists, TAGS_CONCURRENCY, async (artist) => {
+    try {
+      return (await getArtistTags(artist.name)).tags;
+    } catch {
+      return null;
+    }
+  });
+  if (artists.length > 0 && tags.every((t) => t === null)) return null;
+  return computeTopGenres(
+    artists.map((a, i) => ({ ...a, tags: tags[i] ?? [] })),
+    limit,
   );
 }
 
