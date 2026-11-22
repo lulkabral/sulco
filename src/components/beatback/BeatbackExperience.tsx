@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ErrorState } from "@/components/ErrorState";
 import { VinylLoader } from "@/components/VinylLoader";
 import { useI18n } from "@/i18n/client";
 import type { BeatbackCardId } from "@/lib/beatback/cards";
+import { storyScenesFor } from "@/lib/beatback/story-scenes";
 import {
   BeatbackLoadError,
   loadBeatback,
@@ -20,7 +21,7 @@ import { hexAlpha } from "@/lib/recap/helpers";
 import type { Rgb } from "@/lib/recap/palettes";
 import { sampleCoverRgb } from "@/lib/vinyl-color";
 import { BeatbackCardExporter } from "./BeatbackCardExporter";
-import { activeSlidesFor, BeatbackSlideView, SCENE_THEMES, type BeatbackSlideId } from "./BeatbackSlides";
+import { BeatbackStory } from "./BeatbackStory";
 import { BeatbackUsernameForm } from "./BeatbackUsernameForm";
 import { SplatterVinyl } from "./SplatterVinyl";
 import { usePreviewAudio } from "./usePreviewAudio";
@@ -30,26 +31,14 @@ const DEFAULT_PALETTE: YearPaletteProfile = {
   swatches: ["#E8A13A", "#B83E16", "#3D84FF"],
 };
 
-/** Duração confortável de cada capítulo no auto-avanço (a cena final nunca avança sozinha). */
-const SLIDE_DURATION_MS = 8500;
-/** Segurar o dedo por mais de 180 ms pausa a história sem disparar troca de slide ao soltar. */
-const HOLD_THRESHOLD_MS = 180;
-
-function cardForSlide(slideId: BeatbackSlideId | undefined): BeatbackCardId {
-  if (slideId === "stack" || slideId === "quarters" || slideId === "dna") return slideId;
-  if (slideId === "atmosphere" || slideId === "album") return "pressing";
-  return "backsleeve";
-}
-
 type Props = {
   username: string;
 };
 
 /**
- * Experiência cinematográfica do Beatback 2026:
- * - Arco narrativo de 8 cenas com troca suave de clima cromático (700 ms)
- * - Áudio real de 30 s com crossfade DJ de dois pratos
- * - Barrinha de progresso viva com auto-avanço, pausa ao segurar o dedo e controle manual completo
+ * Experiência do Beatback 2026: carrega os dados, mostra o convite de 1 toque (libera o áudio
+ * no celular) e abre os Stories em tela cheia (BeatbackStory), com áudio real de 30 s e crossfade.
+ * O estúdio de cartões (1620 x 2880) abre por cima e volta para a mesma cena.
  */
 export function BeatbackExperience({ username }: Props) {
   const { t, href } = useI18n();
@@ -60,10 +49,6 @@ export function BeatbackExperience({ username }: Props) {
   const [palette, setPalette] = useState<YearPaletteProfile>(DEFAULT_PALETTE);
   const [started, setStarted] = useState(false);
   const [slideIndex, setSlideIndex] = useState(0);
-  const [direction, setDirection] = useState<"next" | "prev">("next");
-  const [paused, setPaused] = useState(false);
-  const [holding, setHolding] = useState(false);
-  const [slideProgress, setSlideProgress] = useState(0);
   const [exportCard, setExportCard] = useState<BeatbackCardId | null>(null);
 
   // Carrega todos os dados do Beatback no navegador (respeitando teto de 3–4 chamadas simultâneas).
@@ -111,159 +96,35 @@ export function BeatbackExperience({ username }: Props) {
     };
   }, [data]);
 
-  const slides = useMemo(() => (data && !data.empty ? activeSlidesFor(data) : []), [data]);
-  const totalSlides = slides.length;
-  const safeIndex = Math.min(slideIndex, Math.max(0, totalSlides - 1));
-  const currentSlideId = slides[safeIndex];
-  const isLastSlide = totalSlides > 0 && safeIndex === totalSlides - 1;
+  const scenes = useMemo(
+    () =>
+      data && !data.empty
+        ? storyScenesFor({
+            hasQuarters: data.quarters.quarters.some((q) => q.totalPlays > 0 && q.topArtist),
+            hasDuel: Boolean(data.yearDuel),
+            hasGenres: (data.genres?.length ?? 0) > 0,
+            hasArtist: data.topArtists.length > 0,
+            topArtistsCount: data.topArtists.length,
+            hasAlbum: Boolean(data.albumOfYear),
+            topTracksCount: data.topTracks.length,
+          })
+        : [],
+    [data],
+  );
+  const safeIndex = Math.min(slideIndex, Math.max(0, scenes.length - 1));
 
   const previews = useMemo(() => data?.previews ?? [], [data]);
   const audio = usePreviewAudio(previews, safeIndex, started && Boolean(data) && !data?.empty);
-
-  const elapsedRef = useRef(0);
-
-  const jumpTo = useCallback(
-    (target: number) => {
-      const clamped = Math.max(0, Math.min(Math.max(0, totalSlides - 1), target));
-      setDirection(clamped < safeIndex ? "prev" : "next");
-      elapsedRef.current = 0;
-      setSlideProgress(0);
-      setSlideIndex(clamped);
-    },
-    [safeIndex, totalSlides],
-  );
-
-  const goPrev = useCallback(() => {
-    if (safeIndex === 0) return;
-    jumpTo(safeIndex - 1);
-  }, [safeIndex, jumpTo]);
-
-  const goNext = useCallback(() => {
-    if (safeIndex >= totalSlides - 1) return;
-    jumpTo(safeIndex + 1);
-  }, [safeIndex, totalSlides, jumpTo]);
-
-  const replay = useCallback(() => {
-    setDirection("prev");
-    elapsedRef.current = 0;
-    setSlideProgress(0);
-    setPaused(false);
-    setSlideIndex(0);
-  }, []);
 
   const retry = useCallback(() => {
     setData(null);
     setError(null);
     setStarted(false);
     setSlideIndex(0);
-    setSlideProgress(0);
-    elapsedRef.current = 0;
-    setPaused(false);
     setExportCard(null);
     setProgress({ step: "charts", pct: 8 });
     setAttempt((n) => n + 1);
   }, []);
-
-  // Auto-avanço suave estilo Stories: preenche a barrinha do topo em 60 fps e pausa ao segurar ou clicar em Pausa.
-  const autoRunning = started && !exportCard && !paused && !holding && !isLastSlide && totalSlides > 0;
-  useEffect(() => {
-    if (!autoRunning) return;
-    let raf = 0;
-    let last = performance.now();
-
-    const tick = (now: number) => {
-      const dt = Math.min(120, now - last);
-      last = now;
-      elapsedRef.current += dt;
-      const pct = Math.min(1, elapsedRef.current / SLIDE_DURATION_MS);
-      setSlideProgress(pct);
-      if (pct >= 1) {
-        elapsedRef.current = 0;
-        setSlideProgress(0);
-        setDirection("next");
-        setSlideIndex((i) => Math.min(totalSlides - 1, i + 1));
-        return;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [autoRunning, safeIndex, totalSlides]);
-
-  // Atalhos de teclado: setas navegam, Espaço pausa/retoma, M liga/desliga áudio.
-  useEffect(() => {
-    if (!started || exportCard) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === "ArrowRight") goNext();
-      else if (e.key === "ArrowLeft") goPrev();
-      else if (e.key === " ") {
-        e.preventDefault();
-        setPaused((p) => !p);
-      } else if (e.key === "m" || e.key === "M") audio.toggleMute();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [started, exportCard, goNext, goPrev, audio]);
-
-  // Press-and-hold para pausar (estilo Instagram Stories) sem brigar com cliques ou links.
-  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const wasHoldRef = useRef(false);
-  const touchStartX = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
-    };
-  }, []);
-
-  function startHold(e: React.PointerEvent<HTMLElement>) {
-    const target = e.target as HTMLElement | null;
-    if (target?.closest("a, button, input")) return;
-    wasHoldRef.current = false;
-    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
-    holdTimerRef.current = setTimeout(() => {
-      wasHoldRef.current = true;
-      setHolding(true);
-    }, HOLD_THRESHOLD_MS);
-  }
-
-  function endHold() {
-    if (holdTimerRef.current) {
-      clearTimeout(holdTimerRef.current);
-      holdTimerRef.current = null;
-    }
-    if (holding) setHolding(false);
-  }
-
-  function handleTouchStart(e: React.TouchEvent<HTMLElement>) {
-    touchStartX.current = e.touches[0]?.clientX ?? null;
-  }
-
-  function handleTouchEnd(e: React.TouchEvent<HTMLElement>) {
-    if (touchStartX.current === null) return;
-    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
-    const dx = endX - touchStartX.current;
-    touchStartX.current = null;
-    if (Math.abs(dx) < 42) return;
-    wasHoldRef.current = true; // evita disparar clique lateral depois de um arraste
-    if (dx < 0) goNext();
-    else goPrev();
-  }
-
-  function handleStageClick(e: React.MouseEvent<HTMLElement>) {
-    if (wasHoldRef.current) {
-      wasHoldRef.current = false;
-      return;
-    }
-    const target = e.target as HTMLElement | null;
-    if (target?.closest("a, button, input")) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const relX = (e.clientX - rect.left) / rect.width;
-    if (relX < 0.28) goPrev();
-    else if (relX > 0.72) goNext();
-  }
 
   // ---------- Estado: Erro ----------
   if (error) {
@@ -417,216 +278,16 @@ export function BeatbackExperience({ username }: Props) {
     );
   }
 
-  // ---------- Estado: Player cinematográfico com troca suave de cor e auto-avanço ----------
-  const theme = currentSlideId ? SCENE_THEMES[currentSlideId] : SCENE_THEMES.atmosphere;
-  const isLight = theme.light;
-  const coverWash =
-    theme.useCoverWash && palette.swatches[0]
-      ? `radial-gradient(circle at 50% 42%, ${hexAlpha(palette.swatches[0], 0.19)} 0%, transparent 70%)`
-      : undefined;
-
-  const trackBg = isLight ? "bg-[#191512]/15" : "bg-white/20";
-  const trackFill = isLight ? "bg-[#B83E16]" : currentSlideId === "stack" ? "bg-[#FFF9F2]" : "bg-amber";
-  const metaInk = isLight ? "text-[#191512]/75" : "text-white/75";
-  const faintInk = isLight ? "text-[#191512]/50" : "text-white/50";
-  const controlShell = isLight
-    ? "border-[#191512]/18 bg-[#191512]/6 text-[#191512] hover:border-[#191512]/40"
-    : "border-white/18 bg-black/25 text-[#F4EEE6] hover:border-white/40";
-  const primaryNextBtn = isLight
-    ? "bg-[#191512] text-[#F4EEE3] hover:bg-[#2F2822]"
-    : currentSlideId === "stack"
-      ? "bg-[#191512] text-[#FFF9F2] hover:bg-[#2F2822]"
-      : "bg-amber text-amber-ink hover:bg-amber-hover";
-
+  // ---------- Estado: Stories em tela cheia ----------
   return (
-    <div className="mx-auto flex w-full max-w-[540px] flex-1 items-center justify-center gap-3 py-1 sm:py-4">
-      {/* Seta esquerda no desktop */}
-      <button
-        type="button"
-        onClick={goPrev}
-        disabled={safeIndex === 0}
-        aria-label={t.beatback.nav.prev}
-        className="hidden size-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink transition hover:border-line-strong disabled:opacity-30 sm:inline-flex"
-      >
-        ←
-      </button>
-
-      {/* Palco 9:16 com transição suave de fundo (700 ms) entre cenas */}
-      <section
-        aria-label={t.beatback.meta.userTitle(data.user.username)}
-        onClick={handleStageClick}
-        onPointerDown={startHold}
-        onPointerUp={endHold}
-        onPointerCancel={endHold}
-        onPointerLeave={endHold}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        className="flex min-h-[615px] w-full max-w-[430px] select-none flex-col justify-between gap-4 overflow-hidden rounded-[28px] border p-4 shadow-2xl shadow-black/45 transition-[background-color,border-color,color] duration-700 ease-smooth sm:min-h-[680px] sm:p-5"
-        style={{
-          backgroundColor: theme.bg,
-          borderColor: theme.border,
-          backgroundImage: coverWash,
-        }}
-      >
-        {/* Topo: barrinhas vivas com preenchimento contínuo + identificação + pausa + áudio */}
-        <div className="space-y-2.5">
-          <div className="flex gap-1.5" role="tablist" aria-label={t.beatback.meta.title}>
-            {slides.map((id, idx) => {
-              const fillPct =
-                idx < safeIndex ? 100 : idx === safeIndex ? (isLastSlide ? 100 : Math.round(slideProgress * 1000) / 10) : 0;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={idx === safeIndex}
-                  aria-label={t.beatback.nav.jumpTo(idx + 1)}
-                  onClick={() => jumpTo(idx)}
-                  className="group flex flex-1 py-1 focus-visible:outline-offset-2"
-                >
-                  <span className={`relative block h-1 w-full overflow-hidden rounded-full ${trackBg}`}>
-                    <span
-                      className={`absolute inset-y-0 left-0 rounded-full ${trackFill}`}
-                      style={{ width: `${fillPct}%` }}
-                    />
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              <span className={`truncate font-mono text-xs font-semibold ${metaInk}`}>@{data.user.username}</span>
-              <span className={`shrink-0 font-mono text-[11px] tabular-nums ${faintInk}`}>
-                {t.beatback.nav.slideOf(safeIndex + 1, totalSlides)}
-              </span>
-            </div>
-
-            <div className="flex max-w-[64%] shrink-0 items-center gap-1.5">
-              {/* Pausar / Retomar auto-avanço (oculto só na cena final que já fica parada) */}
-              {!isLastSlide && (
-                <button
-                  type="button"
-                  onClick={() => setPaused((p) => !p)}
-                  aria-label={paused ? t.beatback.nav.resume : t.beatback.nav.pause}
-                  className={`inline-flex size-7 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold transition ${controlShell}`}
-                >
-                  <span aria-hidden>{paused || holding ? "▶" : "❚❚"}</span>
-                </button>
-              )}
-
-              {/* Pill de áudio real 30 s + ondinha viva + mudo + crédito Deezer */}
-              {audio.activePreview && (
-                <div className={`flex min-w-0 items-center gap-1.5 rounded-full border py-1 pl-2 pr-1.5 transition ${controlShell}`}>
-                  <button
-                    type="button"
-                    onClick={audio.toggleMute}
-                    aria-label={audio.muted ? t.beatback.audio.unmute : t.beatback.audio.mute}
-                    className="flex min-w-0 items-center gap-1.5 text-left"
-                  >
-                    {audio.playing ? (
-                      <span aria-hidden className="inline-flex h-3 items-end gap-[2px] px-0.5">
-                        <span className="h-full w-[2px] origin-bottom rounded-full bg-amber motion-safe:animate-eq-wave" />
-                        <span
-                          className="h-full w-[2px] origin-bottom rounded-full bg-amber motion-safe:animate-eq-wave"
-                          style={{ animationDelay: "180ms" }}
-                        />
-                        <span
-                          className="h-full w-[2px] origin-bottom rounded-full bg-amber motion-safe:animate-eq-wave"
-                          style={{ animationDelay: "360ms" }}
-                        />
-                      </span>
-                    ) : (
-                      <span aria-hidden className={`text-[10px] ${faintInk}`}>
-                        ✕
-                      </span>
-                    )}
-                    <span className="truncate font-mono text-[10px]">{audio.activePreview.title}</span>
-                  </button>
-                  {audio.activePreview.link && (
-                    <a
-                      href={audio.activePreview.link}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={t.beatback.audio.creditAria(audio.activePreview.title, audio.activePreview.artist)}
-                      className={`shrink-0 rounded-full border px-1.5 py-0.5 font-mono text-[9px] uppercase transition ${
-                        isLight
-                          ? "border-[#191512]/20 text-[#594F45] hover:border-[#B83E16] hover:text-[#B83E16]"
-                          : "border-white/15 text-white/60 hover:border-amber/70 hover:text-amber"
-                      }`}
-                    >
-                      {t.beatback.audio.credit} ↗
-                    </a>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Conteúdo coreografado do capítulo atual */}
-        {currentSlideId && (
-          <BeatbackSlideView
-            key={currentSlideId}
-            slideId={currentSlideId}
-            chapterNumber={safeIndex + 1}
-            direction={direction}
-            data={data}
-            palette={palette}
-            spinning={(audio.playing || !audio.hasAudio) && !paused && !holding}
-            onReplay={replay}
-            onOpenExport={() => setExportCard("backsleeve")}
-          />
-        )}
-
-        {/* Rodapé de navegação adaptativo ao fundo da cena */}
-        <div
-          className={`flex items-center justify-between gap-2 border-t pt-3 ${
-            isLight ? "border-[#191512]/15" : "border-white/12"
-          }`}
-        >
-          <button
-            type="button"
-            onClick={goPrev}
-            disabled={safeIndex === 0}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition disabled:opacity-30 ${controlShell}`}
-          >
-            <span aria-hidden>←</span>
-            <span>{t.beatback.nav.prev}</span>
-          </button>
-
-          <button
-            type="button"
-            aria-label={t.beatback.export.openStudio}
-            onClick={() => setExportCard(cardForSlide(currentSlideId))}
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 font-mono text-[10px] font-medium uppercase tracking-wider transition ${controlShell}`}
-          >
-            <span aria-hidden>↓</span>
-            <span>PNG</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={isLastSlide ? () => setExportCard("backsleeve") : goNext}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${primaryNextBtn}`}
-          >
-            <span>{isLastSlide ? t.beatback.export.cards.backsleeve : t.beatback.nav.next}</span>
-            <span aria-hidden>{isLastSlide ? "↓" : "→"}</span>
-          </button>
-        </div>
-      </section>
-
-      {/* Seta direita no desktop */}
-      <button
-        type="button"
-        onClick={goNext}
-        disabled={isLastSlide}
-        aria-label={t.beatback.nav.next}
-        className="hidden size-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink transition hover:border-line-strong disabled:opacity-30 sm:inline-flex"
-      >
-        →
-      </button>
-    </div>
+    <BeatbackStory
+      data={data}
+      palette={palette}
+      scenes={scenes}
+      index={safeIndex}
+      onIndex={setSlideIndex}
+      audio={audio}
+      onOpenExport={setExportCard}
+    />
   );
 }

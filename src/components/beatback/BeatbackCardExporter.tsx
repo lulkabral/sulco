@@ -28,6 +28,8 @@ type Props = {
 type LoadedCovers = {
   album1: HTMLImageElement | null;
   quarters: Partial<Record<QuarterId, HTMLImageElement | null>>;
+  /** Capas dos 5 álbuns mais ouvidos (faixa da contracapa). */
+  strip: (HTMLImageElement | null)[];
 };
 
 /**
@@ -43,7 +45,7 @@ export function BeatbackCardExporter({ data, palette, initialCard = "backsleeve"
   const [vinylStyle, setVinylStyle] = useState<VinylStyle>("splatter");
   const [showUsername, setShowUsername] = useState(true);
   const [font, setFont] = useState<string | null>(null);
-  const [covers, setCovers] = useState<LoadedCovers>({ album1: null, quarters: {} });
+  const [covers, setCovers] = useState<LoadedCovers>({ album1: null, quarters: {}, strip: [] });
   const [coversReady, setCoversReady] = useState(false);
 
   // Aguarda a DM Sans antes de desenhar no canvas.
@@ -64,16 +66,18 @@ export function BeatbackCardExporter({ data, palette, initialCard = "backsleeve"
     const album1Url = data.albumOfYear?.album.imageUrl ?? null;
     const qEntries = data.quarters.quarters.map((q) => [q.id, data.quarters.covers[q.id] ?? null] as const);
 
+    const stripUrls = data.topAlbums.slice(0, 5).map((a) => a.imageUrl);
     Promise.all([
       album1Url ? loadImage(coverUrl(album1Url, 600), 12_000) : Promise.resolve(null),
+      Promise.all(stripUrls.map((u) => (u ? loadImage(coverUrl(u, 300), 10_000) : Promise.resolve(null)))),
       Promise.all(
         qEntries.map(async ([id, url]) => [id, url ? await loadImage(coverUrl(url, 300), 10_000) : null] as const),
       ),
-    ]).then(([album1, qImgs]) => {
+    ]).then(([album1, strip, qImgs]) => {
       if (!alive) return;
       const quarters: Partial<Record<QuarterId, HTMLImageElement | null>> = {};
       for (const [id, img] of qImgs) quarters[id] = img;
-      setCovers({ album1, quarters });
+      setCovers({ album1, quarters, strip });
       setCoversReady(true);
     });
 

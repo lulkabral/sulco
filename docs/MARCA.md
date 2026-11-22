@@ -94,6 +94,22 @@ Não usar serif nem letra manuscrita no site. Sem textura de grão: a página fi
 - **Carregamento:** um disco de vinil girando cadenciado (`VinylLoader`, 2,1 s por volta, CSS puro). Com "reduzir movimento", fica parado e aparece "carregando…".
 - **Discos e faixas de capas:** o disco do hero, o avatar do perfil e o disco selecionado na faixa terracota giram em ritmo calmo (17 s por volta); os outros discos da vitrine retomam o giro no mesmo ponto ao passar o mouse, sem tranco. A faixa de capas do topo do perfil desliza suave e pausa no hover. Todo movimento respeita `prefers-reduced-motion`.
 
+## Beatback 2026 (Stories em tela cheia, 21/11/2026)
+
+Direção aprovada pelo dono depois de analisar retrospectivas de apps de música (só como referência de formato; nada de nome, logo ou cores de outros apps):
+
+- **Formato:** Stories em tela cheia no celular; no computador, moldura 9:16 no meio da sala escura com setas dos lados. Tocar à direita avança, à esquerda volta, segurar pausa; barrinhas no topo; avanço sozinho a cada 7,5 s (a contracapa fica parada). Teclado: setas, Espaço e M (som).
+- **Uma ideia grande por cena:** número ou frase em DM Sans 800 enorme subindo de trás de uma linha, uma linha de apoio embaixo; DM Mono só nos rótulos.
+- **Uma cor do sulco por cena** (`src/lib/beatback/story-themes.ts`): sala escura, âmbar, meia-noite, terracota, papel e vinho; o artista e o álbum do ano usam a **cor da foto/capa** (`scene-color.ts`, com texto sempre legível).
+- **Símbolo:** o sulco do vinil. Anéis abrindo, disco saindo da capa, foto do artista como rótulo de vinil e selos redondos como rótulo de disco.
+- **Troca de cena:** três círculos abrem do ponto tocado, como os sulcos de um disco: primeiro a cor do vinil da cena, depois o destaque e por fim a cena (`label-reveal` com `--rx/--ry`; pelo teclado, do centro).
+- **Design vivo e vinil colorido:** cada cena tem o seu vinil colorido, nas mesmas cores dos discos coloridos do site (`scene-vinyls.ts`, sem repetir vizinhas). Nas cenas com disco grande (total, artista, álbum, 2025 × 2026) o próprio disco fica colorido; nas outras, um vinil grande gira e flutua devagar na borda (`AmbientVinyl`, animação `drift`). Na abertura, os anéis alternam âmbar e a cor do vinil.
+- **Roteiro** (`story-scenes.ts`): abertura → total do ano → 4 fases → pilha de LPs → 2025 × 2026 → tipo de ouvinte → artista do ano → top 5 artistas → álbum do ano → top 5 músicas → contracapa (pula cenas sem dados).
+- **Ritmo calmo (21/11 a pedido do dono):** tudo mais lento e suave (entradas de 1 a 1,8 s com curva `cubic-bezier(0.16, 1, 0.3, 1)`, atrasos espaçados, troca de cena em ~1,8 s, cada cena 9,5 s).
+- **Capa + disco:** abertura, artista do ano, 2025 × 2026 e álbum do ano mostram a capa do LP com o disco saindo devagar de dentro dela (`SleeveAndRecord`).
+- **Gêneros:** cena em lilás aceso (o destaque da paleta Lilás) com o gênero do ano repetido em fileiras enormes deslizando (cheia e contorno, sentidos alternados) e os 4 seguintes em pílulas; inspirada no "Top Genre" das retrospectivas.
+- **Cartões baixados = pôsteres** (`poster-cards.ts`, 1620 × 2880): fundo liso da cor da cena (`card-palettes.ts`), uma ideia grande por cartão, vinil colorido/splatter e rodapé do sulco. Contracapa (faixa com as 5 capas, "2026" gigante com o disco atrás e 6 números), Pilha (terracota, número enorme e torre), Vinil do Ano (cor da capa, capa + disco), 4 Fases (meia-noite, capas redondas), DNA (vinho, nome enorme + barras) e Gêneros (lilás, fileiras de texto).
+
 ## Sem vínculo
 
 Não usar "Wrapped" nem nome, logo ou cores do Spotify (regra de marca do projeto). O nome do Spotify pode aparecer só como instrução (o passo do "Não tem Last.fm?"), sem logo nem cores dele. Creditar o Last.fm com link.
