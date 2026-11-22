@@ -68,6 +68,15 @@ describe("validateLimit", () => {
   });
 });
 
+describe("validateChartLimit", () => {
+  it("usa 50 quando não vem nada e aceita de 1 a 200", () => {
+    expect(validateChartLimit(null)).toEqual({ ok: true, value: 50 });
+    expect(validateChartLimit("200")).toEqual({ ok: true, value: 200 });
+    expect(validateChartLimit("201").ok).toBe(false);
+    expect(validateChartLimit("0").ok).toBe(false);
+  });
+});
+
 describe("mapLastfmError", () => {
   it("segue a tabela do docs/LASTFM.md", () => {
     expect(mapLastfmError(6)).toBe("USER_NOT_FOUND");
