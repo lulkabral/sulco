@@ -45,7 +45,7 @@ export default async function BeatbackB2BPage() {
             <LogoLink />
             <Link
               href={href("/beatback")}
-              className="rounded-full border border-line bg-card px-2.5 py-0.5 font-mono text-[11px] font-medium text-terra-text transition hover:border-line-strong"
+              className="rounded-full border border-line bg-card px-2.5 py-0.5 text-[11px] font-semibold text-terra-text transition hover:border-line-strong"
             >
               beatback 2026
             </Link>

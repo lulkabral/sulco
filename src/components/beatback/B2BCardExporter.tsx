@@ -78,8 +78,8 @@ export function B2BCardExporter({ data }: Props) {
   return (
     <div className="flex flex-col gap-4 rounded-2xl border border-stage-line bg-stage-card p-4 motion-safe:animate-rise">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] uppercase tracking-wider text-amber">{ex.studioEyebrow}</span>
-        <span className="font-mono text-[11px] text-stage-faint">1620 × 2880</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-amber">{ex.studioEyebrow}</span>
+        <span className="text-[11px] tabular-nums text-stage-faint">1620 × 2880</span>
       </div>
 
       <div className="relative mx-auto aspect-[9/16] w-full max-w-[300px] overflow-hidden rounded-2xl border border-stage-line bg-[#15120F] shadow-xl shadow-black/60">

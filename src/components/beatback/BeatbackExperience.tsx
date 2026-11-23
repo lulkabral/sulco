@@ -141,7 +141,7 @@ export function BeatbackExperience({ username }: Props) {
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-6 py-12 text-center">
         <VinylLoader size="lg" />
         <div className="w-full space-y-2">
-          <p className="font-mono text-xs uppercase tracking-[0.16em] text-terra-text">@{username} · 2026</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-terra-text">@{username} · 2026</p>
           <p className="text-base font-bold text-ink">{t.beatback.loading.steps[progress.step]}</p>
           <p className="text-xs text-soft">{t.beatback.loading.subtitle}</p>
           <div className="mx-auto mt-3 h-2 w-full max-w-xs overflow-hidden rounded-full bg-card-2">
@@ -161,7 +161,7 @@ export function BeatbackExperience({ username }: Props) {
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center py-8">
         <div className="flex flex-col gap-5 rounded-[28px] border border-line bg-card p-6 sm:p-8">
           <div className="space-y-2">
-            <p className="font-mono text-xs uppercase tracking-[0.16em] text-terra-text">{t.beatback.empty.eyebrow}</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-terra-text">{t.beatback.empty.eyebrow}</p>
             <h1 className="text-2xl font-extrabold tracking-tight text-ink">{t.beatback.empty.title(data.user.username)}</h1>
             <p className="text-sm leading-relaxed text-soft">{t.beatback.empty.body}</p>
           </div>
@@ -195,7 +195,7 @@ export function BeatbackExperience({ username }: Props) {
           style={{ backgroundImage: `radial-gradient(circle at 50% 34%, ${wash} 0%, transparent 68%)` }}
         >
           <div className="space-y-1.5">
-            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-amber">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber">
               {t.beatback.gate.eyebrow}
             </p>
             <h1 className="text-2xl font-extrabold leading-tight tracking-[-0.03em] text-stage-ink">
@@ -216,7 +216,7 @@ export function BeatbackExperience({ username }: Props) {
               {firstPreview ? t.beatback.gate.readyWithAudio : t.beatback.gate.readySilent}
             </p>
             {firstPreview && (
-              <p className="font-mono text-[11px] text-amber">
+              <p className="text-[11px] font-medium text-amber">
                 ♪ {t.beatback.gate.nowSpinning(firstPreview.title, firstPreview.artist)}
               </p>
             )}

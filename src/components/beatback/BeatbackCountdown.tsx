@@ -66,7 +66,7 @@ export function BeatbackCountdown({ variant = "card" }: Props) {
 
   if (!parts) {
     return (
-      <div className={`inline-flex items-center gap-2.5 rounded-full border px-3.5 py-1.5 font-mono text-xs ${pillClass}`}>
+      <div className={`inline-flex items-center gap-2.5 rounded-full border px-3.5 py-1.5 text-xs ${pillClass}`}>
         <span className="size-2 rounded-full bg-amber" aria-hidden />
         <span className={labelClass}>{t.beatback.landing.countdownTitle}</span>
       </div>
@@ -75,7 +75,7 @@ export function BeatbackCountdown({ variant = "card" }: Props) {
 
   if (parts.done) {
     return (
-      <div className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 font-mono text-xs font-medium ${pillClass}`}>
+      <div className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold ${pillClass}`}>
         <span className="size-2 rounded-full bg-amber" aria-hidden />
         <span className={accentClass}>{t.beatback.landing.countdownLive}</span>
       </div>
@@ -85,13 +85,13 @@ export function BeatbackCountdown({ variant = "card" }: Props) {
   const u = t.beatback.landing.countdownUnits;
   return (
     <div
-      className={`inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-full border px-3.5 py-1.5 font-mono text-xs tabular-nums ${pillClass}`}
+      className={`inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-full border px-3.5 py-1.5 text-xs ${pillClass}`}
     >
       <span className="inline-flex items-center gap-2">
         <span className="size-2 rounded-full bg-amber" aria-hidden />
         <span className={labelClass}>{t.beatback.landing.countdownTitle}</span>
       </span>
-      <span className={`font-semibold ${accentClass}`}>
+      <span className={`font-semibold tabular-nums ${accentClass}`}>
         {parts.days}
         {u.d} {pad(parts.hours)}
         {u.h} {pad(parts.minutes)}

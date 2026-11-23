@@ -290,7 +290,7 @@ export function BeatbackStory({ data, palette, scenes, index, onIndex, audio, on
             ))}
           </div>
           <div className="mt-3 flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate font-mono text-xs font-semibold tracking-[0.06em]">@{data.user.username}</span>
+            <span className="min-w-0 flex-1 truncate text-xs font-semibold tracking-[0.04em]">@{data.user.username}</span>
             {audio.hasAudio && (
               <button
                 type="button"
@@ -307,7 +307,7 @@ export function BeatbackStory({ data, palette, scenes, index, onIndex, audio, on
                 ) : (
                   <span aria-hidden className="text-xs">♪̸</span>
                 )}
-                {audio.activePreview && <span className="truncate font-mono text-[10px]">{audio.activePreview.title}</span>}
+                {audio.activePreview && <span className="truncate text-[10px] font-medium">{audio.activePreview.title}</span>}
               </button>
             )}
             <button type="button" onClick={() => onOpenExport(cardForScene(scene))} aria-label={s.exportScene} className={roundBtn}>
@@ -320,7 +320,7 @@ export function BeatbackStory({ data, palette, scenes, index, onIndex, audio, on
         </div>
 
         {paused && (
-          <span className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/45 px-4 py-2 font-mono text-xs text-white" aria-hidden>
+          <span className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/45 px-4 py-2 text-xs text-white" aria-hidden>
             ❚❚
           </span>
         )}
@@ -380,7 +380,7 @@ function Frame({ art, children, artClass = "" }: { art?: ReactNode; children: Re
 
 function Eyebrow({ children, ms = 250, color }: { children: ReactNode; ms?: number; color?: string }) {
   return (
-    <p className="font-mono text-xs font-semibold tracking-[0.14em] uppercase motion-safe:animate-beat-up" style={{ ...delay(ms), color }}>
+    <p className="text-xs font-semibold tracking-[0.14em] uppercase motion-safe:animate-beat-up" style={{ ...delay(ms), color }}>
       {children}
     </p>
   );
@@ -551,7 +551,7 @@ function Opening({ data, palette, th }: SceneProps & { palette: YearPaletteProfi
         </span>
       </h2>
       <Line ms={900}>{s.openingLine}</Line>
-      <p className="mt-5 font-mono text-[11px] tracking-[0.1em] uppercase opacity-50">{s.tapHint} →</p>
+      <p className="mt-5 text-[11px] font-medium tracking-[0.1em] uppercase opacity-50">{s.tapHint} →</p>
     </Frame>
   );
 }
@@ -575,7 +575,7 @@ function Total({ data, th }: SceneProps) {
         <div className="mb-auto" />
         <Eyebrow>{s.totalEyebrow}</Eyebrow>
         <div className="mt-2 overflow-hidden">
-          <p className="text-[clamp(3.6rem,21vw,7rem)] leading-[0.88] font-extrabold tracking-[-0.06em] tabular-nums motion-safe:animate-title-in" style={delay(380)}>
+          <p className="text-[clamp(3.6rem,21vw,7rem)] leading-[0.88] font-bold tracking-[-0.05em] tabular-nums motion-safe:animate-title-in" style={delay(380)}>
             <CountUp value={data.totals.plays} format={(n) => formatNumber(n, lang)} durationMs={1400} />
           </p>
         </div>
@@ -620,11 +620,11 @@ function Quarters({ data, th }: SceneProps) {
                 )}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block font-mono text-[11px] tracking-[0.1em] uppercase opacity-70">{q.labels[x.id]}</span>
+                <span className="block text-[11px] font-medium tracking-[0.1em] uppercase opacity-70">{q.labels[x.id]}</span>
                 <span className="block truncate text-xl font-extrabold tracking-[-0.02em]">{x.topArtist?.name ?? q.noData}</span>
               </span>
               {x.isPeak && (
-                <span className="shrink-0 rounded-full px-2.5 py-1 font-mono text-[10px] font-semibold uppercase" style={{ background: th.accent, color: th.accentInk }}>
+                <span className="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase" style={{ background: th.accent, color: th.accentInk }}>
                   {q.peakBadge}
                 </span>
               )}
@@ -665,11 +665,11 @@ function Stack({ data, th }: SceneProps) {
     >
       <div className="mt-6 flex items-end gap-3">
         <div className="overflow-hidden">
-          <p className="text-[clamp(4rem,24vw,7.5rem)] leading-[0.85] font-extrabold tracking-[-0.06em] tabular-nums motion-safe:animate-title-in" style={delay(380)}>
+          <p className="text-[clamp(4rem,24vw,7.5rem)] leading-[0.85] font-bold tracking-[-0.05em] tabular-nums motion-safe:animate-title-in" style={delay(380)}>
             <CountUp value={vs.lps} format={(n) => formatNumber(n, lang)} durationMs={1200} />
           </p>
         </div>
-        <p className="pb-2 font-mono text-sm font-semibold uppercase tracking-[0.12em] motion-safe:animate-beat-up" style={{ ...delay(550), color: th.ink }}>
+        <p className="pb-2 text-sm font-semibold uppercase tracking-[0.12em] motion-safe:animate-beat-up" style={{ ...delay(550), color: th.ink }}>
           {st.lpsBare}
         </p>
       </div>
@@ -714,7 +714,7 @@ function Duel({ data, th }: SceneProps) {
           record={<Record img={img ? coverUrl(img, 300) : null} labelColor={th.accent} color={th.vinyl} className="size-full" />}
           badge={
             <Badge th={th} className="-left-5 -top-5 z-20 size-20 rotate-[-10deg]" ms={900}>
-              <span className="font-mono text-xs font-bold leading-tight">
+              <span className="text-xs font-bold leading-tight tabular-nums">
                 2025
                 <br />→ 2026
               </span>
@@ -754,7 +754,7 @@ function Dna({ data, th }: SceneProps) {
                 className="w-full origin-bottom rounded-t-full motion-safe:animate-bar-rise"
                 style={{ height: `${Math.max(12, Math.min(100, b.v))}%`, background: i === 0 ? th.accent : "currentColor", opacity: i === 0 ? 1 : 0.85, ...delay(300 + i * 120) }}
               />
-              <span className="font-mono text-[9px] tracking-[0.08em] uppercase opacity-70">{b.label}</span>
+              <span className="text-[9px] font-semibold tracking-[0.08em] uppercase opacity-70">{b.label}</span>
             </div>
           ))}
         </div>
@@ -807,7 +807,7 @@ function Genres({ data, th }: SceneProps) {
         </Big>
         {list.length > 1 && (
           <div className="mt-4 motion-safe:animate-beat-up" style={delay(700)}>
-            <p className="font-mono text-[11px] tracking-[0.12em] uppercase opacity-70">{s.genresNext}</p>
+            <p className="text-[11px] font-semibold tracking-[0.12em] uppercase opacity-70">{s.genresNext}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {list.slice(1, 5).map((g) => (
                 <span key={g.name} className="rounded-full px-3.5 py-1.5 text-sm font-bold lowercase" style={{ background: th.accent, color: th.accentInk }}>
@@ -863,7 +863,7 @@ function TopArtists({ data, th }: SceneProps) {
       <ol className="mt-6 space-y-3.5">
         {data.topArtists.slice(0, 5).map((a, i) => (
           <li key={a.name} className="flex items-center gap-4 motion-safe:animate-beat-up" style={delay(450 + i * 110)}>
-            <span className="w-7 shrink-0 font-mono text-2xl font-bold tabular-nums" style={{ color: th.accent }}>
+            <span className="w-7 shrink-0 text-2xl font-bold tabular-nums" style={{ color: th.accent }}>
               {i + 1}
             </span>
             <span className={`shrink-0 overflow-hidden rounded-full ${i === 0 ? "size-16" : "size-12"}`} style={{ background: VINYL }}>
@@ -874,7 +874,7 @@ function TopArtists({ data, th }: SceneProps) {
             </span>
             <span className="min-w-0 flex-1">
               <span className={`block truncate font-extrabold tracking-[-0.02em] ${i === 0 ? "text-2xl" : "text-xl"}`}>{a.name}</span>
-              <span className="block font-mono text-[11px] tabular-nums opacity-65">{formatPlays(a.playcount, lang)}</span>
+              <span className="block text-[11px] font-medium tabular-nums opacity-65">{formatPlays(a.playcount, lang)}</span>
             </span>
           </li>
         ))}
@@ -902,11 +902,11 @@ function Album({ data, th }: SceneProps) {
         {lead.album.artist}
       </Line>
       <div className="mt-4 flex flex-wrap items-center gap-2 motion-safe:animate-beat-up" style={delay(800)}>
-        <span className="rounded-full bg-current/15 px-3 py-1.5 font-mono text-xs font-medium tabular-nums">
+        <span className="rounded-full bg-current/15 px-3 py-1.5 text-xs font-semibold tabular-nums">
           <span style={{ color: th.ink }}>{formatPlays(lead.album.playcount, lang)}</span>
         </span>
         {lead.fullListens ? (
-          <span className="rounded-full px-3 py-1.5 font-mono text-xs font-semibold tabular-nums" style={{ background: STORY_THEMES.room.accent, color: STORY_THEMES.room.accentInk }}>
+          <span className="rounded-full px-3 py-1.5 text-xs font-semibold tabular-nums" style={{ background: STORY_THEMES.room.accent, color: STORY_THEMES.room.accentInk }}>
             {s.albumSpins(formatNumber(lead.fullListens, lang))}
           </span>
         ) : null}
@@ -928,17 +928,17 @@ function TopTracks({ data, th, playing }: SceneProps & { playing: string | null 
           const now = playing !== null && playing.toLowerCase() === tr.name.toLowerCase();
           return (
             <li key={`${tr.name}-${tr.artist}`} className="flex items-baseline gap-4 motion-safe:animate-beat-up" style={delay(450 + i * 110)}>
-              <span className="w-7 shrink-0 font-mono text-2xl font-bold tabular-nums" style={{ color: th.accent }}>
+              <span className="w-7 shrink-0 text-2xl font-bold tabular-nums" style={{ color: th.accent }}>
                 {i + 1}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xl font-extrabold tracking-[-0.02em]">{tr.name}</span>
                 <span className="block truncate text-sm opacity-70">
-                  {tr.artist} · {formatPlays(tr.playcount, lang)}
+                  {tr.artist} · <span className="tabular-nums">{formatPlays(tr.playcount, lang)}</span>
                 </span>
               </span>
               {now && (
-                <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] uppercase" style={{ color: th.accent }}>
+                <span className="flex shrink-0 items-center gap-1.5 text-[10px] font-semibold uppercase" style={{ color: th.accent }}>
                   <span aria-hidden className="inline-flex h-3 items-end gap-[2px]">
                     {[0, 180, 360].map((d) => (
                       <span key={d} className="h-full w-[2px] origin-bottom rounded-full bg-current motion-safe:animate-eq-wave" style={delay(d)} />
@@ -976,7 +976,7 @@ function Backsleeve({
         <div className="min-w-0">
           <Eyebrow color={th.accent}>{plain(b.eyebrow)}</Eyebrow>
           <Big size="text-[clamp(2.4rem,12vw,3.8rem)]">{b.title}</Big>
-          <p className="font-mono text-sm opacity-70">@{data.user.username}</p>
+          <p className="text-sm font-medium opacity-70">@{data.user.username}</p>
         </div>
         <div className="shrink-0 motion-safe:animate-pop" style={delay(300)}>
           <SplatterVinyl swatches={palette.swatches} seed={data.user.username} centerCoverUrl={lead ? coverUrl(lead, 300) : null} className="size-24" />
@@ -985,26 +985,26 @@ function Backsleeve({
 
       <div className="mt-6 grid grid-cols-2 gap-5 motion-safe:animate-beat-up" style={delay(500)}>
         <div className="min-w-0">
-          <p className="font-mono text-[10px] tracking-[0.12em] uppercase" style={{ color: th.accent }}>
+          <p className="text-[10px] font-semibold tracking-[0.12em] uppercase" style={{ color: th.accent }}>
             {b.sideA}
           </p>
           <ol className="mt-2 space-y-1 text-sm font-semibold">
             {data.topArtists.slice(0, 5).map((a, i) => (
               <li key={a.name} className="truncate">
-                <span className="mr-1.5 font-mono opacity-50">{i + 1}</span>
+                <span className="mr-1.5 tabular-nums opacity-50">{i + 1}</span>
                 {a.name}
               </li>
             ))}
           </ol>
         </div>
         <div className="min-w-0">
-          <p className="font-mono text-[10px] tracking-[0.12em] uppercase" style={{ color: th.accent }}>
+          <p className="text-[10px] font-semibold tracking-[0.12em] uppercase" style={{ color: th.accent }}>
             {b.sideB}
           </p>
           <ol className="mt-2 space-y-1 text-sm font-semibold">
             {data.topTracks.slice(0, 5).map((tr, i) => (
               <li key={`${tr.name}-${i}`} className="truncate">
-                <span className="mr-1.5 font-mono opacity-50">{i + 1}</span>
+                <span className="mr-1.5 tabular-nums opacity-50">{i + 1}</span>
                 {tr.name}
               </li>
             ))}
@@ -1020,7 +1020,7 @@ function Backsleeve({
           ...(genre ? [[b.specGenre, genre]] : []),
         ].map(([k, v]) => (
           <div key={k} className="min-w-0">
-            <dt className="font-mono text-[10px] tracking-[0.1em] uppercase opacity-60">{k}</dt>
+            <dt className="text-[10px] font-semibold tracking-[0.1em] uppercase opacity-60">{k}</dt>
             <dd className="truncate text-base font-extrabold">{v}</dd>
           </div>
         ))}
@@ -1049,7 +1049,7 @@ function Backsleeve({
             {nav.replay}
           </button>
         </div>
-        <div className="flex justify-between pt-1 font-mono text-[11px] opacity-60">
+        <div className="flex justify-between pt-1 text-[11px] font-medium opacity-60">
           <a href={data.user.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
             {nav.lastfmCredit} ↗
           </a>

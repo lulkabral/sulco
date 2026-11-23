@@ -118,12 +118,12 @@ export function BeatbackCardExporter({ data, palette, initialCard = "backsleeve"
           <span aria-hidden>←</span>
           <span>{ex.backToStories}</span>
         </button>
-        <span className="font-mono text-[11px] uppercase tracking-wider text-soft">1620 × 2880</span>
+        <span className="text-[11px] font-medium uppercase tracking-wider tabular-nums text-soft">1620 × 2880</span>
       </div>
 
       <section className="flex flex-col gap-4 rounded-[28px] border border-stage-line bg-stage p-4 text-stage-ink shadow-2xl shadow-black/45 motion-safe:animate-rise sm:p-5">
         <div className="space-y-1">
-          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-amber">{ex.studioEyebrow}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">{ex.studioEyebrow}</p>
           <h2 className="text-xl font-extrabold tracking-tight text-stage-ink">{ex.studioTitle}</h2>
           <p className="text-xs leading-relaxed text-stage-soft">{ex.studioHint}</p>
         </div>
@@ -177,7 +177,7 @@ export function BeatbackCardExporter({ data, palette, initialCard = "backsleeve"
         <div className="flex flex-col gap-2.5 rounded-2xl border border-stage-line bg-stage-card p-3">
           {showsVinyl && (
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-stage-soft">{ex.vinylStyleLabel}</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-stage-soft">{ex.vinylStyleLabel}</span>
               <div className="inline-flex rounded-full border border-stage-line bg-stage p-0.5">
                 {VINYL_STYLES.map((style) => {
                   const active = vinylStyle === style;

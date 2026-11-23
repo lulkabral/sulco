@@ -43,7 +43,7 @@ function DeckVinyl({
           <div className="absolute inset-[38%] rounded-full bg-vinyl ring-1 ring-white/25" />
         </div>
       </div>
-      <span className="max-w-[5.5rem] truncate font-mono text-xs font-semibold text-stage-ink sm:max-w-[8rem]">
+      <span className="max-w-[5.5rem] truncate text-xs font-semibold text-stage-ink sm:max-w-[8rem]">
         @{username}
       </span>
     </div>
@@ -162,7 +162,7 @@ export function B2BExperience() {
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 py-2 sm:py-6">
       {/* Cabeçalho da tela */}
       <div className="space-y-2">
-        <p className="font-mono text-xs font-medium uppercase tracking-[0.16em] text-terra-text">{b.eyebrow}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-terra-text">{b.eyebrow}</p>
         <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{b.title}</h1>
         <p className="max-w-xl text-sm leading-relaxed text-soft sm:text-base">{b.subtitle}</p>
       </div>
@@ -175,7 +175,7 @@ export function B2BExperience() {
       >
         <div className="grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-end">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={idA} className="font-mono text-[11px] font-medium uppercase tracking-wider text-soft">
+            <label htmlFor={idA} className="text-[11px] font-semibold uppercase tracking-wider text-soft">
               {b.userALabel}
             </label>
             <input
@@ -194,13 +194,13 @@ export function B2BExperience() {
 
           <div
             aria-hidden
-            className="hidden size-10 items-center justify-center rounded-full border border-line bg-card-2 font-mono text-xs font-bold text-terra-text sm:flex"
+            className="hidden size-10 items-center justify-center rounded-full border border-line bg-card-2 text-xs font-bold text-terra-text sm:flex"
           >
             B2B
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={idB} className="font-mono text-[11px] font-medium uppercase tracking-wider text-soft">
+            <label htmlFor={idB} className="text-[11px] font-semibold uppercase tracking-wider text-soft">
               {b.userBLabel}
             </label>
             <input
@@ -224,7 +224,7 @@ export function B2BExperience() {
               {formError}
             </p>
           ) : (
-            <span className="font-mono text-[11px] text-ink-faint">Last.fm · 2026</span>
+            <span className="text-[11px] text-ink-faint">Last.fm · 2026</span>
           )}
           <button
             type="submit"
@@ -255,10 +255,10 @@ export function B2BExperience() {
             <div className="flex items-center justify-center gap-2.5 sm:gap-8">
               <DeckVinyl username={data.a.user.username} coverUrl={data.a.topCover} accentClass="bg-amber" />
               <div className="flex shrink-0 flex-col items-center">
-                <span className="font-mono text-3xl font-extrabold tracking-tight text-amber tabular-nums sm:text-5xl">
+                <span className="text-3xl font-bold tracking-tight text-amber tabular-nums sm:text-5xl">
                   {data.result.score}%
                 </span>
-                <span className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-stage-faint">
+                <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-stage-faint">
                   {b.syncLabel}
                 </span>
               </div>
@@ -280,10 +280,10 @@ export function B2BExperience() {
           {/* Artistas em comum */}
           <div className="rounded-2xl border border-stage-line bg-stage-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-amber">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-amber">
                 {b.sharedHeading(data.result.sharedCount)}
               </h2>
-              <div className="flex items-center gap-3 font-mono text-[10px] text-stage-faint">
+              <div className="flex items-center gap-3 text-[10px] text-stage-faint">
                 <span className="inline-flex items-center gap-1">
                   <span className="size-2 rounded-full bg-amber" />@{data.a.user.username}
                 </span>
@@ -304,7 +304,7 @@ export function B2BExperience() {
                     <li key={item.name} className="space-y-1">
                       <div className="flex items-baseline justify-between gap-2 text-sm">
                         <span className="truncate font-bold text-stage-ink">{item.name}</span>
-                        <span className="shrink-0 font-mono text-xs text-stage-soft tabular-nums">
+                        <span className="shrink-0 text-xs font-semibold text-stage-soft tabular-nums">
                           {formatNumber(item.playsA, lang)} · {formatNumber(item.playsB, lang)}
                         </span>
                       </div>
@@ -321,7 +321,7 @@ export function B2BExperience() {
 
           {/* Troca de Vinil (indicação mútua) */}
           <div className="space-y-2.5">
-            <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-amber">{b.swapHeading}</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-amber">{b.swapHeading}</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {[
                 {
@@ -357,13 +357,13 @@ export function B2BExperience() {
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-mono text-[10px] uppercase tracking-wider text-stage-faint">
+                    <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-stage-faint">
                       {b.swapPrompt(card.from, card.to)}
                     </p>
                     {card.artist ? (
                       <>
                         <p className="mt-0.5 truncate text-base font-extrabold text-stage-ink">{card.artist.name}</p>
-                        <p className="font-mono text-[11px] text-amber tabular-nums">
+                        <p className="text-[11px] font-semibold text-amber tabular-nums">
                           {formatPlays(card.artist.playcount, lang)}
                         </p>
                       </>

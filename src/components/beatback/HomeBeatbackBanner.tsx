@@ -30,7 +30,7 @@ export function HomeBeatbackBanner() {
             <span>{isLive ? b.live : b.before}</span>
           </span>
           {parts && !parts.done && (
-            <span className="font-mono text-[11px] font-medium text-amber tabular-nums">
+            <span className="text-[11px] font-semibold text-amber tabular-nums">
               {parts.days}
               {u.d} {pad(parts.hours)}
               {u.h} {pad(parts.minutes)}
@@ -42,7 +42,7 @@ export function HomeBeatbackBanner() {
 
         <Link
           href={href("/beatback")}
-          className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-amber underline-offset-4 transition hover:underline"
+          className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber underline-offset-4 transition hover:underline"
         >
           <span>{isLive ? b.liveCta : b.beforeCta}</span>
           <span aria-hidden>→</span>
