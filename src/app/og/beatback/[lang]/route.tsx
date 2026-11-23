@@ -13,8 +13,8 @@ import { THEME } from "@/lib/theme";
 // Sem dados de usuário: sempre segura e rápida com cache de 1 dia na CDN.
 
 const size = { width: 1200, height: 630 };
-const LOCKUP_W = Math.round((552 * 56) / 200);
-const LOCKUP_H = Math.round((157 * 56) / 200);
+const LOCKUP_W = Math.round((582 * 56) / 200);
+const LOCKUP_H = Math.round((187 * 56) / 200);
 const HERO_SWATCHES = ["#E8A13A", "#B83E16", "#3D84FF", "#36D699", "#FF5BB2"] as const;
 
 function dictFor(lang: string) {
