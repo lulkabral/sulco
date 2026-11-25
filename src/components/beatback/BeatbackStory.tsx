@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowUpRightIcon } from "@/components/Icons";
-import { useI18n } from "@/i18n/client";
+import { useBeatbackI18n } from "@/i18n/beatback/client";
 import type { BeatbackCardId } from "@/lib/beatback/cards";
 import type { BeatbackData } from "@/lib/beatback/loader";
 import { sceneColorFrom } from "@/lib/beatback/scene-color";
@@ -51,8 +51,8 @@ const delay = (ms: number): CSSProperties => ({ animationDelay: `${Math.round(ms
  * Celular: tela inteira. Computador: moldura 9:16 no meio da sala escura, com setas dos lados.
  */
 export function BeatbackStory({ data, palette, scenes, index, onIndex, audio, onOpenExport }: Props) {
-  const { t, href } = useI18n();
-  const s = t.beatback.story;
+  const { b: bb, href } = useBeatbackI18n();
+  const s = bb.story;
   const [prev, setPrev] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -236,7 +236,7 @@ export function BeatbackStory({ data, palette, scenes, index, onIndex, audio, on
         type="button"
         onClick={() => go(index - 1)}
         disabled={index === 0}
-        aria-label={t.beatback.nav.prev}
+        aria-label={bb.nav.prev}
         className="hidden size-12 items-center justify-center rounded-full border border-white/15 text-white/80 transition hover:border-white/40 disabled:opacity-25 sm:flex"
       >
         ←
@@ -244,7 +244,7 @@ export function BeatbackStory({ data, palette, scenes, index, onIndex, audio, on
 
       <div
         role="region"
-        aria-label={t.beatback.meta.userTitle(data.user.username)}
+        aria-label={bb.meta.userTitle(data.user.username)}
         className="relative h-full w-full touch-pan-y select-none overflow-hidden sm:aspect-[9/16] sm:h-[min(92vh,920px)] sm:w-auto sm:rounded-[28px] sm:shadow-2xl sm:shadow-black/60"
         onPointerDown={onDown}
         onPointerUp={onUp}
@@ -296,7 +296,7 @@ export function BeatbackStory({ data, palette, scenes, index, onIndex, audio, on
               <button
                 type="button"
                 onClick={audio.toggleMute}
-                aria-label={audio.muted ? t.beatback.audio.unmute : t.beatback.audio.mute}
+                aria-label={audio.muted ? bb.audio.unmute : bb.audio.mute}
                 className="pointer-events-auto flex h-9 max-w-[46%] items-center gap-2 rounded-full bg-current/12 pl-3 pr-3.5 transition hover:bg-current/20"
               >
                 {audio.playing ? (
@@ -331,7 +331,7 @@ export function BeatbackStory({ data, palette, scenes, index, onIndex, audio, on
         type="button"
         onClick={() => go(index + 1)}
         disabled={isLast}
-        aria-label={t.beatback.nav.next}
+        aria-label={bb.nav.next}
         className="hidden size-12 items-center justify-center rounded-full border border-white/15 text-white/80 transition hover:border-white/40 disabled:opacity-25 sm:flex"
       >
         →
@@ -512,8 +512,8 @@ function albumCoverOf(data: BeatbackData, artist: string): string | null {
 /* ------------------------------------------------------------------ cenas */
 
 function Opening({ data, palette, th }: SceneProps & { palette: YearPaletteProfile }) {
-  const { t } = useI18n();
-  const s = t.beatback.story;
+  const { b: bb } = useBeatbackI18n();
+  const s = bb.story;
   const lead = data.albumOfYear?.album.imageUrl ?? data.topAlbums[0]?.imageUrl ?? null;
   return (
     <Frame
@@ -559,8 +559,8 @@ function Opening({ data, palette, th }: SceneProps & { palette: YearPaletteProfi
 
 /** O número do ano, enorme, com um disco gigante saindo pela borda. */
 function Total({ data, th }: SceneProps) {
-  const { lang, t } = useI18n();
-  const s = t.beatback.story;
+  const { lang, b: bb } = useBeatbackI18n();
+  const s = bb.story;
   return (
     <div className="relative h-full overflow-hidden">
       <div
@@ -592,8 +592,8 @@ function Total({ data, th }: SceneProps) {
 
 /** As 4 fases do ano como uma linha do tempo com fotos redondas. */
 function Quarters({ data, th }: SceneProps) {
-  const { t } = useI18n();
-  const q = t.beatback.slides.quarters;
+  const { b: bb } = useBeatbackI18n();
+  const q = bb.slides.quarters;
   const list = data.quarters.quarters;
   const active = list.filter((x) => x.totalPlays > 0 && x.topArtist);
   const first = active[0]?.topArtist?.name ?? null;
@@ -607,7 +607,7 @@ function Quarters({ data, th }: SceneProps) {
   return (
     <Frame>
       <Eyebrow color={th.accent}>{plain(q.eyebrow)}</Eyebrow>
-      <Big size="text-[clamp(2.2rem,11vw,3.6rem)]">{t.beatback.story.quartersTitle}</Big>
+      <Big size="text-[clamp(2.2rem,11vw,3.6rem)]">{bb.story.quartersTitle}</Big>
       <ol className="relative mt-6 space-y-4">
         <span aria-hidden className="absolute bottom-6 left-7 top-6 w-px bg-current/25" />
         {list.map((x, i) => {
@@ -640,8 +640,8 @@ function Quarters({ data, th }: SceneProps) {
 
 /** A pilha de LPs: a torre crescendo de baixo para cima e o número grande embaixo. */
 function Stack({ data, th }: SceneProps) {
-  const { lang, t } = useI18n();
-  const st = t.beatback.slides.stack;
+  const { lang, b: bb } = useBeatbackI18n();
+  const st = bb.slides.stack;
   const vs = data.vinylStack;
   const layers = Math.max(6, Math.min(18, Math.round(vs.lps / 12) + 6));
   return (
@@ -674,7 +674,7 @@ function Stack({ data, th }: SceneProps) {
           {st.lpsBare}
         </p>
       </div>
-      <Eyebrow ms={500}>{t.beatback.story.stackEyebrow}</Eyebrow>
+      <Eyebrow ms={500}>{bb.story.stackEyebrow}</Eyebrow>
       <Line strong ms={700}>
         {st.tiers[vs.tier]}
       </Line>
@@ -685,8 +685,8 @@ function Stack({ data, th }: SceneProps) {
 
 /** 2025 → 2026: um único destaque (a estreia do ano ou quem ficou com a coroa). */
 function Duel({ data, th }: SceneProps) {
-  const { lang, t } = useI18n();
-  const d = t.beatback.slides.duel;
+  const { lang, b: bb } = useBeatbackI18n();
+  const d = bb.slides.duel;
   const duel = data.yearDuel;
   if (!duel) return null;
   const br = duel.breakout;
@@ -735,8 +735,8 @@ function Duel({ data, th }: SceneProps) {
 
 /** O tipo de ouvinte: o nome enorme e o equalizador do ano como desenho. */
 function Dna({ data, th }: SceneProps) {
-  const { t } = useI18n();
-  const dna = t.beatback.slides.dna;
+  const { b: bb } = useBeatbackI18n();
+  const dna = bb.slides.dna;
   const eq = data.equalizer;
   const arch = dna.archetypes[eq.archetype];
   const bars = [
@@ -773,8 +773,8 @@ function Dna({ data, th }: SceneProps) {
  * só no contorno, em sentidos alternados) e, na frente, o nome grande e os gêneros seguintes.
  */
 function Genres({ data, th }: SceneProps) {
-  const { t } = useI18n();
-  const s = t.beatback.story;
+  const { b: bb } = useBeatbackI18n();
+  const s = bb.story;
   const list = data.genres ?? [];
   const top = list[0];
   if (!top) return null;
@@ -825,8 +825,8 @@ function Genres({ data, th }: SceneProps) {
 
 /** Artista do ano: a foto vira o rótulo de um vinil grande, com o selo "nº 1". */
 function Artist({ data, th }: SceneProps) {
-  const { lang, t } = useI18n();
-  const s = t.beatback.story;
+  const { lang, b: bb } = useBeatbackI18n();
+  const s = bb.story;
   const a = data.topArtists[0];
   if (!a) return null;
   const share = data.obsessions.oneInEvery;
@@ -855,8 +855,8 @@ function Artist({ data, th }: SceneProps) {
 
 /** Lado A: os 5 artistas, lista grande e simples. */
 function TopArtists({ data, th }: SceneProps) {
-  const { lang, t } = useI18n();
-  const s = t.beatback.story;
+  const { lang, b: bb } = useBeatbackI18n();
+  const s = bb.story;
   return (
     <Frame>
       <Eyebrow color={th.accent}>{s.topArtistsEyebrow}</Eyebrow>
@@ -886,8 +886,8 @@ function TopArtists({ data, th }: SceneProps) {
 
 /** Álbum do ano: o disco sai de trás da capa e fica girando. */
 function Album({ data, th }: SceneProps) {
-  const { lang, t } = useI18n();
-  const s = t.beatback.story;
+  const { lang, b: bb } = useBeatbackI18n();
+  const s = bb.story;
   const lead = data.albumOfYear;
   if (!lead) return null;
   const img = lead.album.imageUrl ? coverUrl(lead.album.imageUrl, 600) : null;
@@ -918,8 +918,8 @@ function Album({ data, th }: SceneProps) {
 
 /** Lado B: as 5 músicas; a que está tocando ganha o equalizador. */
 function TopTracks({ data, th, playing }: SceneProps & { playing: string | null }) {
-  const { lang, t } = useI18n();
-  const s = t.beatback.story;
+  const { lang, b: bb } = useBeatbackI18n();
+  const s = bb.story;
   return (
     <Frame>
       <Eyebrow color={th.accent}>{s.topTracksEyebrow}</Eyebrow>
@@ -964,9 +964,9 @@ function Backsleeve({
   onReplay,
   onExport,
 }: SceneProps & { palette: YearPaletteProfile; onReplay: () => void; onExport: () => void }) {
-  const { lang, t, href } = useI18n();
-  const b = t.beatback.slides.backsleeve;
-  const nav = t.beatback.nav;
+  const { lang, b: bb, href } = useBeatbackI18n();
+  const b = bb.slides.backsleeve;
+  const nav = bb.nav;
   const user = encodeURIComponent(data.user.username);
   const genre = data.genres?.[0]?.name ?? null;
   const lead = data.albumOfYear?.album.imageUrl ?? null;
@@ -1017,7 +1017,7 @@ function Backsleeve({
         {[
           [b.specScrobbles, formatNumber(data.totals.plays, lang)],
           [b.specLps, formatNumber(data.vinylStack.lps, lang)],
-          [b.specArchetype, t.beatback.slides.dna.archetypes[data.equalizer.archetype].name],
+          [b.specArchetype, bb.slides.dna.archetypes[data.equalizer.archetype].name],
           ...(genre ? [[b.specGenre, genre]] : []),
         ].map(([k, v]) => (
           <div key={k} className="min-w-0">
@@ -1034,7 +1034,7 @@ function Backsleeve({
           className="w-full rounded-full py-3.5 text-base font-extrabold transition hover:brightness-110"
           style={{ background: th.accent, color: th.accentInk }}
         >
-          {t.beatback.export.openStudio} ↓
+          {bb.export.openStudio} ↓
         </button>
         <Link href={href(`/beatback/b2b?a=${user}`)} className="block w-full rounded-full py-3 text-center text-sm font-extrabold transition hover:brightness-110" style={{ background: STORY_TERRA, color: "#FFF9F2" }}>
           {nav.b2bCta}

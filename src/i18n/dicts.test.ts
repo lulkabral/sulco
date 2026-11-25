@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BEATBACK_DICTS } from "./beatback";
 import { DICTS } from "./index";
 
 /** Caminhos de todas as chaves de um objeto ("home.title", "privacy.sections"...). */
@@ -7,11 +8,24 @@ function keys(value: unknown, prefix = ""): string[] {
   return Object.entries(value).flatMap(([k, v]) => keys(v, prefix ? `${prefix}.${k}` : k));
 }
 
+function emptyStrings(dict: unknown): string[] {
+  const strings: string[] = [];
+  const walk = (v: unknown) => {
+    if (typeof v === "string") strings.push(v);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (typeof v === "object" && v !== null) Object.values(v).forEach(walk);
+  };
+  walk(dict);
+  return strings.filter((s) => s.trim() === "");
+}
+
 describe("dicionários", () => {
   const ptKeys = keys(DICTS.pt).sort();
+  const beatbackPtKeys = keys(BEATBACK_DICTS.pt).sort();
 
   it.each(["en", "es"] as const)("%s tem exatamente as mesmas chaves do português", (lang) => {
     expect(keys(DICTS[lang]).sort()).toEqual(ptKeys);
+    expect(keys(BEATBACK_DICTS[lang]).sort()).toEqual(beatbackPtKeys);
   });
 
   it.each(["pt", "en", "es"] as const)("%s: 12 meses e as mesmas seções de privacidade", (lang) => {
@@ -20,14 +34,8 @@ describe("dicionários", () => {
   });
 
   it.each(["pt", "en", "es"] as const)("%s: nenhum texto vazio", (lang) => {
-    const strings: string[] = [];
-    const walk = (v: unknown) => {
-      if (typeof v === "string") strings.push(v);
-      else if (Array.isArray(v)) v.forEach(walk);
-      else if (typeof v === "object" && v !== null) Object.values(v).forEach(walk);
-    };
-    walk(DICTS[lang]);
-    expect(strings.filter((s) => s.trim() === "")).toEqual([]);
+    expect(emptyStrings(DICTS[lang])).toEqual([]);
+    expect(emptyStrings(BEATBACK_DICTS[lang])).toEqual([]);
   });
 
   it("textos com número funcionam nas três línguas", () => {

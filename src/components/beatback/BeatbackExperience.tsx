@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ErrorState } from "@/components/ErrorState";
 import { PlayIcon } from "@/components/Icons";
 import { VinylLoader } from "@/components/VinylLoader";
-import { useI18n } from "@/i18n/client";
+import { useBeatbackI18n } from "@/i18n/beatback/client";
 import type { BeatbackCardId } from "@/lib/beatback/cards";
 import { storyScenesFor } from "@/lib/beatback/story-scenes";
 import {
@@ -42,7 +42,7 @@ type Props = {
  * O estúdio de cartões (1620 x 2880) abre por cima e volta para a mesma cena.
  */
 export function BeatbackExperience({ username }: Props) {
-  const { t, href } = useI18n();
+  const { b, href } = useBeatbackI18n();
   const [attempt, setAttempt] = useState(0);
   const [progress, setProgress] = useState<BeatbackProgress>({ step: "charts", pct: 8 });
   const [data, setData] = useState<BeatbackData | null>(null);
@@ -143,8 +143,8 @@ export function BeatbackExperience({ username }: Props) {
         <VinylLoader size="lg" />
         <div className="w-full space-y-2">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-terra-text">@{username} · 2026</p>
-          <p className="text-base font-bold text-ink">{t.beatback.loading.steps[progress.step]}</p>
-          <p className="text-xs text-soft">{t.beatback.loading.subtitle}</p>
+          <p className="text-base font-bold text-ink">{b.loading.steps[progress.step]}</p>
+          <p className="text-xs text-soft">{b.loading.subtitle}</p>
           <div className="mx-auto mt-3 h-2 w-full max-w-xs overflow-hidden rounded-full bg-card-2">
             <div
               className="h-full rounded-full bg-terra transition-all duration-300 ease-smooth"
@@ -162,20 +162,20 @@ export function BeatbackExperience({ username }: Props) {
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center py-8">
         <div className="flex flex-col gap-5 rounded-[28px] border border-line bg-card p-6 sm:p-8">
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-terra-text">{t.beatback.empty.eyebrow}</p>
-            <h1 className="text-2xl font-extrabold tracking-tight text-ink">{t.beatback.empty.title(data.user.username)}</h1>
-            <p className="text-sm leading-relaxed text-soft">{t.beatback.empty.body}</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-terra-text">{b.empty.eyebrow}</p>
+            <h1 className="text-2xl font-extrabold tracking-tight text-ink">{b.empty.title(data.user.username)}</h1>
+            <p className="text-sm leading-relaxed text-soft">{b.empty.body}</p>
           </div>
           <div className="flex flex-wrap gap-2.5">
             <Link
               href={href(`/u/${encodeURIComponent(data.user.username)}`)}
               className="rounded-full bg-cta px-5 py-2.5 text-sm font-bold text-cta-ink transition hover:bg-cta-hover"
             >
-              {t.beatback.empty.openProfile}
+              {b.empty.openProfile}
             </Link>
           </div>
           <div className="border-t border-rule pt-4">
-            <p className="mb-2 text-xs font-semibold text-soft">{t.beatback.empty.tryAnother}</p>
+            <p className="mb-2 text-xs font-semibold text-soft">{b.empty.tryAnother}</p>
             <BeatbackUsernameForm />
           </div>
         </div>
@@ -197,10 +197,10 @@ export function BeatbackExperience({ username }: Props) {
         >
           <div className="space-y-1.5">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber">
-              {t.beatback.gate.eyebrow}
+              {b.gate.eyebrow}
             </p>
             <h1 className="text-2xl font-extrabold leading-tight tracking-[-0.03em] text-stage-ink">
-              {t.beatback.gate.title(data.user.username)}
+              {b.gate.title(data.user.username)}
             </h1>
           </div>
 
@@ -214,11 +214,11 @@ export function BeatbackExperience({ username }: Props) {
 
           <div className="space-y-2">
             <p className="text-sm leading-relaxed text-stage-soft">
-              {firstPreview ? t.beatback.gate.readyWithAudio : t.beatback.gate.readySilent}
+              {firstPreview ? b.gate.readyWithAudio : b.gate.readySilent}
             </p>
             {firstPreview && (
               <p className="text-[11px] font-medium text-amber">
-                ♪ {t.beatback.gate.nowSpinning(firstPreview.title, firstPreview.artist)}
+                ♪ {b.gate.nowSpinning(firstPreview.title, firstPreview.artist)}
               </p>
             )}
           </div>
@@ -234,7 +234,7 @@ export function BeatbackExperience({ username }: Props) {
                   }}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber px-6 py-3.5 text-sm font-extrabold text-amber-ink transition duration-200 ease-smooth hover:bg-amber-hover active:scale-[0.98]"
                 >
-                  <span>{t.beatback.gate.playCta}</span>
+                  <span>{b.gate.playCta}</span>
                   <PlayIcon className="size-3" />
                 </button>
                 <button
@@ -245,7 +245,7 @@ export function BeatbackExperience({ username }: Props) {
                   }}
                   className="rounded-full py-2 text-xs font-semibold text-stage-soft underline underline-offset-4 transition hover:text-stage-ink"
                 >
-                  {t.beatback.gate.silentCta}
+                  {b.gate.silentCta}
                 </button>
               </>
             ) : (
@@ -257,7 +257,7 @@ export function BeatbackExperience({ username }: Props) {
                 }}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber px-6 py-3.5 text-sm font-extrabold text-amber-ink transition duration-200 ease-smooth hover:bg-amber-hover active:scale-[0.98]"
               >
-                <span>{t.beatback.gate.openCta}</span>
+                <span>{b.gate.openCta}</span>
                 <PlayIcon className="size-3" />
               </button>
             )}

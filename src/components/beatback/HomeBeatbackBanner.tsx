@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useI18n } from "@/i18n/client";
-import { useBeatbackCountdown } from "./BeatbackCountdown";
+import { useBeatbackCountdown } from "./useBeatbackCountdown";
 
 function pad(n: number): string {
   return String(n).padStart(2, "0");
@@ -16,8 +16,8 @@ function pad(n: number): string {
 export function HomeBeatbackBanner() {
   const { t, href } = useI18n();
   const parts = useBeatbackCountdown();
-  const b = t.beatback.banner;
-  const u = t.beatback.landing.countdownUnits;
+  const b = t.beatbackBanner;
+  const u = b.units;
 
   const isLive = parts?.done === true;
 

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { ArrowUpRightIcon } from "@/components/Icons";
-import { useI18n } from "@/i18n/client";
+import { useBeatbackI18n } from "@/i18n/beatback/client";
 import { validateUsername } from "@/lib/lastfm/validate";
 
 type Props = {
@@ -15,7 +15,7 @@ type Props = {
 /** Campo em pílula arredondada para abrir direto o Beatback 2026 de um perfil do Last.fm. */
 export function BeatbackUsernameForm({ defaultValue = "", variant = "default" }: Props) {
   const router = useRouter();
-  const { t, href } = useI18n();
+  const { b, t, href } = useBeatbackI18n();
   const inputId = useId();
   const errorId = useId();
   const [value, setValue] = useState(defaultValue);
@@ -71,7 +71,7 @@ export function BeatbackUsernameForm({ defaultValue = "", variant = "default" }:
           disabled={sending}
           className={`group inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition duration-200 ease-smooth active:scale-[0.98] disabled:opacity-60 sm:px-5 ${buttonClass}`}
         >
-          <span>{sending ? t.beatback.landing.sending : t.beatback.landing.submit}</span>
+          <span>{sending ? b.landing.sending : b.landing.submit}</span>
           {!sending && (
             <ArrowUpRightIcon className="size-3.5 transition-transform duration-200 ease-smooth group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           )}

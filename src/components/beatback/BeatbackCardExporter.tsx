@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ExportButtons } from "@/components/ExportButtons";
 import { VinylLoader } from "@/components/VinylLoader";
-import { useI18n } from "@/i18n/client";
+import { useBeatbackI18n } from "@/i18n/beatback/client";
 import {
   BEATBACK_CARDS,
   beatbackFilename,
@@ -37,7 +37,7 @@ type LoadedCovers = {
  * desenha a Contracapa Oficial e os cartões dos capítulos no navegador com escolha de vinil e "@".
  */
 export function BeatbackCardExporter({ data, palette, initialCard = "backsleeve", onBack }: Props) {
-  const { lang, t } = useI18n();
+  const { lang, b } = useBeatbackI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [snapshot, takeSnapshot] = useCanvasSnapshot();
 
@@ -103,7 +103,7 @@ export function BeatbackCardExporter({ data, palette, initialCard = "backsleeve"
     if (coversReady) takeSnapshot(canvas);
   }, [cardId, data, palette, vinylStyle, showUsername, lang, font, covers, coversReady, takeSnapshot]);
 
-  const ex = t.beatback.export;
+  const ex = b.export;
   const showsVinyl = cardId === "backsleeve" || cardId === "pressing";
   const ready = Boolean(font) && coversReady;
 

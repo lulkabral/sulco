@@ -3,7 +3,7 @@
 // Um fundo liso da cor da cena (card-palettes.ts), uma ideia grande por cartão, o vinil e a
 // capa juntos, números enormes em DM Sans 800, rótulos em DM Mono e o rodapé do sulco.
 
-import { DICTS } from "@/i18n";
+import { BEATBACK_DICTS, type BeatbackDict } from "@/i18n/beatback";
 import { INTL_LOCALE, type Locale } from "@/i18n/config";
 import { formatNumber, formatPlays } from "@/lib/format";
 import { cover, fitFontSize, footer, H, hexAlpha, INNER, lines, M, roundRect, text, W, type Ctx } from "@/lib/recap/helpers";
@@ -39,7 +39,7 @@ const VINYL = "#0B0A09";
 /** Desenha o cartão `cardId` (o fundo já foi pintado com `p.room`). */
 export function drawPosterCard(ctx: Ctx, p: Palette, input: PosterInput): void {
   const { cardId, data, lang, font: f, showUsername } = input;
-  const d = DICTS[lang].beatback;
+  const d = BEATBACK_DICTS[lang];
   const locale = INTL_LOCALE[lang];
   const top = `beatback 2026 · ${showUsername ? `@${data.user.username}` : d.export.anonymousEdition}`;
   mono(ctx, f, top, M, 150, p.accent);
@@ -54,7 +54,7 @@ export function drawPosterCard(ctx: Ctx, p: Palette, input: PosterInput): void {
   footer(ctx, p, f, SITE_HOST);
 }
 
-type Dict = (typeof DICTS)["pt"]["beatback"];
+type Dict = BeatbackDict;
 
 /* ------------------------------------------------------------------ peças */
 

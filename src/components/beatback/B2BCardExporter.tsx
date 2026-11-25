@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ExportButtons } from "@/components/ExportButtons";
 import { VinylLoader } from "@/components/VinylLoader";
-import { useI18n } from "@/i18n/client";
+import { useBeatbackI18n } from "@/i18n/beatback/client";
 import { b2bFilename, drawB2BCard } from "@/lib/beatback/cards";
 import type { B2BData } from "@/lib/beatback/loader";
 import { loadImage, pageFontFamily, waitForFonts } from "@/lib/canvas/image";
@@ -23,7 +23,7 @@ type B2BCovers = {
 
 /** Cartão 9:16 (1620 x 2880 px) do Set B2B 2026 pronto para baixar ou compartilhar no Stories/X. */
 export function B2BCardExporter({ data }: Props) {
-  const { lang, t } = useI18n();
+  const { lang, b } = useBeatbackI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [snapshot, takeSnapshot] = useCanvasSnapshot();
   const [font, setFont] = useState<string | null>(null);
@@ -71,7 +71,7 @@ export function B2BCardExporter({ data }: Props) {
     if (coversReady) takeSnapshot(canvas);
   }, [data, lang, font, covers, coversReady, takeSnapshot]);
 
-  const ex = t.beatback.export;
+  const ex = b.export;
   const shareTitle = ex.b2bShareTitle(data.a.user.username, data.b.user.username);
   const ready = Boolean(font) && coversReady;
 

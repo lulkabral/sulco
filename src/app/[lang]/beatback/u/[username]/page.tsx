@@ -7,6 +7,7 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { LogoLink } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { VinylLoader } from "@/components/VinylLoader";
+import { getBeatbackI18n } from "@/i18n/beatback/server";
 import { OG_LOCALE } from "@/i18n/config";
 import { getI18n } from "@/i18n/server";
 import { validateUsername } from "@/lib/lastfm/validate";
@@ -23,9 +24,9 @@ export async function generateMetadata({
   params,
 }: PageProps<"/[lang]/beatback/u/[username]">): Promise<Metadata> {
   const username = validateUsername(safeDecode((await params).username));
-  const { lang, t } = await getI18n();
-  const title = username.ok ? t.beatback.meta.userTitle(username.value) : t.beatback.meta.title;
-  const description = username.ok ? t.beatback.meta.userDescription(username.value) : t.beatback.meta.description;
+  const { lang, b } = await getBeatbackI18n();
+  const title = username.ok ? b.meta.userTitle(username.value) : b.meta.title;
+  const description = username.ok ? b.meta.userDescription(username.value) : b.meta.description;
   const ogUrl = `/og/beatback/${lang}`;
   return {
     title,
@@ -35,13 +36,13 @@ export async function generateMetadata({
       description,
       locale: OG_LOCALE[lang],
       type: "website",
-      images: [{ url: ogUrl, width: 1200, height: 630, alt: t.beatback.og.alt }],
+      images: [{ url: ogUrl, width: 1200, height: 630, alt: b.og.alt }],
     },
     twitter: {
       card: "summary_large_image",
       title: `${title} · sulco`,
       description,
-      images: [{ url: ogUrl, alt: t.beatback.og.alt }],
+      images: [{ url: ogUrl, alt: b.og.alt }],
     },
     // Páginas de perfil nunca entram em buscadores (privacidade do username).
     robots: { index: false, follow: true },

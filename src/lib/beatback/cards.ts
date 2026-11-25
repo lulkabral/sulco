@@ -2,7 +2,7 @@
 // Tudo desenhado no navegador sobre o layout lógico de 1080 x 1920 em escala 1,5x,
 // seguindo exatamente a identidade "Loja de discos viva" e o logo novo do sulco.
 
-import { DICTS } from "@/i18n";
+import { BEATBACK_DICTS } from "@/i18n/beatback";
 import type { Locale } from "@/i18n/config";
 import type { QuarterId } from "./dates";
 import type { B2BData, BeatbackData } from "./loader";
@@ -214,7 +214,7 @@ export function drawB2BCard(canvas: HTMLCanvasElement, input: B2BCardInput): voi
   ctx.textBaseline = "alphabetic";
 
   const { data, lang, font, covers } = input;
-  const b = DICTS[lang].beatback.b2b;
+  const b = BEATBACK_DICTS[lang].b2b;
   const tier = b.tiers[data.result.tier];
 
   drawHeader(ctx, font, b.eyebrow, `@${data.a.user.username} × @${data.b.user.username}`);

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { ErrorState } from "@/components/ErrorState";
 import { ArrowUpRightIcon } from "@/components/Icons";
 import { VinylLoader } from "@/components/VinylLoader";
-import { useI18n } from "@/i18n/client";
+import { useBeatbackI18n } from "@/i18n/beatback/client";
 import { BeatbackLoadError, loadB2B, type B2BData } from "@/lib/beatback/loader";
 import { formatNumber, formatPlays } from "@/lib/format";
 import { thumbUrl } from "@/lib/grid/layout";
@@ -58,7 +58,7 @@ function DeckVinyl({
 export function B2BExperience() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { lang, t, href } = useI18n();
+  const { lang, b: bb, href } = useBeatbackI18n();
   const idA = useId();
   const idB = useId();
   const errId = useId();
@@ -111,11 +111,11 @@ export function B2BExperience() {
     const va = validateUsername(inputA);
     const vb = validateUsername(inputB);
     if (!va.ok || !vb.ok) {
-      setFormError(t.beatback.b2b.invalidUser);
+      setFormError(bb.b2b.invalidUser);
       return;
     }
     if (va.value.toLowerCase() === vb.value.toLowerCase()) {
-      setFormError(t.beatback.b2b.sameUser);
+      setFormError(bb.b2b.sameUser);
       return;
     }
     setFormError(null);
@@ -157,7 +157,7 @@ export function B2BExperience() {
     }
   }
 
-  const b = t.beatback.b2b;
+  const b = bb.b2b;
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 py-2 sm:py-6">
@@ -384,7 +384,7 @@ export function B2BExperience() {
               onClick={() => setShowCard((v) => !v)}
               className="rounded-full bg-amber px-4 py-2 text-xs font-extrabold text-amber-ink transition hover:bg-amber-hover"
             >
-              {showCard ? t.beatback.export.b2bClose : t.beatback.export.b2bButton}
+              {showCard ? bb.export.b2bClose : bb.export.b2bButton}
             </button>
             <button
               type="button"

@@ -6,35 +6,35 @@ import { SplatterVinyl } from "@/components/beatback/SplatterVinyl";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { LogoLink } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { getBeatbackI18n } from "@/i18n/beatback/server";
 import { OG_LOCALE } from "@/i18n/config";
-import { getI18n } from "@/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { lang, t } = await getI18n();
+  const { lang, b } = await getBeatbackI18n();
   const ogUrl = `/og/beatback/${lang}`;
   return {
-    title: t.beatback.meta.title,
-    description: t.beatback.meta.description,
+    title: b.meta.title,
+    description: b.meta.description,
     openGraph: {
-      title: `${t.beatback.meta.title} · sulco`,
-      description: t.beatback.meta.description,
+      title: `${b.meta.title} · sulco`,
+      description: b.meta.description,
       locale: OG_LOCALE[lang],
       type: "website",
-      images: [{ url: ogUrl, width: 1200, height: 630, alt: t.beatback.og.alt }],
+      images: [{ url: ogUrl, width: 1200, height: 630, alt: b.og.alt }],
     },
     twitter: {
       card: "summary_large_image",
-      title: `${t.beatback.meta.title} · sulco`,
-      description: t.beatback.meta.description,
-      images: [{ url: ogUrl, alt: t.beatback.og.alt }],
+      title: `${b.meta.title} · sulco`,
+      description: b.meta.description,
+      images: [{ url: ogUrl, alt: b.og.alt }],
     },
   };
 }
 
 /** Página de entrada do Beatback 2026: busca de perfil, prévia dos 7 capítulos e convite ao Set B2B. */
 export default async function BeatbackLandingPage() {
-  const { t, href } = await getI18n();
-  const l = t.beatback.landing;
+  const { b, href } = await getBeatbackI18n();
+  const l = b.landing;
 
   return (
     <main id="conteudo" className="flex w-full flex-1 flex-col">

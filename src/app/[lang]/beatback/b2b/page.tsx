@@ -6,27 +6,27 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { LogoLink } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { VinylLoader } from "@/components/VinylLoader";
+import { getBeatbackI18n } from "@/i18n/beatback/server";
 import { OG_LOCALE } from "@/i18n/config";
-import { getI18n } from "@/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { lang, t } = await getI18n();
+  const { lang, b } = await getBeatbackI18n();
   const ogUrl = `/og/beatback/${lang}`;
   return {
-    title: t.beatback.meta.b2bTitle,
-    description: t.beatback.meta.b2bDescription,
+    title: b.meta.b2bTitle,
+    description: b.meta.b2bDescription,
     openGraph: {
-      title: `${t.beatback.meta.b2bTitle} · sulco`,
-      description: t.beatback.meta.b2bDescription,
+      title: `${b.meta.b2bTitle} · sulco`,
+      description: b.meta.b2bDescription,
       locale: OG_LOCALE[lang],
       type: "website",
-      images: [{ url: ogUrl, width: 1200, height: 630, alt: t.beatback.og.alt }],
+      images: [{ url: ogUrl, width: 1200, height: 630, alt: b.og.alt }],
     },
     twitter: {
       card: "summary_large_image",
-      title: `${t.beatback.meta.b2bTitle} · sulco`,
-      description: t.beatback.meta.b2bDescription,
-      images: [{ url: ogUrl, alt: t.beatback.og.alt }],
+      title: `${b.meta.b2bTitle} · sulco`,
+      description: b.meta.b2bDescription,
+      images: [{ url: ogUrl, alt: b.og.alt }],
     },
     // Pode carregar ?a=...&b=... com usernames: manter fora dos buscadores.
     robots: { index: false, follow: true },
@@ -35,7 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Página do Set B2B 2026: compara dois perfis do Last.fm no ano. */
 export default async function BeatbackB2BPage() {
-  const { href } = await getI18n();
+  const { href } = await getBeatbackI18n();
 
   return (
     <main id="conteudo" className="flex w-full flex-1 flex-col">
