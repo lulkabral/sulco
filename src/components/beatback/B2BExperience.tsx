@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useState } from "react";
 import { ErrorState } from "@/components/ErrorState";
+import { ArrowUpRightIcon } from "@/components/Icons";
 import { VinylLoader } from "@/components/VinylLoader";
 import { useI18n } from "@/i18n/client";
 import { BeatbackLoadError, loadB2B, type B2BData } from "@/lib/beatback/loader";
@@ -232,7 +233,7 @@ export function B2BExperience() {
             className="inline-flex items-center gap-2 rounded-full bg-cta px-5 py-2.5 text-sm font-bold text-cta-ink transition duration-200 ease-smooth hover:bg-cta-hover active:scale-[0.98] disabled:opacity-60"
           >
             <span>{loading ? b.loading : b.submit}</span>
-            {!loading && <span aria-hidden>↗</span>}
+            {!loading && <ArrowUpRightIcon className="size-3.5" />}
           </button>
         </div>
       </form>

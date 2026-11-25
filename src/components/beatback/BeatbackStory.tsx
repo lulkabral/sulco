@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ArrowUpRightIcon } from "@/components/Icons";
 import { useI18n } from "@/i18n/client";
 import type { BeatbackCardId } from "@/lib/beatback/cards";
 import type { BeatbackData } from "@/lib/beatback/loader";
@@ -1050,8 +1051,9 @@ function Backsleeve({
           </button>
         </div>
         <div className="flex justify-between pt-1 text-[11px] font-medium opacity-60">
-          <a href={data.user.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
-            {nav.lastfmCredit} ↗
+          <a href={data.user.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4">
+            <span>{nav.lastfmCredit}</span>
+            <ArrowUpRightIcon className="size-3" />
           </a>
           <Link href={href("/beatback")} className="underline underline-offset-4">
             {nav.otherUser}

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
+import { ArrowUpRightIcon } from "@/components/Icons";
 import { useI18n } from "@/i18n/client";
 import { validateUsername } from "@/lib/lastfm/validate";
 
@@ -72,9 +73,7 @@ export function BeatbackUsernameForm({ defaultValue = "", variant = "default" }:
         >
           <span>{sending ? t.beatback.landing.sending : t.beatback.landing.submit}</span>
           {!sending && (
-            <span aria-hidden className="text-xs transition-transform duration-200 ease-smooth group-hover:translate-x-0.5">
-              ↗
-            </span>
+            <ArrowUpRightIcon className="size-3.5 transition-transform duration-200 ease-smooth group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           )}
         </button>
       </div>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ErrorState } from "@/components/ErrorState";
+import { PlayIcon } from "@/components/Icons";
 import { VinylLoader } from "@/components/VinylLoader";
 import { useI18n } from "@/i18n/client";
 import type { BeatbackCardId } from "@/lib/beatback/cards";
@@ -234,7 +235,7 @@ export function BeatbackExperience({ username }: Props) {
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber px-6 py-3.5 text-sm font-extrabold text-amber-ink transition duration-200 ease-smooth hover:bg-amber-hover active:scale-[0.98]"
                 >
                   <span>{t.beatback.gate.playCta}</span>
-                  <span aria-hidden>▶</span>
+                  <PlayIcon className="size-3" />
                 </button>
                 <button
                   type="button"
@@ -257,7 +258,7 @@ export function BeatbackExperience({ username }: Props) {
                 className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber px-6 py-3.5 text-sm font-extrabold text-amber-ink transition duration-200 ease-smooth hover:bg-amber-hover active:scale-[0.98]"
               >
                 <span>{t.beatback.gate.openCta}</span>
-                <span aria-hidden>▶</span>
+                <PlayIcon className="size-3" />
               </button>
             )}
           </div>
