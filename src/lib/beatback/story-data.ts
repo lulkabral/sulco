@@ -41,6 +41,18 @@ export type StoryData = {
   coverColors: string[];
   /** "Música · Artista" das prévias, na ordem do top. */
   nowPlaying: string[];
+  /** Top 5 músicas (a nº 1 é a música do ano). */
+  tracks: (StoryTrack & { plays: number })[];
+  /** Dia com mais plays da música do ano (etapa 7). */
+  trackPeak: { day: number; plays: number } | null;
+  /** Top 5 artistas, com a foto do Deezer. */
+  artists: { name: string; plays: number; image: string | null }[];
+  /** Primeira vez com o artista nº 1, em segundos UNIX (etapa 7). */
+  artistSince: number | null;
+  /** Top 5 álbuns. */
+  albums: { name: string; artist: string; image: string | null }[];
+  /** Cor (hex) tirada da capa da música do ano e da foto do artista do ano, para o fundo. */
+  colors: { track: string | null; artist: string | null };
 };
 
 /** Plays de quem é daqui: o passaporte é de um site brasileiro, a casa é o Brasil. */
@@ -54,6 +66,14 @@ export function availableScenes(d: StoryData): StorySceneKey[] {
     passaporte: !d.passport || d.passport.total < 3,
     generos: d.genres.length < 3,
     cult: !d.cult,
+    top: d.tracks.length < 5,
+    musica: d.tracks.length < 1,
+    palpite: d.artists.length < 3,
+    artista: d.artists.length < 1,
+    escalacao: d.artists.length < 5,
+    estante: d.albums.length < 5,
+    // A faixa escondida chega com os dados da etapa 7; até lá, fica de fora.
+    escondida: true,
   };
   return STORY_ROUTE.map((s) => s.id).filter((id) => !skip[id]);
 }
@@ -75,7 +95,10 @@ function provisionalSeal(data: BeatbackData, genres: number): StoryData["seal"] 
 }
 
 /** Monta os dados das cenas a partir do loader atual (o que ainda não existe fica null). */
-export function storyDataFrom(data: BeatbackData, extra: { pressing: string; coverColors: string[] }): StoryData {
+export function storyDataFrom(
+  data: BeatbackData,
+  extra: { pressing: string; coverColors: string[]; colors?: StoryData["colors"] },
+): StoryData {
   const passport = data.passport;
   const base = passport.totalWeight ?? passport.countries.reduce((s, c) => s + c.weight, 0);
   const homeEntry = passport.countries.find((c) => c.code === HOME_COUNTRY);
@@ -109,5 +132,11 @@ export function storyDataFrom(data: BeatbackData, extra: { pressing: string; cov
     seal: provisionalSeal(data, data.genres?.length ?? 0),
     coverColors: extra.coverColors,
     nowPlaying: data.previews.map((p) => `${p.title} · ${p.artist}`),
+    tracks: data.topTracks.slice(0, 5).map((t) => ({ title: t.name, artist: t.artist, plays: t.playcount, image: t.imageUrl ?? null })),
+    trackPeak: null,
+    artists: data.topArtists.slice(0, 5).map((a) => ({ name: a.name, plays: a.playcount, image: a.imageUrl })),
+    artistSince: null,
+    albums: data.topAlbums.slice(0, 5).map((a) => ({ name: a.name, artist: a.artist, image: a.imageUrl })),
+    colors: extra.colors ?? { track: null, artist: null },
   };
 }

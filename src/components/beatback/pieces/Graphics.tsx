@@ -174,3 +174,60 @@ export function SceneBg(props: SceneBgProps) {
   }
   return <div className={`bgx bloco${on}`} style={{ background: props.color, ...props.style }} aria-hidden="true" />;
 }
+
+const channels = (hex: string) => {
+  const n = Number.parseInt(hex.replace("#", "").slice(0, 6), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => (v / 255).toFixed(3));
+};
+
+type DuotoneProps = {
+  /** Foto (Deezer). Sem ela, a silhueta desenhada do protótipo. */
+  image: string | null;
+  /** Sombras e luzes do duotone. */
+  dark: string;
+  light: string;
+  /** Círculo de cor no canto da silhueta (sem foto). */
+  accent?: string;
+  /** Recorte: `xMidYMid slice` (padrão) ou `xMidYMax slice` (retrato). */
+  align?: "mid" | "max";
+  className?: string;
+  style?: CSSProperties;
+};
+
+/**
+ * Foto do artista em duotone nas cores da cena (seção 5, artista e escalação): tons de cinza
+ * mapeados do `dark` ao `light` por um filtro SVG. É um desenho parado (sem animar o filtro).
+ */
+export function DuotonePhoto({ image, dark, light, accent, align = "mid", className, style }: DuotoneProps) {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const [r0, g0, b0] = channels(dark);
+  const [r1, g1, b1] = channels(light);
+  const aspect = align === "max" ? "xMidYMax slice" : "xMidYMid slice";
+  return (
+    <svg className={className} style={style} viewBox="0 0 100 100" preserveAspectRatio={aspect} aria-hidden="true">
+      {image ? (
+        <>
+          <defs>
+            <filter id={`d${id}`} colorInterpolationFilters="sRGB">
+              <feColorMatrix type="saturate" values="0" />
+              <feComponentTransfer>
+                <feFuncR type="table" tableValues={`${r0} ${r1}`} />
+                <feFuncG type="table" tableValues={`${g0} ${g1}`} />
+                <feFuncB type="table" tableValues={`${b0} ${b1}`} />
+              </feComponentTransfer>
+            </filter>
+          </defs>
+          <rect width="100" height="100" fill={dark} />
+          <image href={image} width="100" height="100" preserveAspectRatio={aspect} filter={`url(#d${id})`} />
+        </>
+      ) : (
+        <>
+          <rect width="100" height="100" fill={dark} />
+          <circle cx="50" cy="40" r="17" fill={light} opacity=".85" />
+          <path d="M14 104c2-22 17-36 36-36s34 14 36 36z" fill={light} opacity=".85" />
+          {accent && <circle cx="80" cy="22" r="26" fill={accent} opacity=".55" />}
+        </>
+      )}
+    </svg>
+  );
+}

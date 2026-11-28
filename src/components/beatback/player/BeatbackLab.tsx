@@ -269,6 +269,30 @@ const EXAMPLE: StoryData = {
     "Elefante · Ventre",
     "Keep on Movin' · Five",
   ],
+  tracks: [
+    { title: "Kryptonite", artist: "3 Doors Down", plays: 142 },
+    { title: "The Kids Aren't Alright", artist: "The Offspring", plays: 118 },
+    { title: "Gangnam Style", artist: "PSY", plays: 97 },
+    { title: "Keep on Movin'", artist: "Five", plays: 81 },
+    { title: "Basket Case", artist: "Green Day", plays: 74 },
+  ],
+  trackPeak: { day: Date.parse("2026-05-27T12:00:00") / 1000, plays: 9 },
+  artists: [
+    { name: "Green Day", plays: 269, image: null },
+    { name: "The Offspring", plays: 198, image: null },
+    { name: "Five", plays: 118, image: null },
+    { name: "Jack Black", plays: 106, image: null },
+    { name: "Roxette", plays: 79, image: null },
+  ],
+  artistSince: Date.parse("2026-01-08T12:00:00") / 1000,
+  albums: [
+    { name: "Americana", artist: "The Offspring", image: null },
+    { name: "Nimrod", artist: "Green Day", image: null },
+    { name: "Invincible", artist: "Five", image: null },
+    { name: "Joyride", artist: "Roxette", image: null },
+    { name: "Dookie", artist: "Green Day", image: null },
+  ],
+  colors: { track: "#cfd6de", artist: "#d9c94a" },
 };
 
 /** Cores das 9 capas mais ouvidas, como no estúdio do Beatback. */
@@ -281,25 +305,39 @@ async function coverColors(urls: string[]): Promise<string[]> {
 }
 
 export function BeatbackLab() {
-  const [user, setUser] = useState<string | null>(null);
+  const [user, setUser] = useState<string | null | undefined>(undefined);
   const [data, setData] = useState<StoryData | null>(null);
   const [status, setStatus] = useState("");
 
   useEffect(() => {
     const u = new URLSearchParams(window.location.search).get("u");
-    if (!u) return;
+    if (!u) {
+      queueMicrotask(() => setUser(null));
+      return;
+    }
     const ctrl = new AbortController();
     queueMicrotask(() => setUser(u));
     loadBeatback(u, (p: BeatbackProgress) => setStatus(`${p.step} ${p.pct}%`), ctrl.signal)
       .then(async (loaded) => {
         const colors = await coverColors(loaded.topAlbums.map((a) => a.imageUrl).filter((x): x is string => Boolean(x)));
-        if (!ctrl.signal.aborted) setData(storyDataFrom(loaded, { pressing: pressingNumber(u), coverColors: colors }));
+        // Cor da capa da música do ano e da foto do artista do ano (fundo das duas cenas).
+        const [track, artist] = await Promise.all(
+          [loaded.topTracks[0]?.imageUrl, loaded.topArtists[0]?.imageUrl].map(async (url) => {
+            if (!url) return null;
+            const img = await loadImage(thumbUrl(url), 8000);
+            const rgb = img ? sampleCoverRgb(img) : null;
+            return rgb ? rgbToHex(rgb) : null;
+          }),
+        );
+        if (!ctrl.signal.aborted)
+          setData(storyDataFrom(loaded, { pressing: pressingNumber(u), coverColors: colors, colors: { track, artist } }));
       })
       .catch((err) => setStatus(err instanceof BeatbackLoadError ? err.code : String(err)));
     return () => ctrl.abort();
   }, []);
 
-  const story = user ? data : EXAMPLE;
+  // Até ler o endereço, nada: sem isso, a história de exemplo pisca antes dos dados reais.
+  const story = user === undefined ? null : user ? data : EXAMPLE;
   const scenes = useMemo(() => (story ? buildStoryScenes(story, placeholder) : []), [story]);
   if (!story) return <p style={{ padding: 24, fontFamily: "monospace" }}>{status || "…"}</p>;
   return <BeatbackPlayer key={story.pressing} scenes={scenes} pressing={story.pressing} debugHook />;

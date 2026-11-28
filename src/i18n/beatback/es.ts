@@ -279,6 +279,63 @@ export const beatbackEs: BeatbackDict = {
   },
   /** Stories a pantalla completa (BeatbackStory.tsx). */
   story: {
+    // ---- Beatback v20, lado B (seção 5). Tradução pendente: texto em PT.
+    top: {
+      listLine1: "Minhas músicas",
+      listLine2Before: "de",
+      slot: "a nº 1 fica pro fim…",
+      plays: (n: string) => `${n} plays`,
+      times: (n: string) => `${n}×`,
+    },
+    musica: {
+      kicker: "A música do seu ano",
+      stampTop: "nº 1",
+      stampBottom: (n: string) => `tocou ${n}×`,
+      body: (n: string) => `Você tocou ela **${n} vezes**.`,
+      peak: (date: string, n: string) => `O auge foi em **${date}**: ${n} vezes num dia só.`,
+    },
+    palpite: {
+      kicker: "Antes de revelar",
+      line1: "Quem você acha",
+      line2: "que foi o seu",
+      line3: "artista do ano?",
+      right: "Claro que você sabia.",
+      wrong: (name: string) => `Quase! Não foi ${name}.`,
+      none: "Vamos descobrir.",
+    },
+    artista: {
+      credit: "foto do artista · Deezer",
+      badge: "nº 1",
+      kicker: "Seu artista do ano",
+      share: (n: string) => `De cada **${n} músicas** que você ouviu, **uma** era deles.`,
+      plays: (n: string) => `**${n} plays.**`,
+      since: (date: string) => `Vocês se conheceram em **${date}**.`,
+      ticketKicker: "Ingresso · show do ano",
+      ticketPlays: (n: string) => `${n} plays`,
+      ticketSince: (date: string) => `desde ${date}`,
+      row: "fila",
+      seat: "1",
+    },
+    escalacao: {
+      listLine1: "Meus artistas",
+      kicker: "palco sulco · line-up do meu ano",
+      headliner: "nº 1 · headliner",
+      plays: (n: string) => `${n} plays`,
+      since: (date: string) => `desde ${date}`,
+      photoCredit: "foto · deezer",
+    },
+    estante: {
+      listLine1: "Meus discos",
+      tag: (n: number) => `nº ${n}`,
+      corner: (genre: string) => `SEÇÃO ${genre.toUpperCase()} · DISCOS · SEBO DO SULCO ·`,
+    },
+    cores: {
+      line1: "Cada capa que",
+      line2: "você ouviu deixou",
+      line3: "uma cor.",
+      pressed: "Seu vinil de 2026, prensado com as cores das suas capas.",
+      seal: (n: string) => `Com o seu selo no rótulo. Prensagem nº ${n}.`,
+    },
     // ---- Beatback v20 (PLANO-BEATBACK.md, seção 5). **negrito** vira <b>. Tradução pendente: texto em PT.
     agulha: {
       hello: (user: string) => `Oi, @${user}.`,

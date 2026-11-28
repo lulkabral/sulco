@@ -4,6 +4,6 @@ import "./pieces.css";
 
 export { Arm, Disc, DiscText, Halo, type TransitionTarget } from "./Disc";
 export { Cover, Photo, Sleeve, type CoverArt } from "./Cover";
-export { Corner, CornerDots, CornerGrooves, CornerLabel, CornerMatrix, GfLayer, SceneBg, SpinGroup } from "./Graphics";
-export { Line, ListFooter, ListHeader, Title } from "./Title";
+export { Corner, CornerDots, CornerGrooves, CornerLabel, CornerMatrix, DuotonePhoto, GfLayer, SceneBg, SpinGroup } from "./Graphics";
+export { FitTitle, Line, ListFooter, ListHeader, Title } from "./Title";
 export { PressedVinyl, SealLabel, vinylBitmap, warmVinyl } from "./Vinyl";

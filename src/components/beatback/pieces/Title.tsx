@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { splitTitleAccent } from "@/lib/beatback/title";
 
 type TitleProps = {
@@ -80,5 +82,54 @@ export function ListFooter({ on, pressing, site, delay = 600 }: { on: boolean; p
       </span>
       <span>{site}</span>
     </div>
+  );
+}
+
+type FitTitleProps = {
+  children: string;
+  on: boolean;
+  delay?: number;
+  /** Tamanho máximo (cqw) e o mínimo aceitável. */
+  max?: number;
+  min?: number;
+  /** Largura disponível (cqw) e o número máximo de linhas. */
+  width?: number;
+  lines?: number;
+  className?: string;
+};
+
+/**
+ * Título gigante (t0) que encolhe até caber: mede o texto de verdade depois de desenhar e baixa
+ * o tamanho em passos de 0,5 cqw até não passar da largura nem do número de linhas.
+ * Nomes de música e artista variam muito; o protótipo só tinha nomes curtos.
+ */
+export function FitTitle({ children, on, delay = 0, max = 16, min = 7, width = 86, lines = 2, className = "t0" }: FitTitleProps) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  const [size, setSize] = useState(max);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fits = () => {
+      const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize);
+      const span = el.querySelector<HTMLElement>(".ln > span");
+      const tooWide = span ? span.scrollWidth > el.clientWidth + 1 : false;
+      return !tooWide && el.scrollHeight <= lh * lines * 1.15;
+    };
+    let s = max;
+    el.style.fontSize = `${s}cqw`;
+    while (s > min && !fits()) {
+      s -= 0.5;
+      el.style.fontSize = `${s}cqw`;
+    }
+    setSize(s);
+  }, [children, max, min, lines, width]);
+
+  return (
+    <h2 ref={ref} className={className} style={{ fontSize: `${size}cqw`, maxWidth: `${width}cqw` }}>
+      <Line on={on} delay={delay}>
+        {children}
+      </Line>
+    </h2>
   );
 }

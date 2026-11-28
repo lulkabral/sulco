@@ -28,11 +28,22 @@ const full: StoryData = {
   seal: { id: "cult", args: ["4312"] },
   coverColors: [],
   nowPlaying: [],
+  tracks: Array.from({ length: 5 }, (_, i) => ({ title: `t${i}`, artist: "a", plays: 10 - i })),
+  trackPeak: null,
+  artists: Array.from({ length: 5 }, (_, i) => ({ name: `a${i}`, plays: 10 - i, image: null })),
+  artistSince: null,
+  albums: Array.from({ length: 5 }, (_, i) => ({ name: `al${i}`, artist: "a", image: null })),
+  colors: { track: null, artist: null },
 };
 
 describe("availableScenes", () => {
-  it("com todos os dados, o roteiro inteiro", () => {
-    expect(availableScenes(full)).toHaveLength(18);
+  it("com todos os dados, o roteiro inteiro (a escondida chega na etapa 7)", () => {
+    expect(availableScenes(full)).toHaveLength(17);
+  });
+  it("lado B: pula listas com menos de 5 e o palpite com menos de 3 artistas", () => {
+    const ids = availableScenes({ ...full, tracks: full.tracks.slice(0, 4), artists: full.artists.slice(0, 2), albums: [] });
+    for (const id of ["top", "palpite", "escalacao", "estante"]) expect(ids).not.toContain(id);
+    for (const id of ["musica", "artista", "cores", "fim"]) expect(ids).toContain(id);
   });
   it("pula pelas regras da seção 4", () => {
     const ids = availableScenes({
@@ -53,6 +64,8 @@ describe("storyDataFrom", () => {
   const data = {
     user: { username: "ana" },
     totals: { plays: 1000 },
+    topTracks: [{ name: "Song", artist: "A", playcount: 40, imageUrl: null }],
+    topAlbums: [{ name: "Disco", artist: "A", playcount: 30, imageUrl: "https://x/d.jpg" }],
     minutes: 3000,
     topArtists: [
       { name: "A", playcount: 300, imageUrl: null },

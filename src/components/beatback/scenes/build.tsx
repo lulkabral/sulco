@@ -1,4 +1,7 @@
+import { hexToRgb } from "@/lib/recap/palettes";
+import { artistThemeFrom, trackThemeFrom } from "@/lib/beatback/scene-color";
 import type { StoryData } from "@/lib/beatback/story-data";
+import { SCENE_THEMES } from "@/lib/beatback/story-themes";
 import { availableScenes } from "@/lib/beatback/story-data";
 import { STORY_ROUTE, type StorySceneKey } from "@/lib/beatback/story-route";
 import type { PlayerScene } from "../player/BeatbackPlayer";
@@ -13,6 +16,7 @@ import {
   TotalScene,
   VirarScene,
 } from "./SideA";
+import { ArtistaScene, CoresScene, EscalacaoScene, EstanteScene, MusicaScene, PalpiteScene, TopScene } from "./SideB";
 
 const trackText = (t: { title: string; artist: string }) => `${t.title} · ${t.artist}`;
 
@@ -27,6 +31,20 @@ export function buildStoryScenes(
   const ids = availableScenes(d);
   const count = ids.filter((id) => id !== "escondida").length;
   const np = (i: number) => d.nowPlaying[i % Math.max(1, d.nowPlaying.length)] ?? null;
+  const track = (i: number) => (d.tracks[i] ? trackText(d.tracks[i]) : np(i));
+  /** Uma música do artista (do top), para o "tocando agora" das cenas de artista. */
+  const byArtist = (name: string | undefined) => {
+    const t = d.tracks.find((x) => x.artist === name);
+    return t ? trackText(t) : null;
+  };
+  /** Mantém a última música quando o tempo não tem uma própria. */
+  const carry = (list: (string | null)[]) => {
+    let last = list.find(Boolean) ?? null;
+    return list.map((x) => (last = x ?? last));
+  };
+  const trackTheme = trackThemeFrom(d.colors.track ? hexToRgb(d.colors.track) : null, SCENE_THEMES.track);
+  const artistTheme = artistThemeFrom(d.colors.artist ? hexToRgb(d.colors.artist) : null, SCENE_THEMES.artist);
+  const album1 = d.albums[0];
 
   return ids.map((id) => {
     const step = STORY_ROUTE.find((s) => s.id === id)!;
@@ -50,6 +68,41 @@ export function buildStoryScenes(
         return { ...base, np: [null, np(4)], render: (beat) => <CultScene beat={beat} d={d} /> };
       case "virar":
         return { ...base, np: [np(4), null], render: (beat) => <VirarScene beat={beat} d={d} /> };
+      case "top":
+        return {
+          ...base,
+          np: [track(4), track(4), track(3), track(2), track(1), track(0)],
+          render: (beat) => <TopScene beat={beat} d={d} />,
+        };
+      case "musica":
+        return {
+          ...base,
+          themeOverride: trackTheme,
+          np: [track(0)],
+          render: (beat) => <MusicaScene beat={beat} d={d} theme={trackTheme} />,
+        };
+      case "palpite":
+        return { ...base, np: [null], render: (beat) => <PalpiteScene beat={beat} d={d} /> };
+      case "artista":
+        return {
+          ...base,
+          themeOverride: artistTheme,
+          np: [byArtist(d.artists[0]?.name) ?? track(0)],
+          render: (beat) => <ArtistaScene beat={beat} d={d} theme={artistTheme} />,
+        };
+      case "escalacao": {
+        const a = d.artists.map((x) => byArtist(x.name));
+        return {
+          ...base,
+          np: carry([a[0], a[4], a[3], a[2], a[1], a[0]].map((x) => x ?? null)),
+          exitCover: album1 ? { bg: d.coverColors[0] ?? "#2a6fb0", image: album1.image } : undefined,
+          render: (beat) => <EscalacaoScene beat={beat} d={d} />,
+        };
+      }
+      case "estante":
+        return { ...base, np: [track(1)], render: (beat) => <EstanteScene beat={beat} d={d} /> };
+      case "cores":
+        return { ...base, np: [track(0)], render: (beat) => <CoresScene beat={beat} d={d} /> };
       default:
         return { ...base, render: placeholder(id) };
     }

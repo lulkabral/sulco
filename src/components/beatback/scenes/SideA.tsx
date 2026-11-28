@@ -43,11 +43,11 @@ export function rich(text: string): ReactNode {
 }
 
 /** Classe `f` (sobe e aparece) ligada no tempo `k`, com atraso opcional. */
-const f = (beat: number, k: number, base = "f", x?: number) =>
+export const f = (beat: number, k: number, base = "f", x?: number) =>
   `${base}${beat >= k ? " on" : ""}${x != null && beat >= x ? " gone" : ""}`;
-const delay = (ms: number): CSSProperties => ({ transitionDelay: `${ms}ms` });
+export const delay = (ms: number): CSSProperties => ({ transitionDelay: `${ms}ms` });
 
-function useFormat() {
+export function useFormat() {
   const { lang } = useBeatbackI18n();
   const intl = INTL_LOCALE[lang];
   const nf = new Intl.NumberFormat(intl);
@@ -55,13 +55,13 @@ function useFormat() {
 }
 
 /** Número que conta até o valor quando o tempo dele chega (antes disso, 0). */
-function Count({ value, on }: { value: number; on: boolean }) {
+export function Count({ value, on }: { value: number; on: boolean }) {
   const { n } = useFormat();
   return on ? <CountUp value={value} format={n} durationMs={1700} /> : <span>0</span>;
 }
 
 /** Iniciais para capa ou foto sem imagem. */
-const initials = (s: string) =>
+export const initials = (s: string) =>
   s
     .split(/\s+/)
     .filter(Boolean)
@@ -613,14 +613,22 @@ export function GenerosScene({ beat, d }: SceneProps) {
 // 8 · cult (o selo)
 // ---------------------------------------------------------------------------------------------
 
-export function CultScene({ beat, d }: SceneProps) {
+/** Nome e dado do selo da pessoa, já formatados ("cult", "4.312 ouvintes"). */
+export function useSealText(d: StoryData) {
   const { b } = useBeatbackI18n();
   const { n } = useFormat();
+  const name = b.seals.names[d.seal.id];
+  const fmt = b.seals.data[d.seal.id] as (...a: string[]) => string;
+  const data = fmt(...d.seal.args.map((a, i) => (i === 0 && /^\d+$/.test(a) ? n(Number(a)) : a)));
+  return { name, data };
+}
+
+export function CultScene({ beat, d }: SceneProps) {
+  const { b } = useBeatbackI18n();
+  const { name: sealName, data: sealData } = useSealText(d);
   const t = b.story.cult;
   const c = d.cult;
   if (!c) return null;
-  const sealName = b.seals.names[d.seal.id];
-  const sealData = (b.seals.data[d.seal.id] as (...a: string[]) => string)(...d.seal.args.map((a, i) => (i === 0 && /^\d+$/.test(a) ? n(Number(a)) : a)));
   const matrix = t.matrix(d.pressing, sealName.toUpperCase(), sealData.toUpperCase()).repeat(2);
   return (
     <>

@@ -51,6 +51,8 @@ export type PlayerScene = StoryStep & {
   np?: readonly (string | null)[];
   /** Velocidade inicial dos discos na cena (padrão 1). */
   spin?: number;
+  /** Tema próprio da cena (a cor da capa ou da foto); sem ele, vale `SCENE_THEMES[theme]`. */
+  themeOverride?: SceneTheme;
   /** "capa desliza": a capa do álbum nº 1 que atravessa a tela na saída. */
   exitCover?: SlideCover;
   /** Desenha a cena no tempo atual (-1 antes do primeiro tempo). Botões usam `usePlayerApi()`. */
@@ -71,6 +73,8 @@ type Props = {
   /** Só na bancada: expõe `window.__bb` (go, applyBeat, pause), como no protótipo. */
   debugHook?: boolean;
 };
+
+const themeOf = (s: Pick<PlayerScene, "theme" | "themeOverride">): SceneTheme => s.themeOverride ?? SCENE_THEMES[s.theme];
 
 const PlayerApiContext = createContext<PlayerApi | null>(null);
 
@@ -254,8 +258,8 @@ export function BeatbackPlayer({ scenes, pressing, onToggleSound, debugHook }: P
           fx,
           old: oldEl,
           next: newEl,
-          theme: SCENE_THEMES[all[job.to].theme],
-          prevTheme: SCENE_THEMES[all[job.from].theme],
+          theme: themeOf(all[job.to]),
+          prevTheme: themeOf(all[job.from]),
           x: job.x,
           y: job.y,
           timers: ctxTimers,
@@ -414,7 +418,7 @@ export function BeatbackPlayer({ scenes, pressing, onToggleSound, debugHook }: P
   };
 
   const chromeScene = scenes[chromeIdx] ?? scenes[cur];
-  const chromeTheme: SceneTheme = SCENE_THEMES[chromeScene.theme];
+  const chromeTheme = themeOf(chromeScene);
   const logo = logoColorsFor(chromeTheme);
   const groups = progressGroups(scenes);
   const n = trackNumber(scenes, chromeIdx);
@@ -451,7 +455,7 @@ export function BeatbackPlayer({ scenes, pressing, onToggleSound, debugHook }: P
         <div className="stage" aria-live="polite">
           {layers.map(({ index, beat: k, role }) => {
             const scene = scenes[index];
-            const th: SceneTheme = SCENE_THEMES[scene.theme];
+            const th = themeOf(scene);
             const style = {
               background: th.bg,
               color: th.ink,
