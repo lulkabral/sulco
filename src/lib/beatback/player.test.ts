@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { barFill, nextMove, pressingNumber, progressGroups, trackNumber } from "./player";
-import { STORY_ROUTE } from "./story-route";
+import { STORY_ROUTE, transitionFor } from "./story-route";
 import { isLightSceneBg, logoColorsFor, SCENE_THEMES } from "./story-themes";
 
 describe("progressGroups", () => {
@@ -84,5 +84,25 @@ describe("temas", () => {
   });
   it("toda cena do roteiro tem um tema que existe", () => {
     for (const s of STORY_ROUTE) expect(SCENE_THEMES[s.theme]).toBeDefined();
+  });
+});
+
+describe("transitionFor", () => {
+  it("usa a saída da cena quando a próxima é a vizinha do roteiro", () => {
+    expect(transitionFor("primeira", "total", false).kind).toBe("match");
+    expect(transitionFor("passaporte", "generos", false).kind).toBe("voo");
+    expect(transitionFor("top", "musica", false)).toEqual({ kind: "push", share: "k1" });
+    expect(transitionFor("fim", "escondida", false).kind).toBe("disc");
+  });
+  it("cena pulada ou salto caem em rótulo no prato", () => {
+    expect(transitionFor("passaporte", "cult", false).kind).toBe("label");
+    expect(transitionFor("fim", "agulha", false).kind).toBe("label");
+  });
+  it("voltar desliza", () => {
+    expect(transitionFor("total", "primeira", true)).toEqual({ kind: "push", dir: -1 });
+  });
+  it("o entra no rótulo aparece só nos lugares do plano (mais o furo da contracapa)", () => {
+    const disc = STORY_ROUTE.filter((s) => "out" in s && s.out.kind === "disc").map((s) => s.id);
+    expect(disc).toEqual(["agulha", "cult", "virar", "artista", "cores", "fim"]);
   });
 });

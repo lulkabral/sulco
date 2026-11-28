@@ -320,6 +320,7 @@ export const beatbackPt = {
       hidden: "faixa escondida",
     },
     groups: { sideA: "Lado A", sideB: "Lado B" },
+    flightToGenres: "voo bb2026 · próximo destino: gêneros",
     paused: "pausado",
     nowPlaying: "tocando agora",
     controls: "Toque à direita para avançar, à esquerda para voltar, segure para pausar. Setas, Espaço e M no teclado.",

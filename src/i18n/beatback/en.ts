@@ -319,6 +319,7 @@ export const beatbackEn: BeatbackDict = {
       hidden: "hidden track",
     },
     groups: { sideA: "Side A", sideB: "Side B" },
+    flightToGenres: "flight bb2026 · next stop: genres",
     paused: "paused",
     nowPlaying: "now playing",
     controls: "Tap right to go forward, left to go back, hold to pause. Arrows, Space and M on the keyboard.",

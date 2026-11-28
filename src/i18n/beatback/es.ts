@@ -319,6 +319,7 @@ export const beatbackEs: BeatbackDict = {
       hidden: "pista oculta",
     },
     groups: { sideA: "Lado A", sideB: "Lado B" },
+    flightToGenres: "vuelo bb2026 · próximo destino: géneros",
     paused: "en pausa",
     nowPlaying: "sonando ahora",
     controls: "Toca a la derecha para avanzar, a la izquierda para volver, mantén pulsado para pausar. Flechas, Espacio y M en el teclado.",
