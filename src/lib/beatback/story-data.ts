@@ -1,0 +1,113 @@
+// Dados das cenas do Beatback v20: o que cada cena mostra, já calculado e sem o resto do loader.
+// `storyDataFrom` monta a partir do que o loader já entrega; os dados novos (primeiro scrobble,
+// loop do dia, auge da música, primeira vez com o artista, faixa escondida) entram na etapa 7.
+// Regra de ouro (seção 11): se um dado faltar, a cena é pulada. Nunca um número inventado.
+
+import type { CountryCode } from "./countries";
+import type { BeatbackData } from "./loader";
+import type { SealId } from "./seals";
+import { STORY_ROUTE, type StorySceneKey } from "./story-route";
+
+export type StoryTrack = { title: string; artist: string; image?: string | null };
+
+export type StoryData = {
+  /** Só para a saudação da primeira tela. Nunca vai para o que vira imagem. */
+  username: string;
+  /** Número de prensagem (0001–9999), no lugar do @ em tudo que vira imagem. */
+  pressing: string;
+  /** Primeiro scrobble do ano: quando (segundos UNIX), a música e quantas vezes voltou nela. */
+  firstPlay: { at: number; track: StoryTrack; replays: number } | null;
+  total: { plays: number; minutes: number };
+  /** Maior repetição de uma música num dia (dia em segundos UNIX, meio-dia local). */
+  loop: { day: number; track: StoryTrack; times: number } | null;
+  passport: {
+    /** Quantos países no ano (todos, não só os 6 do carimbo). */
+    total: number;
+    /** Até 6 países, a casa primeiro; `pct` é a parte dos plays com país conhecido. */
+    countries: { code: CountryCode; pct: number; topArtist: string }[];
+    /** O país de casa (o pino "VOCÊ"). */
+    home: CountryCode;
+    homePct: number;
+    /** O de menos plays entre os 6, fora a casa. */
+    surprise: CountryCode | null;
+  } | null;
+  /** Até 5 gêneros, com a parte de cada um no ano (%). */
+  genres: { name: string; pct: number }[];
+  /** O artista mais raro do top e quantos ouvintes ele tem no Last.fm. */
+  cult: { artist: string; listeners: number; image: string | null } | null;
+  /** O selo da pessoa e os valores do dado em arco (o texto sai do dicionário). */
+  seal: { id: SealId; args: string[] };
+  /** Cores das capas do ano (hex), para a pilha e o vinil. */
+  coverColors: string[];
+  /** "Música · Artista" das prévias, na ordem do top. */
+  nowPlaying: string[];
+};
+
+/** Plays de quem é daqui: o passaporte é de um site brasileiro, a casa é o Brasil. */
+export const HOME_COUNTRY: CountryCode = "BR";
+
+/** Seção 4: quando cada cena é pulada. Devolve só os ids que entram, na ordem do roteiro. */
+export function availableScenes(d: StoryData): StorySceneKey[] {
+  const skip: Partial<Record<StorySceneKey, boolean>> = {
+    primeira: !d.firstPlay,
+    loop: !d.loop || d.loop.times < 5,
+    passaporte: !d.passport || d.passport.total < 3,
+    generos: d.genres.length < 3,
+    cult: !d.cult,
+  };
+  return STORY_ROUTE.map((s) => s.id).filter((id) => !skip[id]);
+}
+
+const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
+
+/**
+ * Selo provisório até a etapa 7 (as regras completas da seção 9 precisam de dados novos):
+ * cult se um artista do top 5 tem menos de 10 mil ouvintes; monogâmico se o nº 1 passa de 20%;
+ * senão onívoro, com o número de gêneros.
+ */
+function provisionalSeal(data: BeatbackData, genres: number): StoryData["seal"] {
+  const gem = data.recordShelf?.hiddenGem;
+  if (gem && gem.rank <= 5 && gem.listeners < 10_000) return { id: "cult", args: [String(gem.listeners)] };
+  const top = data.topArtists[0];
+  const share = top ? pct(top.playcount, data.totals.plays) : 0;
+  if (top && share > 20) return { id: "monogamico", args: [String(share), top.name] };
+  return { id: "onivoro", args: [String(Math.max(genres, 1))] };
+}
+
+/** Monta os dados das cenas a partir do loader atual (o que ainda não existe fica null). */
+export function storyDataFrom(data: BeatbackData, extra: { pressing: string; coverColors: string[] }): StoryData {
+  const passport = data.passport;
+  const base = passport.totalWeight ?? passport.countries.reduce((s, c) => s + c.weight, 0);
+  const homeEntry = passport.countries.find((c) => c.code === HOME_COUNTRY);
+  const others = passport.countries.filter((c) => c.code !== HOME_COUNTRY).slice(0, homeEntry ? 5 : 6);
+  const shown = [...(homeEntry ? [homeEntry] : []), ...others];
+
+  const genreSum = (data.genres ?? []).reduce((s, g) => s + g.weight, 0);
+  const genres = (data.genres ?? []).slice(0, 5).map((g) => ({ name: g.name, pct: pct(g.weight, genreSum) }));
+
+  const gem = data.recordShelf?.hiddenGem ?? null;
+  const gemImage = gem ? (data.topArtists.find((a) => a.name === gem.name)?.imageUrl ?? null) : null;
+
+  return {
+    username: data.user.username,
+    pressing: extra.pressing,
+    firstPlay: null,
+    total: { plays: data.totals.plays, minutes: data.minutes },
+    loop: null,
+    passport:
+      shown.length > 0
+        ? {
+            total: passport.totalCountries,
+            countries: shown.map((c) => ({ code: c.code, pct: pct(c.weight, base), topArtist: c.topArtist })),
+            home: HOME_COUNTRY,
+            homePct: homeEntry ? pct(homeEntry.weight, base) : 0,
+            surprise: others.length ? others[others.length - 1].code : null,
+          }
+        : null,
+    genres,
+    cult: gem ? { artist: gem.name, listeners: gem.listeners, image: gemImage } : null,
+    seal: provisionalSeal(data, data.genres?.length ?? 0),
+    coverColors: extra.coverColors,
+    nowPlaying: data.previews.map((p) => `${p.title} · ${p.artist}`),
+  };
+}

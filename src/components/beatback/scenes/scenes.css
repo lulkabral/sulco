@@ -1,0 +1,578 @@
+/* Beatback 2026 · cenas (protótipo v20). Medidas em cqw/cqh, como no HTML aprovado. */
+
+.bb {
+  & .drop {
+    opacity: 0;
+    transform: scale(1.6) rotate(-150deg);
+    transition:
+      transform 1.3s cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 0.5s;
+  }
+  & .drop.on {
+    opacity: 1;
+    transform: none;
+  }
+  & .cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 2cqw;
+    margin-top: 3cqh;
+    padding: 3.4cqw 6cqw;
+    border-radius: 99px;
+    background: var(--acc);
+    color: #0d0d12;
+    font: 800 4.4cqw/1 var(--bb-sans);
+    letter-spacing: -0.02em;
+  }
+  & .cta svg {
+    width: 3.2cqw;
+    height: 3.2cqw;
+  }
+  & .ghost {
+    margin-top: 3cqh;
+    padding: 3.4cqw 5cqw;
+    border-radius: 99px;
+    background: transparent;
+    color: inherit;
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 40%, transparent);
+    font: 800 4cqw/1 var(--bb-sans);
+  }
+  & .cta:focus-visible,
+  & .ghost:focus-visible,
+  & .opt:focus-visible {
+    outline: 3px solid var(--acc);
+    outline-offset: 3px;
+  }
+
+  /* 1 · agulha: a capa do disco do ano, com o vinil saindo */
+  & .opener {
+    position: absolute;
+    left: 7cqw;
+    top: 15.5cqh;
+    width: 62cqw;
+    aspect-ratio: 1;
+  }
+  & .op-disc {
+    position: absolute;
+    inset: 2%;
+    transition: transform 1.7s cubic-bezier(0.16, 1, 0.3, 1) 0.5s;
+  }
+  & .opener.on .op-disc {
+    transform: translateX(29cqw);
+  }
+  & .opener.play .op-disc {
+    transform: translateX(14cqw) scale(1.06);
+    transition: transform 1.4s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  & .op-sleeve {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 0.8cqw;
+    background: #ffb21e;
+    color: #0d0d12;
+    box-shadow: 0 2.4cqw 7cqw rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    transform: translateY(4cqh) rotate(-5deg);
+    transition:
+      transform 1.2s cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 0.5s;
+  }
+  & .opener.on .op-sleeve {
+    opacity: 1;
+    transform: rotate(-2deg);
+  }
+  & .opener.play .op-sleeve {
+    transform: translateX(-90cqw) rotate(-16deg);
+    transition: transform 1.1s cubic-bezier(0.55, 0, 0.8, 0.2);
+  }
+  & .op-arcs {
+    position: absolute;
+    right: -42%;
+    top: -42%;
+    width: 100%;
+    aspect-ratio: 1;
+  }
+  & .op-arcs svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  & .op-k {
+    position: absolute;
+    left: 19cqw;
+    top: 4.6cqw;
+    font: 500 2.5cqw/1 var(--bb-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  & .op-logo {
+    position: absolute;
+    left: 4.4cqw;
+    bottom: 9.6cqw;
+    font: 800 12.6cqw/0.9 var(--bb-sans);
+    letter-spacing: -0.065em;
+  }
+  & .op-logo i {
+    font-style: normal;
+    color: #ff5a36;
+  }
+  & .op-sub {
+    position: absolute;
+    left: 5cqw;
+    bottom: 4.6cqw;
+    font: 500 2.6cqw/1 var(--bb-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  & .op-stk {
+    position: absolute;
+    left: -5cqw;
+    top: -5cqw;
+    width: 21cqw;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #ff5a36;
+    color: #fff6e8;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font: 500 2.3cqw/1.2 var(--bb-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    opacity: 0;
+    transform: scale(1.8) rotate(-12deg);
+    transition:
+      transform 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) 1.5s,
+      opacity 0.2s 1.5s;
+    z-index: 2;
+  }
+  & .op-stk b {
+    margin: 0.6cqw 0;
+    font: 800 6.4cqw/1 var(--bb-sans);
+    letter-spacing: -0.05em;
+    text-transform: none;
+  }
+  & .opener.on .op-stk {
+    opacity: 1;
+    transform: rotate(-12deg);
+  }
+  & .opener.play .op-stk {
+    opacity: 0;
+    transition-delay: 0s;
+  }
+
+  /* 3 · total: o disco gigante sobe do rodapé */
+  & .rise {
+    position: absolute;
+    width: 120cqw;
+    left: -10cqw;
+    bottom: -72cqw;
+  }
+  & .rise.f {
+    transform: translateY(40cqw);
+    transition-duration: 1.8s;
+  }
+  & .rise.f.on {
+    transform: none;
+  }
+
+  /* 4 · pilha: régua, pilha de LPs, marca da altura e o objeto na mesma escala */
+  & .pilha {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 47cqh;
+    bottom: 18cqh;
+  }
+  & .pilha > * {
+    position: absolute;
+    bottom: 0;
+  }
+  & .rul {
+    left: 6cqw;
+    width: 9cqw;
+    opacity: 0;
+    transition: opacity 0.8s;
+  }
+  & .pilha.on .rul {
+    opacity: 1;
+  }
+  & .rul i {
+    position: absolute;
+    left: 0;
+    height: 0.25cqh;
+    background: #0d0d12;
+    opacity: 0.45;
+  }
+  & .rul b {
+    position: absolute;
+    left: 4.6cqw;
+    white-space: nowrap;
+    transform: translateY(-50%);
+    font: 500 2.2cqw/1 var(--bb-mono);
+    letter-spacing: 0.06em;
+    opacity: 0.6;
+  }
+  & .rul s {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0.3cqw;
+    background: #0d0d12;
+    opacity: 0.45;
+    text-decoration: none;
+  }
+  & .stk {
+    left: 17cqw;
+    width: 28cqw;
+    overflow: visible;
+  }
+  & .stk .sl {
+    transform-box: fill-box;
+    transform: translateY(-900%);
+    opacity: 0;
+    transition:
+      transform 0.55s cubic-bezier(0.34, 1.3, 0.5, 1),
+      opacity 0.2s;
+  }
+  & .stk.on .sl {
+    transform: none;
+    opacity: 1;
+  }
+  & .hmark {
+    left: 6cqw;
+    width: 42cqw;
+    height: 0;
+    border-top: 0.35cqw dashed #ff5a36;
+    opacity: 0;
+    transition: opacity 0.6s 1.5s;
+  }
+  & .hmark.on {
+    opacity: 1;
+  }
+  & .hmark span {
+    position: absolute;
+    right: 0;
+    bottom: 0.6cqh;
+    padding: 0.8cqw 1.6cqw;
+    background: #ff5a36;
+    color: #fff6e8;
+    font: 500 2.4cqw/1 var(--bb-mono);
+    letter-spacing: 0.08em;
+    border-radius: 0.6cqw;
+    white-space: nowrap;
+  }
+  & .obj {
+    left: 54cqw;
+    max-width: 40cqw;
+    transform-origin: 50% 100%;
+    transform: scaleY(0);
+    transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  & .obj.on {
+    transform: none;
+  }
+  & .obj svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  & .obj em {
+    position: absolute;
+    left: 50%;
+    top: -4.2cqh;
+    transform: translateX(-50%);
+    font: 500 2.4cqw/1 var(--bb-mono);
+    font-style: normal;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: #ff5a36;
+  }
+
+  /* 5 · loop: toca-discos com o braço pulando */
+  & .tt {
+    position: absolute;
+    left: 50%;
+    width: 74cqw;
+    aspect-ratio: 1;
+    transform: translateX(-50%);
+  }
+  & .tt > div:first-child {
+    position: relative;
+  }
+  & .arm.down.skip.on {
+    animation: bb-skip 0.46s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+  }
+  & .phone.paused .arm.skip {
+    animation-play-state: paused;
+  }
+
+  /* 6 · passaporte: mapa de pontos e a página com os carimbos */
+  & .wmap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 27.5cqh;
+    height: 28cqh;
+    opacity: 0;
+    transform: scale(0.96);
+    transition:
+      opacity 0.9s,
+      transform 1.4s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  & .wmap.on {
+    opacity: 1;
+    transform: none;
+  }
+  & .wmap svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  & .wmap .rt {
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+  & .wmap.on .rt {
+    opacity: 0.75;
+  }
+  & .wmap .pin {
+    transform: scale(0);
+    transition: transform 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+  & .wmap.on .pin {
+    transform: none;
+  }
+  & .ppage {
+    position: absolute;
+    left: 4cqw;
+    top: 66cqh;
+    width: 92cqw;
+    height: 44cqh;
+    border-radius: 2.4cqw;
+    background: #fff6e8;
+    color: #0d0d12;
+    box-shadow: 0 2cqh 5cqh rgba(13, 13, 18, 0.28);
+    transform: translateY(40cqh) rotate(-2deg);
+    transition: transform 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+    overflow: hidden;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(43, 75, 255, 0.07) 0 0.25cqw, transparent 0.25cqw 1.6cqw),
+      repeating-linear-gradient(90deg, rgba(255, 79, 163, 0.05) 0 0.25cqw, transparent 0.25cqw 1.6cqw);
+  }
+  & .ppage.on {
+    transform: rotate(-2deg);
+  }
+  & .pph {
+    position: absolute;
+    left: 4cqw;
+    right: 4cqw;
+    top: 1.8cqh;
+    display: flex;
+    justify-content: space-between;
+    font: 500 2.2cqw/1 var(--bb-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    padding-bottom: 1.1cqh;
+    border-bottom: 0.25cqw solid rgba(13, 13, 18, 0.2);
+  }
+  & .ppst {
+    position: absolute;
+    left: 3cqw;
+    right: 3cqw;
+    top: 5.6cqh;
+    height: 26cqh;
+  }
+  & .stamp {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 0.8cqw;
+    padding: 1cqw;
+    border: 0.6cqw solid var(--c);
+    color: var(--c);
+    border-radius: 1.6cqw;
+    box-shadow:
+      inset 0 0 0 1cqw var(--sbg, #fff6e8),
+      inset 0 0 0 1.3cqw var(--c);
+    opacity: 0;
+    transform: scale(1.9) rotate(var(--r));
+    transition:
+      transform 0.5s cubic-bezier(0.2, 1.4, 0.4, 1),
+      opacity 0.2s;
+  }
+  & .stamp.round {
+    border-radius: 50%;
+  }
+  & .stamp.on {
+    opacity: 0.92;
+    transform: rotate(var(--r));
+  }
+  & .stamp b {
+    font: 800 3.1cqw/1 var(--bb-sans);
+    letter-spacing: -0.03em;
+    text-transform: uppercase;
+  }
+  & .stamp span {
+    font: 500 2.2cqw/1.2 var(--bb-mono);
+    letter-spacing: 0.06em;
+  }
+  & .stamp .flag {
+    display: block;
+    width: 40%;
+    max-width: 10cqw;
+    aspect-ratio: 3/2;
+    border-radius: 0.5cqw;
+    overflow: hidden;
+    box-shadow: 0 0 0 0.35cqw var(--c);
+    margin-bottom: 0.4cqw;
+  }
+  & .stamp.round .flag {
+    width: 38%;
+  }
+  & .stamp .flag svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* 7 · gêneros: fileiras com o nº 1 e as divisórias da estante */
+  & .rows {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 13cqh;
+    height: 79cqh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  & .rows div {
+    font: 800 13cqw/1.02 var(--bb-sans);
+    letter-spacing: -0.05em;
+    white-space: nowrap;
+    animation: bb-row 26s linear infinite;
+  }
+  & .rows div:nth-child(even) {
+    animation-direction: reverse;
+    color: transparent;
+    -webkit-text-stroke: 0.35cqw #0d0d12;
+  }
+  & .rows div:nth-child(3n) {
+    animation-duration: 38s;
+  }
+  & .rows.gone {
+    transform: scale(1.08);
+    transition:
+      opacity 0.45s ease-out,
+      transform 0.6s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+  & .gone div,
+  & .phone.paused .rows div {
+    animation-play-state: paused !important;
+  }
+  & .gdv {
+    position: absolute;
+    left: 5cqw;
+    right: 5cqw;
+    height: 17cqh;
+    border-radius: 1.8cqw;
+    transform: translateY(110cqh);
+    transition: transform 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  & .gdivs.on .gdv {
+    transform: none;
+  }
+  & .gdv .tab {
+    position: absolute;
+    top: -3.2cqh;
+    right: 4cqw;
+    height: 3.4cqh;
+    padding: 0 3cqw;
+    display: flex;
+    gap: 1.6cqw;
+    align-items: center;
+    border-radius: 1.6cqw 1.6cqw 0 0;
+    background: inherit;
+    font: 500 2.4cqw/1 var(--bb-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  & .gdv .tab i {
+    font-style: normal;
+    opacity: 0.6;
+  }
+  & .gdv .in {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 1.6cqh 4cqw 0;
+  }
+  & .gdv .in b {
+    font: 800 8cqw/1 var(--bb-sans);
+    letter-spacing: -0.05em;
+    white-space: nowrap;
+  }
+
+  /* 8 · cult */
+  & .ph.big {
+    width: 34cqw;
+    height: 34cqw;
+    font-size: 14cqw;
+  }
+
+  /* 9 · virar: o disco gira em Y do lado A para o lado B */
+  & .flipwrap {
+    position: absolute;
+    left: 14cqw;
+    right: 14cqw;
+    top: 38cqh;
+    aspect-ratio: 1;
+    perspective: 220cqw;
+  }
+  & .flip {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    transition: transform 1.5s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  & .flip.on {
+    transform: rotateY(180deg);
+  }
+  & .face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  & .face.back {
+    transform: rotateY(180deg);
+  }
+}
+
+@keyframes bb-row {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes bb-skip {
+  0%,
+  100% {
+    transform: rotate(5deg);
+  }
+  40% {
+    transform: rotate(2.4deg);
+  }
+}

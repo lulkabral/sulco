@@ -1,8 +1,15 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { BeatbackLoadError, loadBeatback, type BeatbackProgress } from "@/lib/beatback/loader";
 import { pressingNumber } from "@/lib/beatback/player";
-import { STORY_ROUTE } from "@/lib/beatback/story-route";
+import { storyDataFrom, type StoryData } from "@/lib/beatback/story-data";
+import { STORY_ROUTE, type StorySceneKey } from "@/lib/beatback/story-route";
+import { loadImage } from "@/lib/canvas/image";
+import { thumbUrl } from "@/lib/grid/layout";
+import { rgbToHex } from "@/lib/recap/palettes";
+import { sampleCoverRgb } from "@/lib/vinyl-color";
+import { buildStoryScenes } from "../scenes/build";
 import { BB, SCENE_THEMES } from "@/lib/beatback/story-themes";
 import { YEAR_VINYL_RECIPE, type PressedVinylRecipe } from "@/lib/beatback/vinyl-splatter";
 import {
@@ -26,10 +33,11 @@ import {
 import { beatClass, BeatbackPlayer, type PlayerScene } from "./BeatbackPlayer";
 
 /**
- * Bancada de testes do player (só em desenvolvimento, /beatback/lab): o roteiro inteiro com as
- * peças da etapa 3 perto de onde vão ficar (disco, capa + disco, braço, halo, peças de canto,
- * fundos, selo e vinil prensado), para conferir moldura, tempos, transições e peças.
- * Os dados são de exemplo, como no protótipo; as cenas de verdade entram nas etapas 4 e 5.
+ * Bancada de testes do player (só em desenvolvimento, /beatback/lab).
+ * - Sem parâmetro: os dados de exemplo do protótipo, com todas as cenas.
+ * - `?u=usuario`: os dados reais do Last.fm (o loader de sempre); cenas sem dado são puladas.
+ * As cenas já portadas usam os componentes de verdade; as outras mostram as peças da etapa 3
+ * perto de onde vão ficar, até as etapas 5 e 6.
  */
 
 const { cobalto, rosa, ambar, tomate, turquesa, lilas, creme, preto } = BB;
@@ -197,27 +205,102 @@ function pieces(id: string, beat: number): ReactNode {
   }
 }
 
-const SCENES: PlayerScene[] = STORY_ROUTE.map((step) => ({
-  ...step,
-  np: [step.id],
-  spin: step.id === "agulha" ? 0.4 : 1,
-  exitCover: step.id === "escalacao" ? { bg: "#2a6fb0", accent: "#e8c23a", mark: "Am" } : undefined,
-  render: (beat: number) => (
-    <>
-      {pieces(step.id, beat)}
-      <div className="abs" style={{ top: "22cqh" }}>
-        <p className={beatClass(beat, 0, "mono f")}>{step.theme}</p>
-        <Title on={beat >= 0} large>{`${step.id}.`}</Title>
-        {step.dur.map((d, k) => (
-          <Title key={k} on={beat >= k} delay={120}>
-            {`${k + 1}/${step.dur.length} · ${d == null ? "toque" : d}`}
-          </Title>
-        ))}
-      </div>
-    </>
-  ),
-}));
+/** Cena ainda não portada: as peças da etapa 3 e os tempos. */
+function placeholder(id: StorySceneKey): PlayerScene["render"] {
+  return function PlaceholderScene(beat: number) {
+    const step = STORY_ROUTE.find((s) => s.id === id)!;
+    return (
+      <>
+        {pieces(id, beat)}
+        <div className="abs" style={{ top: "22cqh" }}>
+          <p className={beatClass(beat, 0, "mono f")}>{step.theme}</p>
+          <Title on={beat >= 0} large>{`${step.id}.`}</Title>
+          {step.dur.map((d, k) => (
+            <Title key={k} on={beat >= k} delay={120}>
+              {`${k + 1}/${step.dur.length} · ${d == null ? "toque" : d}`}
+            </Title>
+          ))}
+        </div>
+      </>
+    );
+  };
+}
+
+/** Dados de exemplo do protótipo v20 (a pessoa fictícia que ouviu Green Day e Offspring). */
+const EXAMPLE: StoryData = {
+  username: "exemplo",
+  pressing: "0417",
+  firstPlay: {
+    at: Date.parse("2026-01-01T00:14:00") / 1000,
+    track: { title: "Mr. Brightside", artist: "The Killers" },
+    replays: 31,
+  },
+  total: { plays: 2638, minutes: 8929 },
+  loop: { day: Date.parse("2026-03-03T12:00:00") / 1000, track: { title: "Basket Case", artist: "Green Day" }, times: 23 },
+  passport: {
+    total: 14,
+    countries: [
+      { code: "BR", pct: 38, topArtist: "Ventre" },
+      { code: "US", pct: 29, topArtist: "Green Day" },
+      { code: "GB", pct: 17, topArtist: "Five" },
+      { code: "KR", pct: 4, topArtist: "PSY" },
+      { code: "AU", pct: 3, topArtist: "Jet" },
+      { code: "JP", pct: 2, topArtist: "Boris" },
+    ],
+    home: "BR",
+    homePct: 38,
+    surprise: "KR",
+  },
+  genres: [
+    { name: "rock", pct: 41 },
+    { name: "punk rock", pct: 18 },
+    { name: "alternative", pct: 14 },
+    { name: "alt rock", pct: 9 },
+    { name: "punk", pct: 7 },
+  ],
+  cult: { artist: "Ventre", listeners: 4312, image: null },
+  seal: { id: "cult", args: ["4312"] },
+  coverColors: ["#2a6fb0", "#e8c23a", "#d83a2a", "#d9c94a", "#cfd6de", rosa, turquesa, "#e9e2d0"],
+  nowPlaying: [
+    "Mr. Brightside · The Killers",
+    "The Kids Aren't Alright · The Offspring",
+    "Gangnam Style · PSY",
+    "Pretty Fly · The Offspring",
+    "Elefante · Ventre",
+    "Keep on Movin' · Five",
+  ],
+};
+
+/** Cores das 9 capas mais ouvidas, como no estúdio do Beatback. */
+async function coverColors(urls: string[]): Promise<string[]> {
+  const imgs = await Promise.all(urls.slice(0, 9).map((u) => loadImage(thumbUrl(u), 8000)));
+  return imgs.flatMap((img) => {
+    const rgb = img ? sampleCoverRgb(img) : null;
+    return rgb ? [rgbToHex(rgb)] : [];
+  });
+}
 
 export function BeatbackLab() {
-  return <BeatbackPlayer scenes={SCENES} pressing={pressingNumber("lab")} debugHook />;
+  const [user, setUser] = useState<string | null>(null);
+  const [data, setData] = useState<StoryData | null>(null);
+  const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    const u = new URLSearchParams(window.location.search).get("u");
+    if (!u) return;
+    const ctrl = new AbortController();
+    queueMicrotask(() => setUser(u));
+    loadBeatback(u, (p: BeatbackProgress) => setStatus(`${p.step} ${p.pct}%`), ctrl.signal)
+      .then(async (loaded) => {
+        const colors = await coverColors(loaded.topAlbums.map((a) => a.imageUrl).filter((x): x is string => Boolean(x)));
+        if (!ctrl.signal.aborted) setData(storyDataFrom(loaded, { pressing: pressingNumber(u), coverColors: colors }));
+      })
+      .catch((err) => setStatus(err instanceof BeatbackLoadError ? err.code : String(err)));
+    return () => ctrl.abort();
+  }, []);
+
+  const story = user ? data : EXAMPLE;
+  const scenes = useMemo(() => (story ? buildStoryScenes(story, placeholder) : []), [story]);
+  if (!story) return <p style={{ padding: 24, fontFamily: "monospace" }}>{status || "…"}</p>;
+  return <BeatbackPlayer key={story.pressing} scenes={scenes} pressing={story.pressing} debugHook />;
 }

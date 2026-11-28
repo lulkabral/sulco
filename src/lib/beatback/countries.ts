@@ -222,6 +222,8 @@ export type PassportCountry = {
 export type MusicalPassport = {
   countries: PassportCountry[];
   totalCountries: number;
+  /** Soma dos plays de todos os artistas com país detectado (base dos percentuais). */
+  totalWeight?: number;
 };
 
 /** Descobre o país mais provável de um artista a partir das suas tags do Last.fm, ou null. */
@@ -288,6 +290,7 @@ export function computePassport(
   return {
     countries: all.slice(0, limit),
     totalCountries: all.length,
+    totalWeight: all.reduce((sum, c) => sum + c.weight, 0),
   };
 }
 

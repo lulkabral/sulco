@@ -37,6 +37,13 @@ export type PlayerApi = {
   advance: () => void;
   /** Velocidade alvo dos discos (1 gira, 0 para devagar, com inércia). */
   setSpin: (target: number) => void;
+  /** Troca o texto da pílula "tocando agora" (null esconde). */
+  setNowPlaying: (text: string | null) => void;
+  /**
+   * A cena cuida do toque à direita enquanto o handler estiver registrado (devolve `true` quando
+   * cuidou). A abertura usa para o "Tocar meu ano". Passe null para soltar.
+   */
+  setTapHandler: (fn: (() => boolean) | null) => void;
 };
 
 export type PlayerScene = StoryStep & {
@@ -127,6 +134,7 @@ export function BeatbackPlayer({ scenes, pressing, onToggleSound, debugHook }: P
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const tap = useRef({ x: 50, y: 50 });
   const press = useRef<{ timer: ReturnType<typeof setTimeout> | null } | null>(null);
+  const tapHandler = useRef<(() => boolean) | null>(null);
 
   useEffect(() => {
     scenesRef.current = scenes;
@@ -152,6 +160,7 @@ export function BeatbackPlayer({ scenes, pressing, onToggleSound, debugHook }: P
     c.beat = -1;
     c.cur = i;
     spin.current.target = all[i].spin ?? 1;
+    tapHandler.current = null;
     setCur(i);
     setBeat(-1);
     setPre((p0) => (p0 === i ? p0 : null));
@@ -171,7 +180,14 @@ export function BeatbackPlayer({ scenes, pressing, onToggleSound, debugHook }: P
     spin.current.target = v;
   }, []);
 
-  const api = useMemo<PlayerApi>(() => ({ go, applyBeat, advance, setSpin }), [go, applyBeat, advance, setSpin]);
+  const setTapHandler = useCallback((fn: (() => boolean) | null) => {
+    tapHandler.current = fn;
+  }, []);
+
+  const api = useMemo<PlayerApi>(
+    () => ({ go, applyBeat, advance, setSpin, setNowPlaying: setNp, setTapHandler }),
+    [go, applyBeat, advance, setSpin, setTapHandler],
+  );
 
   const next = useCallback(
     (x = 75, y = 50) => {
@@ -179,6 +195,7 @@ export function BeatbackPlayer({ scenes, pressing, onToggleSound, debugHook }: P
       const c = clock.current;
       if (c.beat < 0) return;
       const scene = scenesRef.current[c.cur];
+      if (tapHandler.current?.()) return;
       if (scene.onNext?.(c.beat, api)) return;
       advance();
     },
