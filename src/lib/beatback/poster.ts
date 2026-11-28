@@ -1,0 +1,356 @@
+// Pôsteres da contracapa do Beatback 2026 (PLANO-BEATBACK.md, seção 10), desenhados em canvas
+// 1080 × 1920 com o mesmo layout do pôster ao vivo (protótipo v20: posterA e posterC).
+// As medidas do protótipo estão em cqw do cartão (100 de largura, 177,8 de altura): aqui, 1 = 10,8 px.
+// Privacidade: a entrada não tem username. O pôster usa só o número de prensagem.
+
+import { SEAL_ICONS } from "./seal-icons";
+import { sealNameSize, type SealLabelText, type SealStyle } from "./seals";
+import { BB } from "./story-themes";
+
+export const POSTER_W = 1080;
+export const POSTER_H = 1920;
+const U = POSTER_W / 100;
+
+export type PosterKind = "press" | "seal";
+
+export type PosterTheme = { id: string; bg: string; ink: string; acc: string; dot: string };
+
+const { cobalto, rosa, ambar, tomate, turquesa, lilas, creme, preto } = BB;
+
+/** As 9 cores do pôster (PTHEMES): só pares da paleta do sulco, todos com contraste bom. */
+export const POSTER_THEMES: readonly PosterTheme[] = [
+  { id: "preto", bg: preto, ink: creme, acc: ambar, dot: ambar },
+  { id: "rosa", bg: rosa, ink: preto, acc: preto, dot: creme },
+  { id: "cobalto", bg: cobalto, ink: creme, acc: ambar, dot: ambar },
+  { id: "ambar", bg: ambar, ink: preto, acc: preto, dot: tomate },
+  { id: "tomate", bg: tomate, ink: preto, acc: preto, dot: creme },
+  { id: "turquesa", bg: turquesa, ink: preto, acc: preto, dot: rosa },
+  { id: "lilas", bg: lilas, ink: preto, acc: preto, dot: rosa },
+  { id: "creme", bg: creme, ink: preto, acc: tomate, dot: tomate },
+  { id: "noite", bg: preto, ink: creme, acc: turquesa, dot: rosa },
+];
+
+/** Cor inicial de cada pôster: Prensagem em preto; Selo na cor do rótulo do selo da pessoa. */
+export function initialPosterTheme(kind: PosterKind, sealLabelColor: string): number {
+  if (kind === "press") return 0;
+  const i = POSTER_THEMES.findIndex((t) => t.bg.toUpperCase() === sealLabelColor.toUpperCase());
+  return i < 0 ? 1 : i;
+}
+
+/** Logo do rodapé: disco na cor de destaque (Prensagem) ou da tinta (Selo), "s" na cor do fundo. */
+export const posterLogo = (kind: PosterKind, t: PosterTheme) => ({ disc: kind === "press" ? t.acc : t.ink, ink: t.bg });
+
+export type PosterTexts = {
+  kicker: string;
+  pressing: string;
+  albumOfYear: string;
+  genreSticker: string;
+  artists: string;
+  tracks: string;
+  data: string;
+  site: string;
+  number: string;
+};
+
+export type PosterCover = { image: CanvasImageSource | null; bg: string; accent: string; mark: string; ink: string };
+
+export type PosterInput = {
+  kind: PosterKind;
+  theme: PosterTheme;
+  texts: PosterTexts;
+  album: string;
+  cover: PosterCover;
+  genre: string | null;
+  artists: string[];
+  tracks: string[];
+  seal: { style: SealStyle; text: SealLabelText; icon: CanvasImageSource | null };
+  /** O vinil prensado (bitmap quadrado, sem rótulo). */
+  vinyl: CanvasImageSource;
+  fonts: { sans: string; mono: string };
+};
+
+type C = CanvasRenderingContext2D;
+
+/** Texto com caixa alta e espaçamento (DM Mono 500), como os rótulos do pôster. */
+function mono(ctx: C, s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign, font: string) {
+  ctx.font = `500 ${size * U}px ${font}`;
+  ctx.letterSpacing = `${size * U * 0.14}px`;
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.fillText(s.toUpperCase(), x * U, y * U);
+  ctx.letterSpacing = "0px";
+}
+
+/** Corta o texto com reticências até caber na largura (px). */
+function fit(ctx: C, s: string, max: number): string {
+  if (ctx.measureText(s).width <= max) return s;
+  let out = s;
+  while (out.length > 1 && ctx.measureText(`${out}…`).width > max) out = out.slice(0, -1);
+  return `${out.trimEnd()}…`;
+}
+
+/** "beatback." com o ponto na cor `dotColor`. Topo em `top` (unidades), tamanho em `size`. */
+function logo(ctx: C, x: number, top: number, size: number, ink: string, dotColor: string, font: string) {
+  ctx.font = `800 ${size * U}px ${font}`;
+  ctx.letterSpacing = `${-size * U * 0.07}px`;
+  ctx.textAlign = "left";
+  const base = (top + size * 0.78) * U;
+  ctx.fillStyle = ink;
+  ctx.fillText("beatback", x * U, base);
+  const w = ctx.measureText("beatback").width;
+  ctx.fillStyle = dotColor;
+  ctx.fillText(".", x * U + w, base);
+  ctx.letterSpacing = "0px";
+}
+
+/** Capa (imagem ou desenhada), girada no centro. */
+function cover(ctx: C, c: PosterCover, x: number, y: number, w: number, deg: number, font: string) {
+  const s = w * U;
+  ctx.save();
+  ctx.translate(x * U + s / 2, y * U + s / 2);
+  ctx.rotate((deg * Math.PI) / 180);
+  ctx.shadowColor = "rgba(0,0,0,.4)";
+  ctx.shadowBlur = 6 * U;
+  ctx.shadowOffsetY = 2.4 * U;
+  ctx.fillStyle = c.bg;
+  ctx.fillRect(-s / 2, -s / 2, s, s);
+  ctx.shadowColor = "transparent";
+  ctx.beginPath();
+  ctx.rect(-s / 2, -s / 2, s, s);
+  ctx.clip();
+  if (c.image) {
+    ctx.drawImage(c.image, -s / 2, -s / 2, s, s);
+  } else {
+    ctx.fillStyle = c.accent;
+    ctx.beginPath();
+    ctx.arc(-s / 2 + s * 0.84, -s / 2 + s * 0.22, s * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = c.ink;
+    ctx.font = `800 ${s * 0.29}px ${font}`;
+    ctx.letterSpacing = `${-s * 0.29 * 0.05}px`;
+    ctx.textAlign = "left";
+    ctx.fillText(c.mark, -s / 2 + s * 0.08, s / 2 - s * 0.06);
+    ctx.letterSpacing = "0px";
+  }
+  ctx.restore();
+}
+
+/** Adesivo redondo "meu gênero / rock". */
+function sticker(ctx: C, label: string, genre: string, x: number, y: number, w: number, fs: number, deg: number, bg: string, ink: string, f: PosterInput["fonts"]) {
+  const r = (w * U) / 2;
+  ctx.save();
+  ctx.translate(x * U + r, y * U + r);
+  ctx.rotate((deg * Math.PI) / 180);
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = ink;
+  ctx.textAlign = "center";
+  ctx.font = `500 ${fs * 0.2 * U}px ${f.mono}`;
+  ctx.letterSpacing = `${fs * 0.2 * U * 0.12}px`;
+  ctx.fillText(label.toUpperCase(), 0, -fs * 0.3 * U);
+  ctx.letterSpacing = `${-fs * U * 0.05}px`;
+  ctx.font = `800 ${fs * U}px ${f.sans}`;
+  let g = genre;
+  while (g.length > 1 && ctx.measureText(g).width > r * 1.7) g = g.slice(0, -1);
+  ctx.fillText(g === genre ? g : `${g}…`, 0, fs * 0.55 * U);
+  ctx.letterSpacing = "0px";
+  ctx.restore();
+}
+
+/** Texto em arco em volta de (0,0), centrado no topo (`top`) ou embaixo. */
+function arcText(ctx: C, s: string, r: number, top: boolean, letter: number) {
+  const chars = [...s];
+  const widths = chars.map((ch) => ctx.measureText(ch).width + letter);
+  const total = widths.reduce((a, b) => a + b, 0) - letter;
+  let theta = top ? -Math.PI / 2 - total / (2 * r) : Math.PI / 2 + total / (2 * r);
+  ctx.textAlign = "center";
+  chars.forEach((ch, i) => {
+    const half = widths[i] - letter;
+    const mid = top ? theta + half / 2 / r : theta - half / 2 / r;
+    ctx.save();
+    ctx.rotate(top ? mid + Math.PI / 2 : mid - Math.PI / 2);
+    ctx.fillText(ch, 0, top ? -r : r);
+    ctx.restore();
+    theta = top ? theta + widths[i] / r : theta - widths[i] / r;
+  });
+}
+
+/**
+ * O rótulo do selo (o mesmo desenho de sealLabelSvg), direto no canvas, com as fontes da página.
+ * `d` é o diâmetro em px; o desenho original mede 138 (de -69 a 69).
+ */
+export function drawSealLabel(ctx: C, cx: number, cy: number, d: number, seal: PosterInput["seal"], f: PosterInput["fonts"]) {
+  const k = d / 138;
+  const { style, text, icon } = seal;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(k, k);
+  ctx.fillStyle = style.l;
+  ctx.beginPath();
+  ctx.arc(0, 0, 68, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 0.45;
+  ctx.strokeStyle = style.k;
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.arc(0, 0, 63.5, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = style.k;
+  ctx.font = `500 7.4px ${f.mono}`;
+  arcText(ctx, text.catalog.toUpperCase(), 54, true, 1.4);
+  ctx.font = `500 7.8px ${f.mono}`;
+  arcText(ctx, text.data.toUpperCase(), 60, false, 1.4);
+  if (icon) ctx.drawImage(icon, -22.4, -21 - 22.4, 44.8, 44.8);
+  ctx.fillStyle = BB.preto;
+  ctx.beginPath();
+  ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = style.k;
+  ctx.textAlign = "center";
+  ctx.font = `800 ${sealNameSize(text.name)}px ${f.sans}`;
+  ctx.letterSpacing = "-0.9px";
+  ctx.fillText(text.name, 0, 26);
+  ctx.letterSpacing = "0px";
+  ctx.restore();
+}
+
+/** O ícone do selo como SVG avulso (para virar imagem e ir para o canvas). */
+export function sealIconSvg(style: SealStyle): string {
+  const body = SEAL_ICONS[style.icon](style.ik ?? style.k, style.ia ?? style.a, "ic");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 80 80" width="160" height="160">${body}</svg>`;
+}
+
+/** Vinil com o selo no rótulo (33,5% do diâmetro). */
+function vinylWithSeal(ctx: C, input: PosterInput, x: number, y: number, w: number) {
+  const s = w * U;
+  ctx.drawImage(input.vinyl, x * U, y * U, s, s);
+  drawSealLabel(ctx, x * U + s / 2, y * U + s / 2, s * 0.335, input.seal, input.fonts);
+}
+
+/** As duas listas: meus artistas e minhas músicas (top 5). */
+function lists(ctx: C, input: PosterInput, top: number) {
+  const { theme: t, texts, fonts } = input;
+  const colW = (86 - 6) / 2;
+  [
+    [texts.artists, input.artists],
+    [texts.tracks, input.tracks],
+  ].forEach(([title, items], col) => {
+    const x = 7 + col * (colW + 6);
+    mono(ctx, title as string, x, top + 2.3, 2.3, t.acc, "left", fonts.mono);
+    (items as string[]).slice(0, 5).forEach((name, i) => {
+      const y = top + 2.3 * 1.2 + 1.8 + 1.5 + 4.4 * 0.95 + i * (4.4 * 1.12 + 1.5);
+      ctx.globalAlpha = 0.5;
+      ctx.font = `500 ${2.4 * U}px ${fonts.mono}`;
+      ctx.fillStyle = t.ink;
+      ctx.textAlign = "left";
+      ctx.fillText(String(i + 1), x * U, (y - 0.6) * U);
+      const nw = ctx.measureText(String(i + 1)).width + 1.8 * U;
+      ctx.globalAlpha = 1;
+      ctx.font = `800 ${4.4 * U}px ${fonts.sans}`;
+      ctx.letterSpacing = `${-4.4 * U * 0.035}px`;
+      ctx.fillText(fit(ctx, name, colW * U - nw), x * U + nw, y * U);
+      ctx.letterSpacing = "0px";
+    });
+  });
+}
+
+/** Rodapé: "dados: Last.fm" e "sulcofm.com.br" + o logo. */
+function footer(ctx: C, input: PosterInput) {
+  const { theme: t, texts, fonts, kind } = input;
+  const y = (177.8 - 5 - 1.2) * U;
+  ctx.font = `500 ${2.3 * U}px ${fonts.sans}`;
+  ctx.fillStyle = t.ink;
+  ctx.globalAlpha = 0.65;
+  ctx.textAlign = "left";
+  ctx.fillText(texts.data, 7 * U, y);
+  ctx.globalAlpha = 0.9;
+  ctx.font = `800 ${3.4 * U}px ${fonts.sans}`;
+  ctx.letterSpacing = `${-3.4 * U * 0.05}px`;
+  const ulco = ctx.measureText("ulco").width;
+  const lx = 93 * U - ulco;
+  ctx.fillText("ulco", lx, y + 0.2 * U);
+  ctx.letterSpacing = "0px";
+  const lg = posterLogo(kind, t);
+  const r = 2 * U;
+  ctx.fillStyle = lg.disc;
+  ctx.beginPath();
+  ctx.arc(lx - r, y - 1.1 * U, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = lg.ink;
+  ctx.textAlign = "center";
+  ctx.font = `800 ${2.6 * U}px ${fonts.sans}`;
+  ctx.fillText("s", lx - r, y - 0.25 * U);
+  ctx.font = `500 ${2.3 * U}px ${fonts.sans}`;
+  ctx.fillStyle = t.ink;
+  ctx.textAlign = "right";
+  ctx.fillText(texts.site, lx - 2 * r - 2.2 * U, y);
+  ctx.globalAlpha = 1;
+  ctx.textAlign = "left";
+}
+
+/** Legenda "meu álbum do ano · Americana" (e o nº à direita, no Selo). */
+function caption(ctx: C, input: PosterInput, top: number, labelColor: string, withNumber: boolean) {
+  const { theme: t, texts, fonts } = input;
+  const base = top + 3.2;
+  mono(ctx, `${texts.albumOfYear} · `, 7, base, 2.3, labelColor, "left", fonts.mono);
+  ctx.font = `500 ${2.3 * U}px ${fonts.mono}`;
+  ctx.letterSpacing = `${2.3 * U * 0.14}px`;
+  const lw = ctx.measureText(`${texts.albumOfYear} · `.toUpperCase()).width;
+  ctx.letterSpacing = `${-4 * U * 0.03}px`;
+  ctx.font = `800 ${4 * U}px ${fonts.sans}`;
+  ctx.fillStyle = t.ink;
+  ctx.textAlign = "left";
+  const room = (withNumber ? 70 : 86) * U - lw;
+  ctx.fillText(fit(ctx, input.album, room), 7 * U + lw, base * U);
+  ctx.letterSpacing = "0px";
+  if (withNumber) mono(ctx, texts.number, 93, base, 2.3, labelColor, "right", fonts.mono);
+}
+
+/** Desenha o pôster inteiro em 1080 × 1920. */
+export function drawPoster(ctx: C, input: PosterInput) {
+  const { kind, theme: t, texts, fonts } = input;
+  ctx.save();
+  ctx.fillStyle = t.bg;
+  ctx.fillRect(0, 0, POSTER_W, POSTER_H);
+  ctx.textBaseline = "alphabetic";
+
+  if (kind === "press") {
+    mono(ctx, texts.kicker, 7, 6 + 2.3, 2.3, t.acc, "left", fonts.mono);
+    mono(ctx, texts.pressing, 93, 6 + 2.3, 2.3, t.acc, "right", fonts.mono);
+    logo(ctx, 6, 12, 21, t.ink, t.acc, fonts.sans);
+    // estroboscópio em volta do vinil
+    (
+      [
+        [34, 84, 0.42, t.acc, 1],
+        [36.6, 92, 0.42, t.ink, 0.55],
+      ] as const
+    ).forEach(([r, n, w, c, a]) => {
+      ctx.fillStyle = c;
+      ctx.globalAlpha = a;
+      for (let i = 0; i < n; i++) {
+        const ang = (i / n) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc((63.5 + r * Math.cos(ang)) * U, (68.5 + r * Math.sin(ang)) * U, w * U, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    });
+    cover(ctx, input.cover, 7, 42, 55, -4, fonts.sans);
+    vinylWithSeal(ctx, input, 32, 37, 63);
+    if (input.genre) sticker(ctx, texts.genreSticker, input.genre, 3, 38, 18, 6.4, -12, t.acc, t.bg, fonts);
+    caption(ctx, input, 106, t.acc, false);
+    lists(ctx, input, 119);
+  } else {
+    vinylWithSeal(ctx, input, -4, -26, 114);
+    cover(ctx, input.cover, 7, 57, 33, -6, fonts.sans);
+    if (input.genre) sticker(ctx, texts.genreSticker, input.genre, 31, 81, 15, 5.2, 10, t.ink, t.bg, fonts);
+    caption(ctx, input, 98, t.ink, true);
+    logo(ctx, 6, 105, 20.5, t.ink, t.dot, fonts.sans);
+    lists(ctx, input, 128);
+  }
+  footer(ctx, input);
+  ctx.restore();
+}

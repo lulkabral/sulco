@@ -53,6 +53,8 @@ export type StoryData = {
   albums: { name: string; artist: string; image: string | null }[];
   /** Cor (hex) tirada da capa da música do ano e da foto do artista do ano, para o fundo. */
   colors: { track: string | null; artist: string | null };
+  /** Faixa escondida: a mais tocada de 2025 que não tocou nenhuma vez em 2026 (etapa 7). */
+  hidden: { track: StoryTrack } | null;
 };
 
 /** Plays de quem é daqui: o passaporte é de um site brasileiro, a casa é o Brasil. */
@@ -72,8 +74,7 @@ export function availableScenes(d: StoryData): StorySceneKey[] {
     artista: d.artists.length < 1,
     escalacao: d.artists.length < 5,
     estante: d.albums.length < 5,
-    // A faixa escondida chega com os dados da etapa 7; até lá, fica de fora.
-    escondida: true,
+    escondida: !d.hidden,
   };
   return STORY_ROUTE.map((s) => s.id).filter((id) => !skip[id]);
 }
@@ -138,5 +139,6 @@ export function storyDataFrom(
     artistSince: null,
     albums: data.topAlbums.slice(0, 5).map((a) => ({ name: a.name, artist: a.artist, image: a.imageUrl })),
     colors: extra.colors ?? { track: null, artist: null },
+    hidden: null,
   };
 }

@@ -16,6 +16,7 @@ import {
   TotalScene,
   VirarScene,
 } from "./SideA";
+import { EscondidaScene, FimScene } from "./BackCover";
 import { ArtistaScene, CoresScene, EscalacaoScene, EstanteScene, MusicaScene, PalpiteScene, TopScene } from "./SideB";
 
 const trackText = (t: { title: string; artist: string }) => `${t.title} · ${t.artist}`;
@@ -103,6 +104,15 @@ export function buildStoryScenes(
         return { ...base, np: [track(1)], render: (beat) => <EstanteScene beat={beat} d={d} /> };
       case "cores":
         return { ...base, np: [track(0)], render: (beat) => <CoresScene beat={beat} d={d} /> };
+      case "fim":
+        return { ...base, np: [track(0), track(0), null], render: (beat) => <FimScene beat={beat} d={d} /> };
+      case "escondida":
+        return {
+          ...base,
+          spin: 0,
+          np: [null, null, d.hidden ? trackText(d.hidden.track) : null],
+          render: (beat) => <EscondidaScene beat={beat} d={d} />,
+        };
       default:
         return { ...base, render: placeholder(id) };
     }

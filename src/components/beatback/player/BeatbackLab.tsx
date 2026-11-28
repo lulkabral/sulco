@@ -293,6 +293,7 @@ const EXAMPLE: StoryData = {
     { name: "Dookie", artist: "Green Day", image: null },
   ],
   colors: { track: "#cfd6de", artist: "#d9c94a" },
+  hidden: { track: { title: "Feel Good Inc.", artist: "Gorillaz" } },
 };
 
 /** Cores das 9 capas mais ouvidas, como no estúdio do Beatback. */

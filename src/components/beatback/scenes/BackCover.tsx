@@ -1,0 +1,459 @@
+"use client";
+
+import { useEffect, useId, useMemo, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { PlayIcon } from "@/components/Icons";
+import { useBeatbackI18n } from "@/i18n/beatback/client";
+import { canShareFiles, canvasToShareFile, downloadBlob, shareOrDownload } from "@/lib/canvas/export";
+import { loadImage, waitForFonts } from "@/lib/canvas/image";
+import {
+  drawPoster,
+  initialPosterTheme,
+  POSTER_H,
+  POSTER_THEMES,
+  POSTER_W,
+  posterLogo,
+  sealIconSvg,
+  type PosterKind,
+  type PosterTheme,
+} from "@/lib/beatback/poster";
+import { sealNumber, sealStyle } from "@/lib/beatback/seals";
+import { cleanTitle } from "@/lib/beatback/side-b";
+import type { StoryData } from "@/lib/beatback/story-data";
+import { BB } from "@/lib/beatback/story-themes";
+import { YEAR_VINYL_RECIPE, type PressedVinylRecipe } from "@/lib/beatback/vinyl-splatter";
+import { usePlayerApi } from "../player/BeatbackPlayer";
+import { Arm, Cover, Disc, DiscText, Halo, PressedVinyl, Title, vinylBitmap, type CoverArt } from "../pieces";
+import { delay, f, initials, rich, useSealText, type SceneProps } from "./SideA";
+
+const { cobalto, ambar, creme } = BB;
+const PAINT_FALLBACK = ["#2a6fb0", "#e8c23a", "#d83a2a", "#d9c94a", "#cfd6de", "#FF4FA3"];
+
+/** O vinil do ano da pessoa: o mesmo das cores (receita "Clássico" com as cores das capas). */
+export function useYearVinyl(d: StoryData): PressedVinylRecipe {
+  const cols = d.coverColors.length >= 4 ? d.coverColors : PAINT_FALLBACK;
+  return useMemo(() => ({ ...YEAR_VINYL_RECIPE, colors: cols.slice(0, 6), seed: d.pressing }), [cols, d.pressing]);
+}
+
+const albumArt = (d: StoryData): CoverArt => {
+  const a = d.albums[0];
+  return { image: a?.image ?? null, bg: d.coverColors[0] ?? "#2a6fb0", accent: d.coverColors[1] ?? "#e8c23a", mark: initials(a?.name ?? ""), ink: creme };
+};
+
+// ---------------------------------------------------------------------------------------------
+// Pôster ao vivo (o mesmo layout do canvas em lib/beatback/poster.ts)
+// ---------------------------------------------------------------------------------------------
+
+type PosterProps = { kind: PosterKind; theme: PosterTheme; d: StoryData; on: boolean; recipe: PressedVinylRecipe; target: boolean };
+
+function Poster({ kind, theme, d, on, recipe, target }: PosterProps) {
+  const { b } = useBeatbackI18n();
+  const p = b.story.poster;
+  const t = b.story.fim;
+  const seal = useSealText(d);
+  const lg = posterLogo(kind, theme);
+  const style = {
+    "--bg": theme.bg,
+    "--ink": theme.ink,
+    "--acc": theme.acc,
+    "--dot": theme.dot,
+    "--lg": lg.disc,
+    "--lgi": lg.ink,
+  } as CSSProperties;
+  const album = d.albums[0] ? cleanTitle(d.albums[0].name) : "";
+  const genre = d.genres[0]?.name ?? null;
+  const vinyl = <PressedVinyl recipe={recipe} seal={d.seal.id} sealData={seal.data} spin={false} target={on && target ? "hole" : undefined} />;
+  const lists = (
+    <div className="ptl">
+      <div>
+        <h4>{p.artists}</h4>
+        <ol>
+          {d.artists.slice(0, 5).map((a, i) => (
+            <li key={a.name}>
+              <em>{i + 1}</em>
+              {a.name}
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div>
+        <h4>{p.tracks}</h4>
+        <ol>
+          {d.tracks.slice(0, 5).map((tr, i) => (
+            <li key={`${tr.artist}-${tr.title}`}>
+              <em>{i + 1}</em>
+              {cleanTitle(tr.title)}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+  const footer = (
+    <div className="pft2">
+      <span>{p.data}</span>
+      <span className="pfr">
+        <span>{b.pieces.site}</span>
+        <span className="pmk">
+          <svg viewBox="-10 -10 20 20" aria-hidden="true">
+            <circle r="10" fill="var(--lg)" />
+            <text y="4.2" textAnchor="middle" fontFamily="var(--bb-sans)" fontWeight="800" fontSize="13" fill="var(--lgi)">
+              s
+            </text>
+          </svg>
+          ulco
+        </span>
+      </span>
+    </div>
+  );
+  const sticker = (st: CSSProperties) =>
+    genre && (
+      <div className="phype" style={st}>
+        <small>{p.genreSticker}</small>
+        <span>{genre}</span>
+      </div>
+    );
+
+  if (kind === "press") {
+    const dots = (
+      [
+        [34, 84, "var(--acc)", 1],
+        [36.6, 92, "var(--ink)", 0.55],
+      ] as const
+    ).flatMap(([r, n, c, o]) =>
+      Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * Math.PI * 2;
+        return <circle key={`${r}-${i}`} cx={(63.5 + r * Math.cos(a)).toFixed(2)} cy={(68.5 + r * Math.sin(a)).toFixed(2)} r=".42" style={{ fill: c }} opacity={o} />;
+      }),
+    );
+    return (
+      <div className={`pcard ppa${on ? " on" : ""}`} style={style} aria-label={t.posterAria(t.tabPress)} aria-hidden={!on}>
+        <div className="a pmono" style={{ left: "7cqw", right: "7cqw", top: "6cqw", display: "flex", justifyContent: "space-between", color: "var(--acc)" }}>
+          <span>{p.kicker}</span>
+          <span>{p.pressing(d.pressing)}</span>
+        </div>
+        <div className="a" style={{ left: "6cqw", top: "12cqw" }}>
+          <p className="plogo">
+            beatback<i>.</i>
+          </p>
+        </div>
+        <svg className="a" style={{ left: 0, top: 0, width: "100cqw", height: "177.8cqw" }} viewBox="0 0 100 177.8" aria-hidden="true">
+          {dots}
+        </svg>
+        <div className="a pcov" style={{ left: "7cqw", top: "42cqw", width: "55cqw", transform: "rotate(-4deg)", fontSize: "16cqw" }}>
+          <Cover {...albumArt(d)} />
+        </div>
+        <div className="a" style={{ left: "32cqw", top: "37cqw", width: "63cqw" }}>
+          {vinyl}
+        </div>
+        {sticker({ left: "3cqw", top: "38cqw", width: "18cqw", height: "18cqw", fontSize: "6.4cqw", transform: "rotate(-12deg)", background: "var(--acc)", color: "var(--bg)" })}
+        <div className="a pmono pcapt" style={{ left: "7cqw", right: "7cqw", top: "106cqw", color: "var(--acc)" }}>
+          <span>
+            {p.albumOfYear} · <b style={{ color: "var(--ink)" }}>{album}</b>
+          </span>
+        </div>
+        <div className="a" style={{ left: "7cqw", right: "7cqw", top: "119cqw" }}>
+          {lists}
+        </div>
+        {footer}
+      </div>
+    );
+  }
+  return (
+    <div className={`pcard ppc${on ? " on" : ""}`} style={style} aria-label={t.posterAria(t.tabSeal)} aria-hidden={!on}>
+      <div className="a" style={{ left: "-4cqw", top: "-26cqw", width: "114cqw" }}>
+        {vinyl}
+      </div>
+      <div className="a pcov" style={{ left: "7cqw", top: "57cqw", width: "33cqw", transform: "rotate(-6deg)", fontSize: "10cqw" }}>
+        <Cover {...albumArt(d)} />
+      </div>
+      {sticker({ left: "31cqw", top: "81cqw", width: "15cqw", height: "15cqw", fontSize: "5.2cqw", transform: "rotate(10deg)", background: "var(--ink)", color: "var(--bg)" })}
+      <div className="a pmono pcapt" style={{ left: "7cqw", right: "7cqw", top: "98cqw" }}>
+        <span>
+          {p.albumOfYear} · <b>{album}</b>
+        </span>
+        <span>{p.number(d.pressing)}</span>
+      </div>
+      <div className="a" style={{ left: "6cqw", top: "105cqw" }}>
+        <p className="plogo" style={{ fontSize: "20.5cqw" }}>
+          beatback<i style={{ color: "var(--dot)" }}>.</i>
+        </p>
+      </div>
+      <div className="a" style={{ left: "7cqw", right: "7cqw", top: "128cqw" }}>
+        {lists}
+      </div>
+      {footer}
+    </div>
+  );
+}
+
+/** Coluna de 9 cores à direita do pôster (radiogroup, com setas no teclado). */
+function PosterColors({ value, onChange }: { value: number; onChange: (i: number) => void }) {
+  const { b } = useBeatbackI18n();
+  const t = b.story.fim;
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const next = (value + step + POSTER_THEMES.length) % POSTER_THEMES.length;
+    onChange(next);
+    (e.currentTarget.querySelectorAll<HTMLButtonElement>("button")[next] ?? null)?.focus();
+  };
+  return (
+    <div className="pcols" role="radiogroup" aria-label={t.colorGroup} onKeyDown={onKey}>
+      <small aria-hidden="true">{t.colorLabel}</small>
+      {POSTER_THEMES.map((th, i) => (
+        <button
+          key={th.id}
+          type="button"
+          className={`pcol${i === value ? " on" : ""}`}
+          role="radio"
+          aria-checked={i === value}
+          aria-label={t.colors[th.id as keyof typeof t.colors]}
+          tabIndex={i === value ? 0 : -1}
+          style={{ "--c": th.bg, "--d": th.acc } as CSSProperties}
+          onClick={() => onChange(i)}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Lê a família de fonte resolvida de uma variável do Beatback (DM Sans ou DM Mono). */
+function fontOf(varName: string): string {
+  const root = document.querySelector(".bb");
+  const v = root ? getComputedStyle(root).getPropertyValue(varName).trim() : "";
+  return v || "sans-serif";
+}
+
+/** Desenha o pôster em 1080 × 1920 e baixa (ou abre o menu de compartilhar no celular). */
+async function exportPoster(kind: PosterKind, theme: PosterTheme, d: StoryData, recipe: PressedVinylRecipe, texts: ReturnType<typeof posterTexts>) {
+  const fonts = { sans: fontOf("--bb-sans"), mono: fontOf("--bb-mono") };
+  await waitForFonts(fonts.sans, fonts.mono);
+  const style = sealStyle(d.seal.id);
+  const album = d.albums[0];
+  const [coverImg, iconImg] = await Promise.all([
+    album?.image ? loadImage(album.image, 10_000) : Promise.resolve(null),
+    loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(sealIconSvg(style))}`, 5000),
+  ]);
+  const canvas = document.createElement("canvas");
+  canvas.width = POSTER_W;
+  canvas.height = POSTER_H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const art = albumArt(d);
+  drawPoster(ctx, {
+    kind,
+    theme,
+    texts: texts.poster,
+    album: album ? cleanTitle(album.name) : "",
+    cover: { image: coverImg, bg: art.bg, accent: art.accent ?? ambar, mark: art.mark ?? "", ink: creme },
+    genre: d.genres[0]?.name ?? null,
+    artists: d.artists.slice(0, 5).map((a) => a.name),
+    tracks: d.tracks.slice(0, 5).map((t) => cleanTitle(t.title)),
+    seal: { style, text: texts.seal, icon: iconImg },
+    vinyl: vinylBitmap(recipe),
+    fonts,
+  });
+  const file = await canvasToShareFile(canvas, texts.filename);
+  if (canShareFiles()) await shareOrDownload(file.blob, file.name, texts.shareTitle);
+  else downloadBlob(file.blob, file.name);
+}
+
+function posterTexts(b: ReturnType<typeof useBeatbackI18n>["b"], d: StoryData, kind: PosterKind, seal: { name: string; data: string }) {
+  const p = b.story.poster;
+  const t = b.story.fim;
+  return {
+    poster: {
+      kicker: p.kicker,
+      pressing: p.pressing(d.pressing),
+      albumOfYear: p.albumOfYear,
+      genreSticker: p.genreSticker,
+      artists: p.artists,
+      tracks: p.tracks,
+      data: p.data,
+      site: b.pieces.site,
+      number: p.number(d.pressing),
+    },
+    seal: {
+      name: seal.name,
+      data: seal.data,
+      catalog: b.seals.catalog(String(sealNumber(d.seal.id)).padStart(2, "0")),
+      aria: b.seals.aria(seal.name, seal.data),
+    },
+    filename: t.filename(kind === "press" ? "prensagem" : "selo", d.pressing),
+    shareTitle: t.shareTitle,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// 17 · fim (contracapa)
+// ---------------------------------------------------------------------------------------------
+
+export function FimScene({ beat, d }: SceneProps) {
+  const { b } = useBeatbackI18n();
+  const t = b.story.fim;
+  const api = usePlayerApi();
+  const seal = useSealText(d);
+  const recipe = useYearVinyl(d);
+  const tabsId = useId();
+  const [kind, setKind] = useState<PosterKind>("press");
+  const [themes, setThemes] = useState<Record<PosterKind, number>>(() => ({
+    press: initialPosterTheme("press", sealStyle(d.seal.id).l),
+    seal: initialPosterTheme("seal", sealStyle(d.seal.id).l),
+  }));
+  const [busy, setBusy] = useState(false);
+
+  // O braço levanta e o disco desacelera até parar.
+  useEffect(() => {
+    if (beat >= 1) api.setSpin(0);
+  }, [beat, api]);
+
+  const download = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await exportPoster(kind, POSTER_THEMES[themes[kind]], d, recipe, posterTexts(b, d, kind, seal));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const tabs: { kind: PosterKind; label: string }[] = [
+    { kind: "press", label: t.tabPress },
+    { kind: "seal", label: t.tabSeal },
+  ];
+  return (
+    <>
+      <div className={`tt${beat >= 2 ? " gone" : ""}`} style={{ top: "15cqh", width: "62cqw" }}>
+        <PressedVinyl recipe={recipe} seal={d.seal.id} sealData={seal.data} />
+        <Arm down lift={beat >= 1} />
+      </div>
+      <div className={`abs${beat >= 2 ? " gone" : ""}`} style={{ bottom: "9cqh" }}>
+        <Title on={beat >= 0} large>
+          {t.line1}
+        </Title>
+        <Title on={beat >= 0} delay={140} large>
+          {t.line2}
+        </Title>
+        <p className={f(beat, 1, "t3 f")} style={{ marginTop: "2cqh" }}>
+          {t.line3}
+        </p>
+      </div>
+      <div className={`bkc${beat >= 2 ? " on" : ""}`} inert={beat < 2}>
+        <div className="ptabs" role="tablist" aria-label={t.tabs}>
+          {tabs.map((tab) => (
+            <button
+              key={tab.kind}
+              type="button"
+              role="tab"
+              id={`${tabsId}-${tab.kind}`}
+              aria-selected={kind === tab.kind}
+              aria-controls={`${tabsId}-frame`}
+              className={`ptab${kind === tab.kind ? " on" : ""}`}
+              onClick={() => setKind(tab.kind)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <div className="pframe" id={`${tabsId}-frame`} role="tabpanel" aria-labelledby={`${tabsId}-${kind}`}>
+          {(["press", "seal"] as const).map((k) => (
+            <Poster key={k} kind={k} theme={POSTER_THEMES[themes[k]]} d={d} on={kind === k} recipe={recipe} target={Boolean(d.hidden)} />
+          ))}
+        </div>
+        <PosterColors value={themes[kind]} onChange={(i) => setThemes((s) => ({ ...s, [kind]: i }))} />
+        <div className="bk-btns">
+          <button type="button" className="cta" onClick={download} disabled={busy} aria-busy={busy}>
+            {busy ? t.preparing : t.download}
+          </button>
+          <button type="button" className="ghost" onClick={() => api.go(0)}>
+            {t.again}
+          </button>
+          {d.hidden && <span className="more">{t.more}</span>}
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// faixa escondida
+// ---------------------------------------------------------------------------------------------
+
+export function EscondidaScene({ beat, d }: SceneProps) {
+  const { b } = useBeatbackI18n();
+  const t = b.story.escondida;
+  const api = usePlayerApi();
+  const clip = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const h = d.hidden;
+  const label = "#1f3d2b";
+
+  // O disco só começa a girar quando o braço desce (tempo 2).
+  useEffect(() => {
+    api.setSpin(beat >= 2 ? 1 : 0);
+  }, [beat, api]);
+
+  if (!h) return null;
+  const text = `${h.track.title} · ${h.track.artist}`;
+  return (
+    <>
+      <div className="abs" style={{ top: "15cqh" }}>
+        <p className={f(beat, 0, "mono f")}>{t.kicker}</p>
+      </div>
+      <div className="abs" style={{ top: "19.5cqh" }}>
+        <Title on={beat >= 1} large>
+          {t.line1}
+        </Title>
+        <Title on={beat >= 1} delay={140} large>
+          {t.line2}
+        </Title>
+      </div>
+      <div className="abs" style={{ top: "35cqh" }}>
+        <p className={f(beat, 2, "t3 f")} style={delay(900)}>
+          {text}
+        </p>
+        <p className={f(beat, 2, "body f")} style={{ ...delay(1100), marginTop: "1cqh" }}>
+          {rich(t.body)}
+        </p>
+        <div className={f(beat, 3, "btns f hbtns")} style={{ marginTop: "2.4cqh" }}>
+          <button type="button" className="cta" onClick={() => api.setNowPlaying(text)}>
+            <PlayIcon />
+            {t.replay}
+          </button>
+          <button type="button" className="ghost" onClick={() => api.go(0)}>
+            {t.again}
+          </button>
+        </div>
+      </div>
+      <div className={`hdisc${beat >= 1 ? " on" : ""}`}>
+        <Halo kind="ecos" size={112} on={beat >= 2} c1="rgba(255,246,232,.35)" c2={ambar} radii={[91, 96]} />
+        <Disc vinyl={cobalto} label={label}>
+          {h.track.image ? (
+            <>
+              <defs>
+                <clipPath id={`h${clip}`}>
+                  <circle r="34" />
+                </clipPath>
+              </defs>
+              <image href={h.track.image} x="-34" y="-34" width="68" height="68" preserveAspectRatio="xMidYMid slice" clipPath={`url(#h${clip})`} />
+            </>
+          ) : (
+            <>
+              <circle cx="14" cy="-12" r="15" fill="#c9d84a" />
+              <DiscText size={20} fill={creme} dy={20}>
+                {initials(h.track.artist).slice(0, 1)}
+              </DiscText>
+            </>
+          )}
+          <text y="28" textAnchor="middle" fontFamily="var(--bb-mono)" fontSize="5" letterSpacing="1" fill={creme}>
+            {t.side}
+          </text>
+        </Disc>
+      </div>
+      <div className={`harm${beat >= 2 ? " on" : ""}`}>
+        <Arm />
+      </div>
+    </>
+  );
+}

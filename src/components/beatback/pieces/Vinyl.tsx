@@ -72,12 +72,14 @@ type PressedVinylProps = {
   sealData: string;
   /** Onde a transição de saída mira: o rótulo (o selo) ou o furo. */
   target?: Extract<TransitionTarget, "label" | "hole">;
+  /** Gira com o relógio do player (padrão: sim; no pôster, não). */
+  spin?: boolean;
   className?: string;
   style?: CSSProperties;
 };
 
 /** O vinil da pessoa com o selo no rótulo; o conjunto gira junto (vinylWithSeal no protótipo). */
-export function PressedVinyl({ recipe, seal, sealData, target, className = "", style }: PressedVinylProps) {
+export function PressedVinyl({ recipe, seal, sealData, target, spin = true, className = "", style }: PressedVinylProps) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -99,7 +101,7 @@ export function PressedVinyl({ recipe, seal, sealData, target, className = "", s
   }, [recipe]);
 
   return (
-    <div className={`vwrap spin ${className}`.trim()} style={style}>
+    <div className={`vwrap${spin ? " spin" : ""} ${className}`.trim()} style={style}>
       <canvas ref={ref} className="vinyl" aria-hidden="true" />
       <SealLabel seal={seal} data={sealData} className="vlabel" target={target === "label"} />
       <span className="vhole" data-tr={target === "hole" ? "" : undefined} />

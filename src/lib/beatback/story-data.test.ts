@@ -34,11 +34,13 @@ const full: StoryData = {
   artistSince: null,
   albums: Array.from({ length: 5 }, (_, i) => ({ name: `al${i}`, artist: "a", image: null })),
   colors: { track: null, artist: null },
+  hidden: { track: { title: "Feel Good Inc.", artist: "Gorillaz" } },
 };
 
 describe("availableScenes", () => {
-  it("com todos os dados, o roteiro inteiro (a escondida chega na etapa 7)", () => {
-    expect(availableScenes(full)).toHaveLength(17);
+  it("com todos os dados, o roteiro inteiro", () => {
+    expect(availableScenes(full)).toHaveLength(18);
+    expect(availableScenes({ ...full, hidden: null })).not.toContain("escondida");
   });
   it("lado B: pula listas com menos de 5 e o palpite com menos de 3 artistas", () => {
     const ids = availableScenes({ ...full, tracks: full.tracks.slice(0, 4), artists: full.artists.slice(0, 2), albums: [] });
