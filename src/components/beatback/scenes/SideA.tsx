@@ -88,6 +88,8 @@ export function AgulhaScene({ beat, d, trackCount }: SceneProps & { trackCount: 
     play.current = () => {
       if (started.current) return true;
       started.current = true;
+      // O som destrava aqui, ainda dentro do toque (o iOS exige).
+      api.startAudio();
       setPlaying(true);
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       timers.push(
@@ -604,7 +606,7 @@ export function GenerosScene({ beat, d }: SceneProps) {
           </div>
         ))}
       </div>
-      <ListFooter on={beat >= 2} pressing={d.pressing} site={b.pieces.site} delay={1200} />
+      <ListFooter on={beat >= 2} pressing={d.pressing} site={b.pieces.site} credit={b.pieces.credit} delay={1200} />
     </>
   );
 }

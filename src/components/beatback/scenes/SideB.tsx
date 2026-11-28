@@ -106,7 +106,7 @@ export function TopScene({ beat, d }: SceneProps) {
           );
         })}
       </div>
-      <ListFooter on={beat >= 5} pressing={d.pressing} site={b.pieces.site} delay={900} />
+      <ListFooter on={beat >= 5} pressing={d.pressing} site={b.pieces.site} credit={b.pieces.credit} delay={900} />
     </>
   );
 }
@@ -401,7 +401,7 @@ export function EscalacaoScene({ beat, d }: SceneProps) {
           </div>
         ))}
       </div>
-      <ListFooter on={beat >= 5} pressing={d.pressing} site={b.pieces.site} delay={700} />
+      <ListFooter on={beat >= 5} pressing={d.pressing} site={b.pieces.site} credit={b.pieces.credit} delay={700} />
     </>
   );
 }
@@ -468,7 +468,7 @@ export function EstanteScene({ beat, d }: SceneProps) {
           </li>
         ))}
       </ol>
-      <ListFooter on={beat >= 3} pressing={d.pressing} site={b.pieces.site} delay={700} />
+      <ListFooter on={beat >= 3} pressing={d.pressing} site={b.pieces.site} credit={b.pieces.credit} delay={700} />
     </>
   );
 }

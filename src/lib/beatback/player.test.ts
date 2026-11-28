@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { barFill, nextMove, pressingNumber, progressGroups, trackNumber } from "./player";
 import { STORY_ROUTE, transitionFor } from "./story-route";
-import { isLightSceneBg, logoColorsFor, SCENE_THEMES } from "./story-themes";
+import { isLightSceneBg, logoColorsFor, SCENE_THEMES, type SceneTheme } from "./story-themes";
 
 describe("progressGroups", () => {
   it("agrupa o roteiro por lado e deixa a faixa escondida de fora", () => {
@@ -104,5 +104,15 @@ describe("transitionFor", () => {
   it("o entra no rótulo aparece só nos lugares do plano (mais o furo da contracapa)", () => {
     const disc = STORY_ROUTE.filter((s) => "out" in s && s.out.kind === "disc").map((s) => s.id);
     expect(disc).toEqual(["agulha", "cult", "virar", "artista", "cores", "fim"]);
+  });
+});
+
+import { contrastRatio } from "@/lib/recap/palettes";
+describe("contraste dos temas das cenas", () => {
+  it("texto sobre o fundo passa de 4,5:1 em todas as cenas", () => {
+    for (const [id, t] of Object.entries(SCENE_THEMES) as [string, SceneTheme][]) {
+      const bg = t.flat ?? t.bg;
+      expect(contrastRatio(t.ink, bg), id).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

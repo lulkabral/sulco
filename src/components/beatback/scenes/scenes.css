@@ -1498,3 +1498,10 @@
     white-space: nowrap;
   }
 }
+
+/* Reduzir movimento: sem a virada animada, o disco das cores já aparece no estado final (prensado). */
+@media (prefers-reduced-motion: reduce) {
+  .bb .pflip.on {
+    transform: rotateY(180deg);
+  }
+}

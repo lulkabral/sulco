@@ -2,13 +2,8 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BeatbackLoadError, loadBeatback, type BeatbackProgress } from "@/lib/beatback/loader";
-import { pressingNumber } from "@/lib/beatback/player";
-import { storyDataFrom, type StoryData } from "@/lib/beatback/story-data";
+import type { StoryData } from "@/lib/beatback/story-data";
 import { STORY_ROUTE, type StorySceneKey } from "@/lib/beatback/story-route";
-import { loadImage } from "@/lib/canvas/image";
-import { thumbUrl } from "@/lib/grid/layout";
-import { rgbToHex } from "@/lib/recap/palettes";
-import { sampleCoverRgb } from "@/lib/vinyl-color";
 import { buildStoryScenes } from "../scenes/build";
 import { BB, SCENE_THEMES } from "@/lib/beatback/story-themes";
 import { YEAR_VINYL_RECIPE, type PressedVinylRecipe } from "@/lib/beatback/vinyl-splatter";
@@ -31,6 +26,7 @@ import {
   Title,
 } from "../pieces";
 import { beatClass, BeatbackPlayer, type PlayerScene } from "./BeatbackPlayer";
+import { storyFromLoaded } from "./load-story";
 
 /**
  * Bancada de testes do player (só em desenvolvimento, /beatback/lab).
@@ -296,15 +292,6 @@ const EXAMPLE: StoryData = {
   hidden: { track: { title: "Feel Good Inc.", artist: "Gorillaz" } },
 };
 
-/** Cores das 9 capas mais ouvidas, como no estúdio do Beatback. */
-async function coverColors(urls: string[]): Promise<string[]> {
-  const imgs = await Promise.all(urls.slice(0, 9).map((u) => loadImage(thumbUrl(u), 8000)));
-  return imgs.flatMap((img) => {
-    const rgb = img ? sampleCoverRgb(img) : null;
-    return rgb ? [rgbToHex(rgb)] : [];
-  });
-}
-
 export function BeatbackLab() {
   const [user, setUser] = useState<string | null | undefined>(undefined);
   const [data, setData] = useState<StoryData | null>(null);
@@ -320,21 +307,8 @@ export function BeatbackLab() {
     queueMicrotask(() => setUser(u));
     loadBeatback(u, (p: BeatbackProgress) => setStatus(`${p.step} ${p.pct}%`), ctrl.signal)
       .then(async (loaded) => {
-        const colors = await coverColors(loaded.topAlbums.map((a) => a.imageUrl).filter((x): x is string => Boolean(x)));
-        // Cor da capa da música do ano e da foto do artista do ano (fundo das duas cenas).
-        const [track, artist] = await Promise.all(
-          [
-            loaded.topTracks[0]?.imageUrl ?? loaded.moments?.trackCover,
-            (loaded.topArtists[0] && loaded.moments?.artistPhotos[loaded.topArtists[0].name]) ?? loaded.topArtists[0]?.imageUrl,
-          ].map(async (url) => {
-            if (!url) return null;
-            const img = await loadImage(thumbUrl(url), 8000);
-            const rgb = img ? sampleCoverRgb(img) : null;
-            return rgb ? rgbToHex(rgb) : null;
-          }),
-        );
-        if (!ctrl.signal.aborted)
-          setData(storyDataFrom(loaded, { pressing: pressingNumber(u), coverColors: colors, colors: { track, artist } }));
+        const story = await storyFromLoaded(loaded);
+        if (!ctrl.signal.aborted) setData(story);
       })
       .catch((err) => setStatus(err instanceof BeatbackLoadError ? err.code : String(err)));
     return () => ctrl.abort();

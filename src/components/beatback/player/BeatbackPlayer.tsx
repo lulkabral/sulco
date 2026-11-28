@@ -44,6 +44,8 @@ export type PlayerApi = {
    * cuidou). A abertura usa para o "Tocar meu ano". Passe null para soltar.
    */
   setTapHandler: (fn: (() => boolean) | null) => void;
+  /** Destrava o som (chamar dentro do toque da pessoa, como no "Tocar meu ano"). */
+  startAudio: () => void;
 };
 
 export type PlayerScene = StoryStep & {
@@ -68,8 +70,14 @@ type Props = {
   scenes: readonly PlayerScene[];
   /** Número de prensagem ("0417"): nunca o @. */
   pressing: string;
-  /** Tecla M. */
+  /** Tecla M e toque na pílula "tocando agora". Sem ele, não há som. */
   onToggleSound?: () => void;
+  /** Som desligado (para o rótulo da pílula). */
+  muted?: boolean;
+  /** O "tocando agora" mudou (o áudio troca de prévia). */
+  onNowPlaying?: (text: string | null) => void;
+  /** Primeiro toque: destravar o som. */
+  onStartAudio?: () => void;
   /** Só na bancada: expõe `window.__bb` (go, applyBeat, pause), como no protótipo. */
   debugHook?: boolean;
 };
@@ -113,7 +121,7 @@ const idle = (fn: () => void) =>
  * - Um único requestAnimationFrame conta o tempo, enche as barras e gira os discos (`.spin`,
  *   e `[data-k]` nos grafismos, numa fração da rotação), escrevendo direto no estilo.
  */
-export function BeatbackPlayer({ scenes, pressing, onToggleSound, debugHook }: Props) {
+export function BeatbackPlayer({ scenes, pressing, onToggleSound, muted = true, onNowPlaying, onStartAudio, debugHook }: Props) {
   const { b } = useBeatbackI18n();
   const p = b.player;
 
@@ -139,6 +147,10 @@ export function BeatbackPlayer({ scenes, pressing, onToggleSound, debugHook }: P
   const tap = useRef({ x: 50, y: 50 });
   const press = useRef<{ timer: ReturnType<typeof setTimeout> | null } | null>(null);
   const tapHandler = useRef<(() => boolean) | null>(null);
+  const audioRef = useRef({ onNowPlaying, onStartAudio });
+  useEffect(() => {
+    audioRef.current = { onNowPlaying, onStartAudio };
+  }, [onNowPlaying, onStartAudio]);
 
   useEffect(() => {
     scenesRef.current = scenes;
@@ -188,10 +200,17 @@ export function BeatbackPlayer({ scenes, pressing, onToggleSound, debugHook }: P
     tapHandler.current = fn;
   }, []);
 
+  const startAudio = useCallback(() => audioRef.current.onStartAudio?.(), []);
+
   const api = useMemo<PlayerApi>(
-    () => ({ go, applyBeat, advance, setSpin, setNowPlaying: setNp, setTapHandler }),
-    [go, applyBeat, advance, setSpin, setTapHandler],
+    () => ({ go, applyBeat, advance, setSpin, setNowPlaying: setNp, setTapHandler, startAudio }),
+    [go, applyBeat, advance, setSpin, setTapHandler, startAudio],
   );
+
+  // O áudio acompanha o "tocando agora".
+  useEffect(() => {
+    audioRef.current.onNowPlaying?.(np);
+  }, [np]);
 
   const next = useCallback(
     (x = 75, y = 50) => {
@@ -362,6 +381,8 @@ export function BeatbackPlayer({ scenes, pressing, onToggleSound, debugHook }: P
     const onKey = (e: KeyboardEvent) => {
       const t = e.target;
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return;
+      // Com um botão em foco, Espaço e Enter são dele (escolher o palpite, trocar a aba...).
+      if ((e.key === " " || e.key === "Enter") && t instanceof HTMLElement && t.closest("button, a")) return;
       if (e.key === "ArrowRight") next();
       else if (e.key === "ArrowLeft") back();
       else if (e.key === " ") {
@@ -439,11 +460,12 @@ export function BeatbackPlayer({ scenes, pressing, onToggleSound, debugHook }: P
 
   return (
     <div className={`bb ${dmMono.variable}`}>
-      <main
+      <section
         ref={phoneRef}
         className={`phone${paused ? " paused" : ""}`}
         style={phoneStyle}
         aria-label={p.label}
+        aria-roledescription="stories"
         aria-describedby="bb-controls"
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
@@ -520,14 +542,31 @@ export function BeatbackPlayer({ scenes, pressing, onToggleSound, debugHook }: P
               </svg>
               <span>ulco</span>
             </div>
-            <div className={`np${np ? " show" : ""}`} aria-label={np ? `${p.nowPlaying}: ${np}` : undefined}>
-              <span className="eqm" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-              </span>
-              <span className="npt">{np}</span>
-            </div>
+            {onToggleSound ? (
+              <button
+                type="button"
+                className={`np btn${np ? " show" : ""}${muted ? " muted" : ""}`}
+                onClick={onToggleSound}
+                aria-pressed={!muted}
+                aria-label={`${muted ? p.soundOn : p.soundOff}${np ? ` · ${p.nowPlaying}: ${np}` : ""}`}
+              >
+                <span className="eqm" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="npt">{np}</span>
+              </button>
+            ) : (
+              <div className={`np${np ? " show" : ""}`} aria-label={np ? `${p.nowPlaying}: ${np}` : undefined}>
+                <span className="eqm" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="npt">{np}</span>
+              </div>
+            )}
           </div>
           <div className="hdl">
             <span>{p.pressing(pressing)}</span>
@@ -537,7 +576,7 @@ export function BeatbackPlayer({ scenes, pressing, onToggleSound, debugHook }: P
         <div className="pz" aria-hidden={!paused}>
           {p.paused}
         </div>
-      </main>
+      </section>
     </div>
   );
 }

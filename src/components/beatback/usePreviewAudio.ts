@@ -3,20 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TrackPreview } from "@/lib/preview/deezer";
 
-/**
- * Distribui até 3 prévias reais ao longo das cenas do Beatback 2026:
- * - Abertura e 4 Fases (0–1): faixa #1 (abre com impacto imediato)
- * - Pilha, Duelo e DNA (2–4): faixa #2 (entra em crossfade suave no bloco terracota)
- * - Clímax Álbum #1, Obsessão e Contracapa (5–7): faixa #3 (ou volta para a #1 se só houver 2)
- */
-export function previewForSlide(previews: readonly TrackPreview[], slideIndex: number): TrackPreview | null {
-  if (previews.length === 0) return null;
-  if (previews.length === 1) return previews[0];
-  if (slideIndex <= 1) return previews[0];
-  if (slideIndex <= 4) return previews[1 % previews.length];
-  return previews.length >= 3 ? previews[2] : previews[0];
-}
-
 const TARGET_GAIN = 0.88;
 const INITIAL_FADE_SEC = 0.65;
 const CROSSFADE_SEC = 0.95;
@@ -38,7 +24,7 @@ type Deck = {
  * Como `*.dzcdn.net` libera CORS (`*`), os GainNodes funcionam suavemente até no Safari do iOS
  * (onde `audio.volume` é somente leitura), com fallback automático para rampa em `audio.volume`.
  */
-class DualDeckCrossfader {
+export class DualDeckCrossfader {
   private decks: [Deck, Deck];
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -287,11 +273,12 @@ class DualDeckCrossfader {
     }
   }
 
-  unlockAndPlay() {
+  /** Destrava o áudio (chamar dentro do toque da pessoa) e toca a prévia, se houver. */
+  start(preview: TrackPreview | null) {
     this.unlocked = true;
     this.muted = false;
     this.ensureWebAudio();
-    this.transitionTo(previewForSlide(this.previews, 0), INITIAL_FADE_SEC, true);
+    this.transitionTo(preview, INITIAL_FADE_SEC, true);
   }
 
   startSilent() {
@@ -366,58 +353,115 @@ class DualDeckCrossfader {
   }
 }
 
-/** Hook React fino conectado ao motor DualDeckCrossfader (zero cliques secos, crossfade real). */
-export function usePreviewAudio(previews: readonly TrackPreview[], slideIndex: number, active: boolean) {
+/** Música que pode tocar numa cena: o texto do "tocando agora" leva a ela. */
+export type NowPlayingTrack = { title: string; artist: string };
+
+/** Texto da pílula "tocando agora" de uma música (o mesmo que as cenas mostram). */
+export const nowPlayingText = (t: NowPlayingTrack) => `${t.title} · ${t.artist}`;
+
+type PreviewResponse = { previewUrl: string | null; link: string | null; title: string | null; artist: string | null };
+
+/**
+ * Prévias de 30 s do Beatback v20, com crossfade conforme o "tocando agora" de cada tempo.
+ * As prévias que o loader já achou tocam na hora; as outras músicas das cenas (primeiro play,
+ * loop, faixa escondida...) são buscadas em /api/preview quando a cena pede, uma por vez.
+ * O som só começa no toque da pessoa (`start`), como o iOS exige.
+ */
+export function usePreviewAudio(previews: readonly TrackPreview[], known: ReadonlyMap<string, NowPlayingTrack>) {
   const engineRef = useRef<DualDeckCrossfader | null>(null);
+  const cache = useRef(new Map<string, Promise<TrackPreview | null>>());
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const current = useRef<string | null>(null);
+  const last = useRef<TrackPreview | null>(null);
+  const started = useRef(false);
   const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
 
-  const activePreview = previewForSlide(previews, slideIndex);
-
-  const getEngine = useCallback(() => {
-    if (!engineRef.current) {
-      engineRef.current = new DualDeckCrossfader((isPlaying) => setPlaying(isPlaying));
-    }
-    engineRef.current.setPreviews(previews);
+  const engine = useCallback(() => {
+    if (!engineRef.current) engineRef.current = new DualDeckCrossfader((on) => setPlaying(on));
     return engineRef.current;
+  }, []);
+
+  // As prévias já achadas pelo loader respondem na hora.
+  useEffect(() => {
+    for (const p of previews) cache.current.set(nowPlayingText(p), Promise.resolve(p));
   }, [previews]);
 
-  const unlockAndPlay = useCallback(() => {
-    setMuted(false);
-    getEngine().unlockAndPlay();
-  }, [getEngine]);
+  const resolve = useCallback(
+    (text: string): Promise<TrackPreview | null> => {
+      const hit = cache.current.get(text);
+      if (hit) return hit;
+      const track = known.get(text);
+      if (!track) return Promise.resolve(null);
+      const job = queue.current.then(async () => {
+        try {
+          const res = await fetch(`/api/preview?${new URLSearchParams({ artist: track.artist, track: track.title })}`);
+          const body = (await res.json()) as PreviewResponse;
+          return body.previewUrl && body.title && body.artist
+            ? { previewUrl: body.previewUrl, link: body.link, title: body.title, artist: body.artist }
+            : null;
+        } catch {
+          return null;
+        }
+      });
+      queue.current = job;
+      cache.current.set(text, job);
+      return job;
+    },
+    [known],
+  );
 
-  const startSilent = useCallback(() => {
-    setMuted(true);
-    engineRef.current?.startSilent();
+  const play = useCallback((p: TrackPreview | null) => {
+    if (!p) return;
+    last.current = p;
+    engineRef.current?.syncPreview(p, true);
   }, []);
+
+  /** Destrava o som e começa a tocar. Chamar dentro do toque (o "Tocar meu ano"). */
+  const start = useCallback(
+    (text: string | null) => {
+      started.current = true;
+      setMuted(false);
+      current.current = text;
+      const first = previews.find((p) => nowPlayingText(p) === text) ?? previews[0] ?? null;
+      last.current = first;
+      const e = engine();
+      e.setPreviews(previews);
+      e.start(first);
+      if (text && !previews.some((p) => nowPlayingText(p) === text)) void resolve(text).then((p) => current.current === text && play(p));
+    },
+    [engine, previews, resolve, play],
+  );
+
+  /** A cena trocou o "tocando agora": crossfade para a prévia dela (sem prévia, segue a atual). */
+  const setTrack = useCallback(
+    (text: string | null) => {
+      current.current = text;
+      if (!text || !started.current) return;
+      void resolve(text).then((p) => {
+        if (current.current === text) play(p);
+      });
+    },
+    [resolve, play],
+  );
 
   const toggleMute = useCallback(() => {
-    if (!activePreview) return;
+    if (!started.current) {
+      start(current.current);
+      return;
+    }
     const next = !muted;
     setMuted(next);
-    getEngine().setMuted(next, activePreview);
-  }, [activePreview, getEngine, muted]);
+    engine().setMuted(next, last.current);
+  }, [engine, muted, start]);
 
-  useEffect(() => {
-    engineRef.current?.setPreviews(previews);
-    engineRef.current?.syncPreview(activePreview, active && !muted);
-  }, [previews, activePreview, active, muted]);
-
-  useEffect(() => {
-    return () => {
+  useEffect(
+    () => () => {
       engineRef.current?.dispose();
       engineRef.current = null;
-    };
-  }, []);
+    },
+    [],
+  );
 
-  return {
-    activePreview,
-    hasAudio: previews.length > 0,
-    muted,
-    playing: playing && !muted && Boolean(activePreview),
-    unlockAndPlay,
-    startSilent,
-    toggleMute,
-  };
+  return { start, setTrack, toggleMute, muted, playing: playing && !muted };
 }

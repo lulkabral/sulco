@@ -1,13 +1,11 @@
-// Fábrica de cartões 9:16 (1620 x 2880 px) do Beatback 2026 e do Set B2B em Canvas 2D.
+// Cartão 9:16 (1620 x 2880 px) do Set B2B 2026 em Canvas 2D (o visual novo do B2B está em aberto).
 // Tudo desenhado no navegador sobre o layout lógico de 1080 x 1920 em escala 1,5x,
 // seguindo exatamente a identidade "Loja de discos viva" e o logo novo do sulco.
 
 import { BEATBACK_DICTS } from "@/i18n/beatback";
 import type { Locale } from "@/i18n/config";
-import type { QuarterId } from "./dates";
-import type { B2BData, BeatbackData } from "./loader";
-import type { YearPaletteProfile } from "./stats";
-import { drawBeatbackVinyl, type VinylStyle } from "./vinyl-splatter";
+import type { B2BData } from "./loader";
+import { drawBeatbackVinyl } from "./vinyl-splatter";
 import { formatNumber, formatPlays } from "@/lib/format";
 import { RECAP_SCALE } from "@/lib/recap/draw";
 import {
@@ -26,32 +24,18 @@ import {
   W,
   type Ctx,
 } from "@/lib/recap/helpers";
-import { hexToRgb, PALETTES, type Palette } from "@/lib/recap/palettes";
-import { pickVinylFinish, sampleCoverRgb } from "@/lib/vinyl-color";
-import { drawPosterCard } from "./poster-cards";
-import { cardPalette } from "./card-palettes";
-
-export const BEATBACK_CARDS = ["backsleeve", "stack", "pressing", "quarters", "dna", "genres"] as const;
-export type BeatbackCardId = (typeof BEATBACK_CARDS)[number];
+import { PALETTES, type Palette } from "@/lib/recap/palettes";
 
 export const BEATBACK_CARD_WIDTH = W * RECAP_SCALE;
 export const BEATBACK_CARD_HEIGHT = H * RECAP_SCALE;
 
-/**
- * Paleta do cartão sendo desenhado: cada cartão tem a cor da sua cena nos Stories
- * (card-palettes.ts). Trocada no começo de drawBeatbackCard / drawB2BCard.
- */
+/** Paleta do cartão B2B (a primeira das paletas do recap). */
 let PALETTE: Palette = PALETTES[0];
 const TERRA = "#B83E16";
 const SITE_HOST = "sulcofm.com.br";
 
 function slugPart(raw: string): string {
   return raw.toLowerCase().replace(/[^a-z0-9_-]+/g, "").slice(0, 24) || "sulco";
-}
-
-/** Nome de arquivo limpo para baixar qualquer cartão do Beatback 2026. */
-export function beatbackFilename(username: string, cardId: BeatbackCardId, year = 2026): string {
-  return `sulco-beatback-${year}-${cardId}-${slugPart(username)}.png`;
 }
 
 /** Nome de arquivo limpo para baixar o cartão do Set B2B 2026. */
@@ -134,55 +118,6 @@ function drawCardOutline(ctx: Ctx, x: number, y: number, w: number, h: number, r
   roundRect(ctx, x, y, w, h, r);
   ctx.stroke();
   ctx.restore();
-}
-
-export type BeatbackCardInput = {
-  cardId: BeatbackCardId;
-  data: BeatbackData;
-  palette: YearPaletteProfile;
-  vinylStyle: VinylStyle;
-  showUsername: boolean;
-  lang: Locale;
-  font: string;
-  covers: {
-    album1: HTMLImageElement | null;
-    quarters: Partial<Record<QuarterId, HTMLImageElement | null>>;
-    /** Capas dos 5 álbuns mais ouvidos (faixa da contracapa). */
-    strip?: (HTMLImageElement | null)[];
-  };
-  scale?: number;
-};
-
-/** Desenha um dos 6 cartões 9:16 do Beatback 2026 no canvas (padrão 1620 x 2880 px). */
-export function drawBeatbackCard(canvas: HTMLCanvasElement, input: BeatbackCardInput): void {
-  const scale = input.scale ?? RECAP_SCALE;
-  canvas.width = W * scale;
-  canvas.height = H * scale;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  ctx.imageSmoothingQuality = "high";
-  const { cardId, data, palette, vinylStyle, showUsername, lang, font, covers } = input;
-  PALETTE = cardPalette(cardId, cardId === "pressing" && covers.album1 ? sampleCoverRgb(covers.album1) : null);
-  ctx.fillStyle = PALETTE.room;
-  ctx.fillRect(0, 0, W, H);
-  ctx.textBaseline = "alphabetic";
-
-  // Pôster do cartão (poster-cards.ts): o cartão tem a cor da sua cena e o vinil colorido
-  // que contrasta com ela (as cores dos discos do site).
-  drawPosterCard(ctx, PALETTE, {
-    cardId,
-    data,
-    palette,
-    vinylStyle,
-    showUsername,
-    lang,
-    font,
-    covers: { album1: covers.album1, quarters: covers.quarters, strip: covers.strip ?? [] },
-    vinylColor: pickVinylFinish(hexToRgb(PALETTE.room), data.user.username).base,
-  });
-
 }
 
 export type B2BCardInput = {

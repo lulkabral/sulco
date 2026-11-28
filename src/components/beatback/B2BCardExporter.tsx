@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ExportButtons } from "@/components/ExportButtons";
 import { VinylLoader } from "@/components/VinylLoader";
 import { useBeatbackI18n } from "@/i18n/beatback/client";
-import { b2bFilename, drawB2BCard } from "@/lib/beatback/cards";
+import { b2bFilename, drawB2BCard } from "@/lib/beatback/b2b-card";
 import type { B2BData } from "@/lib/beatback/loader";
 import { loadImage, pageFontFamily, waitForFonts } from "@/lib/canvas/image";
 import { useCanvasSnapshot } from "@/lib/canvas/use-snapshot";

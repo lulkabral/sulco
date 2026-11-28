@@ -149,6 +149,20 @@
     opacity: 1;
     transform: none;
   }
+  /* A pílula é o botão de som (no celular não há tecla M). */
+  & .np.btn {
+    pointer-events: auto;
+    color: inherit;
+    cursor: pointer;
+  }
+  & .np.btn:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+  }
+  & .np.muted .eqm i {
+    animation-play-state: paused;
+    opacity: 0.45;
+  }
   & .npt {
     white-space: nowrap;
     overflow: hidden;

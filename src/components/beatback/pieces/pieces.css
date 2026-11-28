@@ -304,7 +304,7 @@
     font-style: normal;
     color: var(--acc);
   }
-  & .pft span:first-child {
+  & .pft > span:first-child {
     font: 800 3.6cqw/1 var(--bb-sans);
     letter-spacing: -0.04em;
     text-transform: none;
