@@ -40,7 +40,12 @@ export function validatePeriod(raw: string | null): Validated<Period> {
 }
 
 export const DEFAULT_CHART_LIMIT = 50;
-export const MAX_CHART_LIMIT = 200;
+/**
+ * Teto de itens que a rota de gráficos repassa ao navegador. O Last.fm devolve a lista inteira de
+ * qualquer jeito (o limite não vai para ele): só muda o tamanho da resposta. 500 deixa completos os
+ * meses da maioria das pessoas (Beatback: faixa escondida e repetições com certeza).
+ */
+export const MAX_CHART_LIMIT = 500;
 
 export function validateLimit(raw: string | null): Validated<number> {
   if (raw === null || raw === "") return { ok: true, value: DEFAULT_LIMIT };

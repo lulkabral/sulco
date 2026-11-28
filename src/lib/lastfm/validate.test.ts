@@ -69,10 +69,10 @@ describe("validateLimit", () => {
 });
 
 describe("validateChartLimit", () => {
-  it("usa 50 quando não vem nada e aceita de 1 a 200", () => {
+  it("usa 50 quando não vem nada e aceita de 1 a 500", () => {
     expect(validateChartLimit(null)).toEqual({ ok: true, value: 50 });
-    expect(validateChartLimit("200")).toEqual({ ok: true, value: 200 });
-    expect(validateChartLimit("201").ok).toBe(false);
+    expect(validateChartLimit("500")).toEqual({ ok: true, value: 500 });
+    expect(validateChartLimit("501").ok).toBe(false);
     expect(validateChartLimit("0").ok).toBe(false);
   });
 });
@@ -167,14 +167,15 @@ describe("validateAlbumName", () => {
 });
 
 describe("validateChartLimit", () => {
-  it("padrão 50, aceita até 200", () => {
+  it("padrão 50, aceita até 500", () => {
     expect(validateChartLimit(null)).toEqual({ ok: true, value: 50 });
     expect(validateChartLimit("")).toEqual({ ok: true, value: 50 });
     expect(validateChartLimit("1")).toEqual({ ok: true, value: 1 });
     expect(validateChartLimit("200")).toEqual({ ok: true, value: 200 });
+    expect(validateChartLimit("500")).toEqual({ ok: true, value: 500 });
   });
 
-  it.each(["0", "201", "-5", "abc", "12.5"])("recusa %s", (raw) => {
+  it.each(["0", "501", "-5", "abc", "12.5"])("recusa %s", (raw) => {
     expect(validateChartLimit(raw).ok).toBe(false);
   });
 });

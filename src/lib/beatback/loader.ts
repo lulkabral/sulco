@@ -158,8 +158,8 @@ export async function loadBeatback(
     getJson<UserInfo>(`/api/lastfm/user?${new URLSearchParams({ user: username })}`, signal),
     getJson<ChartResponse>(chartUrl(username, "artists", range2026.from, range2026.to, YEAR_ARTIST_LIMIT), signal),
     getJson<ChartResponse>(chartUrl(username, "albums", range2026.from, range2026.to, 50), signal),
-    // Até 200 músicas: a lista completa diz se uma faixa de 2025 não tocou em 2026 (faixa escondida).
-    getJson<ChartResponse>(chartUrl(username, "tracks", range2026.from, range2026.to, 200), signal),
+    // Até 500 músicas: a lista completa diz se uma faixa de 2025 não tocou em 2026 (faixa escondida).
+    getJson<ChartResponse>(chartUrl(username, "tracks", range2026.from, range2026.to, 500), signal),
   ]);
 
   const rawArtists = artistsChart.items as TopArtist[];

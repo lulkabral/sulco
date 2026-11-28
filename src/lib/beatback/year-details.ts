@@ -29,7 +29,8 @@ const CONCURRENCY = 3;
 const WEEK_PAGES = 10;
 /** Amostra da madrugada: a página mais recente de um mês sim, um não. */
 const NIGHT_MONTH_STEP = 2;
-const MONTH_CHART_LIMIT = 200;
+/** Até 500 itens por mês (teto da rota): a maioria dos meses vem completa. */
+const MONTH_CHART_LIMIT = 500;
 const TOP_PHOTOS = 5;
 
 export type YearMoments = {

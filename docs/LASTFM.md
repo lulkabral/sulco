@@ -140,11 +140,11 @@ Fora do site, a ferramenta local `npm run banner` (só para a conta oficial) tam
 
 - **Beatback v20: momentos do ano por busca dirigida (testado em 28/11/2026 com um perfil público, ~2.700 scrobbles no ano):** o ano inteiro de scrobbles passaria do limite de 50 páginas, então `src/lib/beatback/year-details.ts` usa só as rotas existentes (`chart` e `scrobbles`), 3 chamadas por vez:
   - **Primeiro scrobble do ano:** `scrobbles` de 1º e 2 de janeiro (ou janeiro inteiro, se vazio); a última página traz o mais antigo.
-  - **Gráficos por mês:** de músicas e de artistas (`limit=200`). Eles apontam o mês de pico da música do ano, a música com mais plays num mesmo mês (candidata ao loop) e o primeiro mês do artista nº 1. Depois vêm os gráficos por semana desse mês e só as páginas daquela semana (até 10 páginas). Disso saem o auge da música, o loop do dia e a primeira vez com o artista.
+  - **Gráficos por mês:** de músicas e de artistas (`limit=500`; o teto da rota subiu de 200 para 500 em 28/11/2026, porque o Last.fm devolve a lista inteira de qualquer jeito e o limite só corta a resposta). Eles apontam o mês de pico da música do ano, a música com mais plays num mesmo mês (candidata ao loop) e o primeiro mês do artista nº 1. Depois vêm os gráficos por semana desse mês e só as páginas daquela semana (até 10 páginas). Disso saem o auge da música, o loop do dia e a primeira vez com o artista.
   - **Madrugada:** é estimada com a página mais recente de um mês sim, um não. O selo corujão só sai com 600 scrobbles ou mais na amostra.
-  - **Faixa escondida:** top 10 de 2025 comparado com 2026. Só se afirma "nenhuma vez" quando a lista de 2026 está completa (o ano inteiro em até 200 músicas, ou todos os meses em até 200).
+  - **Faixa escondida:** top 10 de 2025 comparado com 2026. Só se afirma "nenhuma vez" quando a lista de 2026 está completa (o ano inteiro em até 500 músicas, ou todos os meses em até 500).
   - **Armadilhas:**
     - **Corte em 1000:** o gráfico de um ano inteiro informa no máximo `totalItems = 1000`.
-    - **Meses acima de 200:** meses de quem ouve muito passam de 200 músicas (o perfil testado teve 201 a 254), e aí a soma por mês não dá certeza.
+    - **Meses acima do teto:** meses de quem ouve muito passavam de 200 músicas (o perfil testado teve 201 a 254). Com o teto em 500, ficam completos; acima de 500, a soma por mês não dá certeza.
     - **Regra de certeza:** quando não há certeza, o dado fica null e a frase ou a cena some.
   - **Custo:** no perfil testado, foram cerca de 60 chamadas a mais (com cache de 1 dia para meses fechados) e uns 25 s a mais de carregamento.
