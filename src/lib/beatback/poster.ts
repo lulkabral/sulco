@@ -4,7 +4,7 @@
 // Privacidade: a entrada não tem username. O pôster usa só o número de prensagem.
 
 import { SEAL_ICONS } from "./seal-icons";
-import { sealNameSize, type SealLabelText, type SealStyle } from "./seals";
+import { sealArcStyle, sealNameSize, type SealLabelText, type SealStyle } from "./seals";
 import { BB } from "./story-themes";
 
 export const POSTER_W = 1080;
@@ -199,10 +199,12 @@ export function drawSealLabel(ctx: C, cx: number, cy: number, d: number, seal: P
   ctx.stroke();
   ctx.globalAlpha = 1;
   ctx.fillStyle = style.k;
-  ctx.font = `500 7.4px ${f.mono}`;
-  arcText(ctx, text.catalog.toUpperCase(), 54, true, 1.4);
-  ctx.font = `500 7.8px ${f.mono}`;
-  arcText(ctx, text.data.toUpperCase(), 60, false, 1.4);
+  const top = sealArcStyle(text.catalog, 7.4, 54);
+  const bottom = sealArcStyle(text.data, 7.8, 60);
+  ctx.font = `500 ${top.size}px ${f.mono}`;
+  arcText(ctx, text.catalog.toUpperCase(), 54, true, top.spacing);
+  ctx.font = `500 ${bottom.size}px ${f.mono}`;
+  arcText(ctx, text.data.toUpperCase(), 60, false, bottom.spacing);
   if (icon) ctx.drawImage(icon, -22.4, -21 - 22.4, 44.8, 44.8);
   ctx.fillStyle = BB.preto;
   ctx.beginPath();
@@ -344,7 +346,8 @@ export function drawPoster(ctx: C, input: PosterInput) {
     caption(ctx, input, 106, t.acc, false);
     lists(ctx, input, 119);
   } else {
-    vinylWithSeal(ctx, input, -4, -26, 114);
+    // Centro do disco no meio do pôster: (100 − 114) / 2 = −7.
+    vinylWithSeal(ctx, input, -7, -26, 114);
     cover(ctx, input.cover, 7, 57, 33, -6, fonts.sans);
     if (input.genre) sticker(ctx, texts.genreSticker, input.genre, 31, 81, 15, 5.2, 10, t.ink, t.bg, fonts);
     caption(ctx, input, 98, t.ink, true);

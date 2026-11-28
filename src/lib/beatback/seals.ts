@@ -69,6 +69,14 @@ export type SealLabelText = {
 /** Tamanho da fonte do nome do selo: encolhe com nomes longos, no máximo 21. */
 export const sealNameSize = (name: string) => Math.min(21, 112 / (Math.max(1, [...name].length) * 0.56));
 
+/** DM Mono tem avanço de 0,6 em. Reserva as pontas do semicírculo para o texto em arco. */
+export function sealArcStyle(text: string, size: number, radius: number) {
+  const length = [...text.toUpperCase()].length;
+  const width = length * size * 0.6 + Math.max(0, length - 1) * 1.4;
+  const scale = Math.min(1, (Math.PI * radius - 12) / Math.max(1, width));
+  return { size: size * scale, spacing: 1.4 * scale };
+}
+
 /**
  * O rótulo do selo em SVG (o círculo de papel, sem o vinil): catálogo em arco em cima, ícone, furo,
  * nome e o dado em arco embaixo. String pura, para a tela e para o pôster em canvas.
@@ -77,6 +85,8 @@ export const sealNameSize = (name: string) => Math.min(21, 112 / (Math.max(1, [.
 export function sealLabelSvg(style: SealStyle, text: SealLabelText, uid: string): string {
   const id = uid.replace(/[^a-zA-Z0-9_-]/g, "");
   const fs = sealNameSize(text.name);
+  const top = sealArcStyle(text.catalog, 7.4, 54);
+  const bottom = sealArcStyle(text.data, 7.8, 60);
   const icon = SEAL_ICONS[style.icon](style.ik ?? style.k, style.ia ?? style.a, `${id}i`);
-  return `<svg class="seal-svg" viewBox="-69 -69 138 138" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(text.aria)}"><defs><path id="${id}t" d="M-54 0 A54 54 0 0 1 54 0"/><path id="${id}b" d="M-60 0 A60 60 0 0 0 60 0"/></defs><circle r="68" fill="${style.l}"/><circle r="63.5" fill="none" stroke="${style.k}" stroke-width=".9" opacity=".45"/><text font-family="DM Mono,monospace" font-size="7.4" letter-spacing="1.4" fill="${style.k}" text-anchor="middle"><textPath href="#${id}t" startOffset="50%">${escapeXml(text.catalog.toUpperCase())}</textPath></text><g transform="translate(0 -21) scale(.56)">${icon}</g><circle r="2.6" fill="${BB.preto}"/><text y="26" text-anchor="middle" font-family="DM Sans,sans-serif" font-weight="800" font-size="${fs.toFixed(1)}" letter-spacing="-.9" fill="${style.k}">${escapeXml(text.name)}</text><text font-family="DM Mono,monospace" font-size="7.8" letter-spacing="1.4" fill="${style.k}" text-anchor="middle"><textPath href="#${id}b" startOffset="50%">${escapeXml(text.data.toUpperCase())}</textPath></text></svg>`;
+  return `<svg class="seal-svg" viewBox="-69 -69 138 138" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(text.aria)}"><defs><path id="${id}t" d="M-54 0 A54 54 0 0 1 54 0"/><path id="${id}b" d="M-60 0 A60 60 0 0 0 60 0"/></defs><circle r="68" fill="${style.l}"/><circle r="63.5" fill="none" stroke="${style.k}" stroke-width=".9" opacity=".45"/><text font-family="DM Mono,monospace" font-size="${top.size.toFixed(3)}" letter-spacing="${top.spacing.toFixed(3)}" fill="${style.k}" text-anchor="middle"><textPath href="#${id}t" startOffset="50%">${escapeXml(text.catalog.toUpperCase())}</textPath></text><g transform="translate(0 -21) scale(.56)">${icon}</g><circle r="2.6" fill="${BB.preto}"/><text y="26" text-anchor="middle" font-family="DM Sans,sans-serif" font-weight="800" font-size="${fs.toFixed(1)}" letter-spacing="-.9" fill="${style.k}">${escapeXml(text.name)}</text><text font-family="DM Mono,monospace" font-size="${bottom.size.toFixed(3)}" letter-spacing="${bottom.spacing.toFixed(3)}" fill="${style.k}" text-anchor="middle"><textPath href="#${id}b" startOffset="50%">${escapeXml(text.data.toUpperCase())}</textPath></text></svg>`;
 }

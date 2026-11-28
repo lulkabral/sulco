@@ -1,43 +1,20 @@
-// Datas do Beatback 2026: trimestres do ano no fuso local e contagem regressiva para 01/12/2026.
+// Datas do Beatback 2026: o ano e a contagem regressiva para a estreia em 30/11/2026.
 
 export const BEATBACK_YEAR = 2026;
-/** Estreia oficial do Beatback 2026: 1º de dezembro de 2026, 00h00 (horário de Brasília). */
-export const BEATBACK_LAUNCH_MS = Date.parse("2026-12-01T00:00:00-03:00");
-
-/** Mesmo bloco de 10 min de src/lib/months.ts para que o cache da CDN funcione. */
-const STEP = 600;
-
-export const QUARTER_IDS = ["q1", "q2", "q3", "q4"] as const;
-export type QuarterId = (typeof QUARTER_IDS)[number];
-
-export type QuarterRange = {
-  id: QuarterId;
-  from: number;
-  to: number;
-  ongoing: boolean;
-};
-
 /**
- * Os 4 trimestres de `year` no fuso do aparelho (timestamps UNIX em segundos):
- * Q1 (Jan–Mar), Q2 (Abr–Jun), Q3 (Jul–Set), Q4 (Out–Dez).
- * Trimestres futuros ficam de fora; o trimestre em andamento termina em `now` (arredondado em 10 min).
+ * Estreia oficial do Beatback 2026: 30 de novembro de 2026, 00h00 (horário de Brasília).
+ * Antes disso o servidor não abre o Beatback de ninguém (só a contagem).
  */
-export function quarterRanges(year: number, nowSeconds: number): QuarterRange[] {
-  const now = Math.floor(nowSeconds / STEP) * STEP;
-  const out: QuarterRange[] = [];
+export const BEATBACK_LAUNCH_MS = Date.parse("2026-11-30T00:00:00-03:00");
 
-  for (let i = 0; i < 4; i++) {
-    const startMonth = i * 3;
-    const from = Math.floor(new Date(year, startMonth, 1).getTime() / 1000);
-    const end = Math.floor(new Date(year, startMonth + 3, 1).getTime() / 1000) - 1;
-    if (from > now) continue;
-    const ongoing = end >= now;
-    const to = ongoing ? now : end;
-    if (to <= from) continue;
-    out.push({ id: QUARTER_IDS[i], from, to, ongoing });
-  }
+/** O Beatback já estreou neste instante? */
+export function isBeatbackLive(nowMs: number, launchMs = BEATBACK_LAUNCH_MS): boolean {
+  return nowMs >= launchMs;
+}
 
-  return out;
+/** O Beatback já estreou agora? Só para código de servidor que já chamou `connection()`. */
+export function isBeatbackLiveNow(): boolean {
+  return isBeatbackLive(Date.now());
 }
 
 export type CountdownParts = {

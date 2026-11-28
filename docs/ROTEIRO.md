@@ -181,6 +181,64 @@ Pedido do dono do projeto: indicar nas 4 listas de "O que mais tocou" (Artistas,
 
 ---
 
+## Revisão editorial da home e do perfil (26/11/2026)
+
+- [x] Home com formulário e prévia mais próximos e retorno da vitrine à prévia.
+- [x] Ações de exportação sob a imagem nas três abas e ajustes com menos molduras.
+- [x] Rankings com divisórias, atalho “Criar card” e um destaque principal no Raio-X.
+- [x] Abas das listas operáveis pelas setas, paletas com alvo de toque ampliado e acesso ao seletor quando o período está vazio.
+
+## Cor do vinil (27/11/2026)
+
+- [x] Oferecer preto clássico, automático pela capa, seis cores prontas e seletor de cor personalizada em Toca-discos e Top Álbuns.
+- [x] Preservar a preferência de quem já usava a opção de vinil colorido.
+
+## Testes do Beatback v20 (28/11/2026)
+
+- [x] Percorrer os tempos das 17 faixas e da escondida com os dados da bancada, em 360×740, 390×844, 430×932 e 1440×900.
+- [x] Capturar seis quadros por transição e verificar a remoção da cena anterior e dos efeitos ao final de cada troca.
+- [x] Medir os intervalos entre quadros das 17 trocas com CPU 4× no Chromium.
+- [ ] Conferir com leitor de tela. (Safari no iPhone saiu da lista por decisão do dono, 28/11/2026.)
+
+Com a bancada em `npm run dev` na porta 3000, rode `node scripts/beatback-e2e.mjs` com Node 22.18+ e Playwright disponível. Para uma instalação externa do Playwright, aponte `NODE_PATH` para o diretório `node_modules` correspondente. A variável opcional `CHROME_BIN` seleciona o executável do Chrome. O script imprime o diretório temporário dos quadros e relatórios e sai com erro quando detecta sobreposição ou mais de dois intervalos acima de 34 ms na mesma troca.
+
+## Entrada e carregamento do Beatback (28/11/2026)
+
+- [x] Aplicar a proposta cobalto aprovada na entrada, com capa e vinil.
+- [x] Apresentar lado A, lado B e os pôsteres.
+- [x] Usar o progresso real no carregamento com vinil colorido.
+- [x] Traduzir os novos textos em PT/EN/ES e conferir a entrada em 360 px.
+
+## Contenção de textos do Beatback (28/11/2026)
+
+- [x] Arredondar o foco do conjunto do formulário, preservando foco visível no teclado.
+- [x] Manter o número de prensagem e os textos dentro do selo da abertura.
+- [x] Ajustar nomes longos no arco dos selos, na tela e no pôster.
+- [x] Conferir selos, carimbos e rótulos nas quatro telas e adicionar verificação de contenção ao e2e.
+
+## Ajustes das cenas do Beatback (28/11/2026)
+
+- [x] Limitar o título das pastas de gênero para caber na área visível.
+- [x] Afastar o selo e o texto circular do cabeçalho.
+- [x] Retirar a legenda provisória da música nº 1 e a conta do tamanho da pilha.
+- [x] Buscar capas complementares para todas as cinco músicas.
+- [x] Usar o nome do artista na frase de participação, conforme escolha do dono.
+
+## Fechamento do Beatback (28/11/2026)
+
+- [x] Recuperar a meta de no máximo 2 quadros lentos por troca com CPU 4× (cenas memorizadas no player).
+- [x] Traduzir o Beatback para EN e ES e conferir as quatro telas nas duas línguas.
+- [x] Retirar o Set B2B.
+- [x] Fazer a trilha por capítulos: primeiro play, nº 1, artista nº 1, álbum nº 1 e variadas sorteadas a cada visita, sem repetir música.
+- [x] Fazer o som começar no "Tocar meu ano" e pular prévias que não abrem.
+- [x] Deixar claro qual foi a escolha no palpite e desenhar a bandeira dos 41 países do passaporte.
+- [x] Mostrar as fotos dos artistas em cores naturais e refazer o top de artistas no molde do top de músicas.
+- [x] Centralizar o disco do pôster Selo e dar cor às cenas escuras (cult, cores e o pé do artista).
+- [x] Mostrar "beatback." uma vez por cena e tirar o nome da música do topo.
+- [x] Acelerar o carregamento (etapas em paralelo com teto de 4 chamadas) e fazer a barra andar sem parar.
+- [ ] Ouvir a trilha num celular de verdade (o iOS é o mais restritivo com áudio).
+- [ ] Conferir com leitor de tela.
+
 ## Ideias para depois
 
 - Formato quadrado 1080x1080.

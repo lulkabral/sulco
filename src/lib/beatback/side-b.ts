@@ -30,7 +30,7 @@ export function lineupFit(name: string, width: number, max: number): number {
 }
 
 /** Tamanho máximo do nome do nº 2 ao nº 5 (o nome diminui a cada linha). */
-export const LINEUP_MAX = [9, 8, 7.4, 6.8] as const;
+export const LINEUP_MAX = [7.6, 7.2, 6.8, 6.4] as const;
 
 /** "De cada N músicas que você ouviu, uma era deles": N arredondado, no mínimo 1. */
 export function oneInEvery(artistPlays: number, totalPlays: number): number | null {

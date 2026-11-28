@@ -210,6 +210,28 @@
   & .phone.paused .bgx.brilho i {
     animation-play-state: paused;
   }
+  /* aura: manchas de cor em gradiente radial (sem filtro de blur), animadas só em transform */
+  & .bgx.aura {
+    inset: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 1.6s;
+  }
+  & .bgx.aura.on {
+    opacity: 1;
+  }
+  & .bgx.aura i {
+    position: absolute;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    translate: -50% -50%;
+    background: radial-gradient(closest-side, var(--c), color-mix(in srgb, var(--c) 35%, transparent) 55%, transparent);
+    will-change: transform;
+    animation: bb-aura 15s ease-in-out infinite alternate;
+  }
+  & .phone.paused .bgx.aura i {
+    animation-play-state: paused;
+  }
   & .bgx.bloco {
     opacity: 0;
     transform: scale(0.6);
@@ -291,7 +313,7 @@
     right: 7cqw;
     bottom: 3.2cqh;
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-end;
     align-items: center;
     font: 500 2.4cqw/1 var(--bb-mono);
     letter-spacing: 0.12em;
@@ -304,11 +326,6 @@
     font-style: normal;
     color: var(--acc);
   }
-  & .pft > span:first-child {
-    font: 800 3.6cqw/1 var(--bb-sans);
-    letter-spacing: -0.04em;
-    text-transform: none;
-  }
 }
 
 @keyframes bb-sheen {
@@ -317,5 +334,20 @@
   }
   to {
     transform: translateX(12%);
+  }
+}
+
+@keyframes bb-aura {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(6cqw, -5cqh) scale(1.18);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bb .bgx.aura i {
+    animation: none;
   }
 }

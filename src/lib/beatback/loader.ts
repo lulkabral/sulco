@@ -1,4 +1,4 @@
-// Orquestrador de dados do Beatback 2026 e do Set B2B no navegador.
+// Orquestrador de dados do Beatback 2026 no navegador.
 // Todas as chamadas passam pelas NOSSAS rotas (/api/lastfm/* e /api/preview),
 // respeitando o limite de 3 a 4 requisições simultâneas e degradando sem travar se algo falhar.
 
@@ -19,34 +19,25 @@ import {
 import { estimateMinutes } from "@/lib/minutes";
 import { yearRange } from "@/lib/months";
 import type { TrackPreview } from "@/lib/preview/deezer";
-import { computeB2B, type B2BResult } from "./b2b";
 import { computePassport, type MusicalPassport } from "./countries";
 import { loadYearMoments, type YearMoments } from "./year-details";
-import { BEATBACK_YEAR, quarterRanges, type QuarterId } from "./dates";
-import {
-  artistKey,
-  computeEqualizerAndArchetype,
-  computeFullAlbumListens,
-  computeObsessions,
-  computeQuarters,
-  computeRecordShelf,
-  computeVinylStack,
-  computeYearDuel,
-  type EqualizerProfile,
-  type ObsessionBreakdown,
-  type QuartersBreakdown,
-  type RecordShelf,
-  type VinylStack,
-  type YearDuel,
-} from "./stats";
+import { albumKey, type SoundTrack } from "./soundtrack";
+import { BEATBACK_YEAR } from "./dates";
+import { artistKey, computeFullAlbumListens, computeRecordShelf, type RecordShelf } from "./stats";
 
-const CONCURRENCY = 3;
+/** Teto de chamadas simultâneas ao Last.fm na carga inteira (regra do projeto: 3 a 4). */
+const LASTFM_SLOTS = 4;
+/** Prévias da Deezer (outra API): duas por vez. */
+const PREVIEW_SLOTS = 2;
+const CONCURRENCY = 4;
 const YEAR_ARTIST_LIMIT = 200;
 const TOP_ALBUM_COVERS = 9;
 const SHELF_ARTISTS = 15;
 const MINUTE_TRACKS = 8;
 const PREVIEW_CANDIDATES = 5;
 const MAX_PREVIEWS = 3;
+const SOUNDTRACK_POOL = 60;
+const ALBUM_TRACK_LOOKUPS = 3;
 
 export class BeatbackLoadError extends Error {
   constructor(public readonly code: ErrorCode) {
@@ -54,6 +45,24 @@ export class BeatbackLoadError extends Error {
     this.name = "BeatbackLoadError";
   }
 }
+
+/** Fila simples: no máximo `max` tarefas ao mesmo tempo, na ordem em que chegaram. */
+function createGate(max: number) {
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  return async <T>(fn: () => Promise<T>): Promise<T> => {
+    if (active >= max) await new Promise<void>((resolve) => waiting.push(resolve));
+    active++;
+    try {
+      return await fn();
+    } finally {
+      active--;
+      waiting.shift()?.();
+    }
+  };
+}
+
+type Get = <T>(url: string) => Promise<T>;
 
 async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
   let res: Response;
@@ -71,7 +80,7 @@ async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
   return body as T;
 }
 
-export type BeatbackStep = "charts" | "quarters" | "covers" | "details" | "audio" | "moments";
+export type BeatbackStep = "charts" | "covers" | "details" | "moments";
 export type BeatbackProgress = { step: BeatbackStep; pct: number };
 
 export type BeatbackAlbum = TopAlbum & { trackCount: number | null };
@@ -88,22 +97,17 @@ export type BeatbackData = {
     uniqueTracks: number;
   };
   minutes: number;
-  vinylStack: VinylStack;
   topArtists: BeatbackArtist[];
   topAlbums: BeatbackAlbum[];
   topTracks: TopTrack[];
+  /** As mais ouvidas do ano, de onde a trilha sorteia as músicas variadas. */
+  soundtrackPool: SoundTrack[];
+  /** Uma música do álbum nº 1 (a mais ouvida dele), para a trilha da estante. */
+  albumTrack: SoundTrack | null;
   albumOfYear: { album: BeatbackAlbum; fullListens: number | null } | null;
-  obsessions: ObsessionBreakdown;
-  quarters: QuartersBreakdown & { covers: Partial<Record<QuarterId, string | null>> };
-  yearDuel: (YearDuel & {
-    crownFromCover: string | null;
-    breakoutCover: string | null;
-    movedOnCover: string | null;
-  }) | null;
   recordShelf: RecordShelf | null;
   passport: MusicalPassport;
   genres: Genre[] | null;
-  equalizer: EqualizerProfile;
   previews: TrackPreview[];
   /** Top 15 artistas com os ouvintes no Last.fm (para as regras dos selos). */
   artistListeners: { name: string; plays: number; rank: number; listeners: number | null }[];
@@ -117,29 +121,57 @@ function chartUrl(username: string, type: "artists" | "albums" | "tracks", from:
   return `/api/lastfm/chart?${params}`;
 }
 
-async function fetchArtistCoverSafe(name: string, signal: AbortSignal): Promise<string | null> {
+/** Ignora a falha de uma chamada opcional (mas não o cancelamento). */
+async function soft<T>(fn: () => Promise<T>, fallback: T, signal: AbortSignal): Promise<T> {
   try {
-    const url = `/api/lastfm/artist?${new URLSearchParams({ name })}`;
-    return (await getJson<{ imageUrl: string | null }>(url, signal)).imageUrl;
+    return await fn();
   } catch (err) {
     if (signal.aborted) throw err;
-    return null;
+    return fallback;
   }
 }
 
-async function fetchAlbumInfoSafe(artist: string, album: string, signal: AbortSignal): Promise<AlbumInfoResponse> {
-  try {
-    const url = `/api/lastfm/album?${new URLSearchParams({ artist, album })}`;
-    return await getJson<AlbumInfoResponse>(url, signal);
-  } catch (err) {
-    if (signal.aborted) throw err;
-    return { artist, album, imageUrl: null, trackCount: null };
+/** A música mais ouvida do ano que é do álbum nº 1 (ou null se nenhuma bater). */
+async function findAlbumTrack(
+  album: TopAlbum | null,
+  tracks: readonly TopTrack[],
+  checked: readonly TopTrack[],
+  checkedInfo: readonly { album: string | null }[],
+  get: Get,
+  signal: AbortSignal,
+): Promise<SoundTrack | null> {
+  if (!album) return null;
+  const target = albumKey(album.name);
+  const byArtist = tracks.filter((t) => artistKey(t.artist) === artistKey(album.artist));
+  let lookups = 0;
+  for (const tr of byArtist) {
+    const known = checked.indexOf(tr);
+    let name: string | null = null;
+    if (known >= 0) name = checkedInfo[known]?.album ?? null;
+    else {
+      if (lookups >= ALBUM_TRACK_LOOKUPS) break;
+      lookups++;
+      const url = `/api/lastfm/track?${new URLSearchParams({ artist: tr.artist, track: tr.name })}`;
+      name = await soft(async () => (await get<{ album: string | null }>(url)).album ?? null, null, signal);
+    }
+    if (name && albumKey(name) === target) return { title: tr.name, artist: tr.artist };
   }
+  return null;
 }
+
+/** Quantas chamadas uma carga costuma fazer (para a barra andar de forma contínua). */
+const EXPECTED_CALLS = 65;
+
+/** Passo mostrado na tela, pela porcentagem (as etapas agora rodam juntas). */
+const stepFor = (pct: number): BeatbackStep => (pct < 30 ? "charts" : pct < 55 ? "covers" : pct < 80 ? "details" : "moments");
 
 /**
  * Carrega todos os dados do Beatback 2026 de um perfil e monta os indicadores criativos.
- * Respeita o teto de 3–4 chamadas simultâneas e continua funcionando se prévias ou ouvintes falharem.
+ * - Todas as chamadas ao Last.fm passam por uma fila única de 4 (regra do projeto), então as
+ *   etapas independentes rodam juntas sem pausas entre elas.
+ * - Os momentos do ano (a parte mais longa) começam logo depois dos gráficos do ano.
+ * - A barra avança a cada resposta, para a carga nunca parecer travada.
+ * Continua funcionando se prévias, fotos ou ouvintes falharem.
  */
 export async function loadBeatback(
   username: string,
@@ -151,15 +183,37 @@ export async function loadBeatback(
   const range2026 = yearRange(year, nowSeconds);
   if (!range2026) throw new BeatbackLoadError("BAD_REQUEST");
 
-  onProgress({ step: "charts", pct: 10 });
+  const lastfm = createGate(LASTFM_SLOTS);
+  const deezer = createGate(PREVIEW_SLOTS);
+  let done = 0;
+  let shown = 0;
+  const tick = () => {
+    done++;
+    // Curva que nunca encosta em 100: anda rápido no começo e devagar no fim, sem parar.
+    const pct = Math.round(6 + 92 * (1 - Math.exp((-1.4 * done) / EXPECTED_CALLS)));
+    if (pct > shown) {
+      shown = pct;
+      onProgress({ step: stepFor(pct), pct });
+    }
+  };
+  const get: Get = (url) =>
+    (url.startsWith("/api/lastfm/") ? lastfm : deezer)(async () => {
+      try {
+        return await getJson(url, signal);
+      } finally {
+        tick();
+      }
+    });
 
-  // 1) Perfil + 3 gráficos do ano (4 chamadas juntas — limite do projeto).
+  onProgress({ step: "charts", pct: 6 });
+
+  // 1) Perfil + 3 gráficos do ano.
   const [user, artistsChart, albumsChart, tracksChart] = await Promise.all([
-    getJson<UserInfo>(`/api/lastfm/user?${new URLSearchParams({ user: username })}`, signal),
-    getJson<ChartResponse>(chartUrl(username, "artists", range2026.from, range2026.to, YEAR_ARTIST_LIMIT), signal),
-    getJson<ChartResponse>(chartUrl(username, "albums", range2026.from, range2026.to, 50), signal),
+    get<UserInfo>(`/api/lastfm/user?${new URLSearchParams({ user: username })}`),
+    get<ChartResponse>(chartUrl(username, "artists", range2026.from, range2026.to, YEAR_ARTIST_LIMIT)),
+    get<ChartResponse>(chartUrl(username, "albums", range2026.from, range2026.to, 50)),
     // Até 500 músicas: a lista completa diz se uma faixa de 2025 não tocou em 2026 (faixa escondida).
-    getJson<ChartResponse>(chartUrl(username, "tracks", range2026.from, range2026.to, 500), signal),
+    get<ChartResponse>(chartUrl(username, "tracks", range2026.from, range2026.to, 500)),
   ]);
 
   const rawArtists = artistsChart.items as TopArtist[];
@@ -168,159 +222,118 @@ export async function loadBeatback(
   const totalPlays = artistsChart.totalPlays;
 
   if (totalPlays === 0 || rawArtists.length === 0) {
-    const emptyStack = computeVinylStack(0);
-    const emptyObs = computeObsessions([], 0);
-    const emptyQuarters = computeQuarters([]);
     return {
       year,
       user,
       empty: true,
       totals: { plays: 0, uniqueArtists: 0, uniqueAlbums: 0, uniqueTracks: 0 },
       minutes: 0,
-      vinylStack: emptyStack,
       topArtists: [],
       topAlbums: [],
       topTracks: [],
+      soundtrackPool: [],
+      albumTrack: null,
       albumOfYear: null,
-      obsessions: emptyObs,
-      quarters: { ...emptyQuarters, covers: {} },
-      yearDuel: null,
       recordShelf: null,
       passport: { countries: [], totalCountries: 0 },
       genres: null,
-      equalizer: computeEqualizerAndArchetype({
-        totalPlays: 0,
-        uniqueArtists: 0,
-        top1Share: 0,
-        top5Share: 0,
-        top5AlbumPlays: 0,
-        top5TrackPlays: 0,
-        undergroundPct: null,
-        newArtistsPct: null,
-        trajectory: "varied",
-        loyalCrown: false,
-      }),
       previews: [],
       artistListeners: [],
       moments: null,
     };
   }
 
-  // 2) Trimestres de 2026 + 2025 inteiro (só se a conta já existia antes de 2026).
-  onProgress({ step: "quarters", pct: 32 });
-  const qRanges = quarterRanges(year, nowSeconds);
+  // 2) Os momentos do ano (a parte mais longa) começam já, em paralelo com o resto.
   const rangePrev = yearRange(year - 1, nowSeconds);
   const hadPrevYear = rangePrev !== null && (user.registeredAt === 0 || user.registeredAt < range2026.from);
+  const momentsJob = loadYearMoments(
+    {
+      username,
+      year,
+      nowSeconds,
+      yearRange: range2026,
+      totalPlays,
+      yearTracks: tracksChart,
+      topArtists: rawArtists,
+      prevRange: hadPrevYear && rangePrev ? { from: rangePrev.from, to: rangePrev.to } : null,
+    },
+    get,
+    signal,
+  );
 
-  type QuarterTask = { kind: "q"; id: QuarterId; from: number; to: number } | { kind: "prev"; from: number; to: number };
-  const tasks: QuarterTask[] = [
-    ...qRanges.map((q) => ({ kind: "q" as const, id: q.id, from: q.from, to: q.to })),
-    ...(hadPrevYear && rangePrev ? [{ kind: "prev" as const, from: rangePrev.from, to: rangePrev.to }] : []),
-  ];
+  // 3) Prévias de 30 s via Deezer para as top músicas (até 3 válidas), também em paralelo.
+  const previewsJob = Promise.all(
+    rawTracks.slice(0, PREVIEW_CANDIDATES).map((tr) =>
+      soft(
+        async () => {
+          const url = `/api/preview?${new URLSearchParams({ artist: tr.artist, track: tr.name })}`;
+          const res = await get<{ previewUrl: string | null; link: string | null; title: string | null; artist: string | null }>(url);
+          return res.previewUrl && res.title && res.artist
+            ? { previewUrl: res.previewUrl, link: res.link, title: res.title, artist: res.artist }
+            : null;
+        },
+        null as TrackPreview | null,
+        signal,
+      ),
+    ),
+  ).then((list) => list.filter((p): p is TrackPreview => p !== null).slice(0, MAX_PREVIEWS));
 
-  const periodResults = await mapWithLimit(tasks, CONCURRENCY, async (task) => {
-    try {
-      const limit = task.kind === "prev" ? YEAR_ARTIST_LIMIT : 5;
-      const chart = await getJson<ChartResponse>(chartUrl(username, "artists", task.from, task.to, limit), signal);
-      return { task, chart };
-    } catch (err) {
-      if (signal.aborted) throw err;
-      return { task, chart: null };
-    }
-  });
+  // Se a carga for cancelada no meio, estas duas falham antes de serem esperadas: sem aviso no console.
+  momentsJob.catch(() => {});
+  previewsJob.catch(() => {});
 
-  const quarterInputs = qRanges.map((q) => {
-    const found = periodResults.find((r) => r.task.kind === "q" && r.task.id === q.id)?.chart;
-    const leader = (found?.items[0] as TopArtist | undefined) ?? null;
-    const leaderAlbum = leader
-      ? rawAlbums.find((a) => artistKey(a.artist) === artistKey(leader.name)) ?? null
-      : null;
-    return {
-      id: q.id,
-      totalPlays: found?.totalPlays ?? 0,
-      topArtist: leader ? { name: leader.name, playcount: leader.playcount } : null,
-      topAlbum: leaderAlbum ? { name: leaderAlbum.name, artist: leaderAlbum.artist, playcount: leaderAlbum.playcount } : null,
-    };
-  });
-
-  const prevChart = periodResults.find((r) => r.task.kind === "prev")?.chart ?? null;
-  const prevArtists = (prevChart?.items as TopArtist[] | undefined) ?? [];
-  const prevTotal = prevChart?.totalPlays ?? 0;
-
-  const quartersBase = computeQuarters(quarterInputs);
-  const duelBase = computeYearDuel(rawArtists, totalPlays, prevArtists, prevTotal);
-
-  // 3) Capas dos Top 9 álbuns (+ trackCount na mesma chamada!) e durações para estimar minutos.
-  onProgress({ step: "covers", pct: 55 });
+  // 4) Capas dos Top 9 álbuns (+ número de faixas na mesma chamada) e durações das músicas.
   const top9AlbumsRaw = rawAlbums.slice(0, TOP_ALBUM_COVERS);
-  const albumInfos = await mapWithLimit(top9AlbumsRaw, CONCURRENCY, (a) => fetchAlbumInfoSafe(a.artist, a.name, signal));
+  const minuteTracks = rawTracks.slice(0, MINUTE_TRACKS);
+  const shelfSlice = rawArtists.slice(0, SHELF_ARTISTS);
+  const [albumInfos, trackDurations, statsList, tagsList] = await Promise.all([
+    mapWithLimit(top9AlbumsRaw, CONCURRENCY, (a) =>
+      soft(
+        () => get<AlbumInfoResponse>(`/api/lastfm/album?${new URLSearchParams({ artist: a.artist, album: a.name })}`),
+        { artist: a.artist, album: a.name, imageUrl: null, trackCount: null } as AlbumInfoResponse,
+        signal,
+      ),
+    ),
+    mapWithLimit(minuteTracks, CONCURRENCY, (tr) =>
+      soft(
+        async () => {
+          const url = `/api/lastfm/track?${new URLSearchParams({ artist: tr.artist, track: tr.name })}`;
+          const info = await get<{ durationSec: number | null; album: string | null }>(url);
+          return { plays: tr.playcount, durationSec: info.durationSec, album: info.album ?? null };
+        },
+        { plays: tr.playcount, durationSec: null, album: null },
+        signal,
+      ),
+    ),
+    // 5) Ouvintes (garimpo) e tags (gêneros e passaporte) dos 15 artistas mais ouvidos.
+    mapWithLimit(shelfSlice, CONCURRENCY, (a) =>
+      soft(
+        () => get<ArtistStatsResponse>(`/api/lastfm/artist-stats?${new URLSearchParams({ name: a.name })}`),
+        { artist: a.name, listeners: null, playcount: null } as ArtistStatsResponse,
+        signal,
+      ),
+    ),
+    mapWithLimit(shelfSlice, CONCURRENCY, (a) =>
+      soft(
+        async (): Promise<ArtistTag[] | null> => (await get<ArtistTagsResponse>(`/api/lastfm/tags?${new URLSearchParams({ artist: a.name })}`)).tags,
+        null,
+        signal,
+      ),
+    ),
+  ]);
+
   const topAlbums: BeatbackAlbum[] = top9AlbumsRaw.map((a, i) => ({
     ...a,
     imageUrl: albumInfos[i]?.imageUrl ?? null,
     trackCount: albumInfos[i]?.trackCount ?? null,
   }));
-
-  // Mapa rápido artista -> capa já encontrada nos Top 9 álbuns (economiza chamadas!).
-  const artistCoverMap = new Map<string, string>();
-  for (const a of topAlbums) {
-    if (a.imageUrl && !artistCoverMap.has(artistKey(a.artist))) {
-      artistCoverMap.set(artistKey(a.artist), a.imageUrl);
-    }
-  }
-
-  // Busca capas faltantes só para os artistas que aparecem em destaque (Top 5, Q1-Q4 e Duelo).
-  const featuredArtists = new Set<string>();
-  for (const a of rawArtists.slice(0, 5)) featuredArtists.add(a.name);
-  for (const q of quartersBase.quarters) if (q.topArtist) featuredArtists.add(q.topArtist.name);
-  if (duelBase) {
-    if (duelBase.crown.type === "handoff") featuredArtists.add(duelBase.crown.fromArtist);
-    if (duelBase.breakout) featuredArtists.add(duelBase.breakout.name);
-    if (duelBase.movedOn) featuredArtists.add(duelBase.movedOn.name);
-  }
-  const missingCoverArtists = [...featuredArtists].filter((name) => !artistCoverMap.has(artistKey(name)));
-  await mapWithLimit(missingCoverArtists, CONCURRENCY, async (name) => {
-    const img = await fetchArtistCoverSafe(name, signal);
-    if (img) artistCoverMap.set(artistKey(name), img);
-  });
-
-  // Durações das top músicas para estimar os minutos reais do ano.
-  const minuteTracks = rawTracks.slice(0, MINUTE_TRACKS);
-  const trackDurations = await mapWithLimit(minuteTracks, CONCURRENCY, async (tr) => {
-    try {
-      const url = `/api/lastfm/track?${new URLSearchParams({ artist: tr.artist, track: tr.name })}`;
-      const info = await getJson<{ durationSec: number | null }>(url, signal);
-      return { plays: tr.playcount, durationSec: info.durationSec };
-    } catch (err) {
-      if (signal.aborted) throw err;
-      return { plays: tr.playcount, durationSec: null };
-    }
-  });
   const minutes = estimateMinutes(totalPlays, trackDurations);
 
-  // 4) Alcance global (Mainstream vs. Garimpo) + Tags (Gêneros + Passaporte Musical).
-  // Concorrência 2 em cada braço => no máximo 4 chamadas simultâneas ao Last.fm (regra do projeto).
-  onProgress({ step: "details", pct: 78 });
-  const shelfSlice = rawArtists.slice(0, SHELF_ARTISTS);
-  const [statsList, tagsList] = await Promise.all([
-    mapWithLimit(shelfSlice, 2, async (a) => {
-      try {
-        const url = `/api/lastfm/artist-stats?${new URLSearchParams({ name: a.name })}`;
-        return await getJson<ArtistStatsResponse>(url, signal);
-      } catch (err) {
-        if (signal.aborted) throw err;
-        return { artist: a.name, listeners: null, playcount: null };
-      }
-    }),
-    mapWithLimit(shelfSlice, 2, async (a): Promise<ArtistTag[] | null> => {
-      try {
-        const url = `/api/lastfm/tags?${new URLSearchParams({ artist: a.name })}`;
-        return (await getJson<ArtistTagsResponse>(url, signal)).tags;
-      } catch (err) {
-        if (signal.aborted) throw err;
-        return null;
-      }
-    }),
-  ]);
+  // Capa de álbum por artista (serve de imagem do artista quando não há foto).
+  const artistCoverMap = new Map<string, string>();
+  for (const a of topAlbums) {
+    if (a.imageUrl && !artistCoverMap.has(artistKey(a.artist))) artistCoverMap.set(artistKey(a.artist), a.imageUrl);
+  }
 
   const recordShelf = computeRecordShelf(
     shelfSlice.map((a, i) => ({
@@ -338,97 +351,25 @@ export async function loadBeatback(
   }));
   const passport = computePassport(artistsWithTags);
 
-  let genres: Genre[] | null = null;
-  if (tagsList.some((t) => t !== null)) {
-    const isGenre = async (tag: string) => {
-      try {
-        const url = `/api/lastfm/tag?${new URLSearchParams({ name: tag })}`;
-        return (await getJson<{ genre: boolean }>(url, signal)).genre !== false;
-      } catch (err) {
-        if (signal.aborted) throw err;
-        return true;
-      }
-    };
-    genres = await computeCheckedGenres(artistsWithTags, isGenre);
-  }
+  // Gêneros conferidos, a música do álbum nº 1 e a foto do artista do cult, juntos.
+  const gem = recordShelf?.hiddenGem ?? null;
+  const [genres, albumTrack, gemPhoto] = await Promise.all([
+    tagsList.some((t) => t !== null)
+      ? computeCheckedGenres(artistsWithTags, (tag) =>
+          soft(async () => (await get<{ genre: boolean }>(`/api/lastfm/tag?${new URLSearchParams({ name: tag })}`)).genre !== false, true, signal),
+        )
+      : Promise.resolve(null),
+    findAlbumTrack(topAlbums[0] ?? null, rawTracks, minuteTracks, trackDurations, get, signal),
+    gem && !artistCoverMap.has(artistKey(gem.name))
+      ? soft(async () => (await get<{ imageUrl: string | null }>(`/api/lastfm/artist?${new URLSearchParams({ name: gem.name })}`)).imageUrl, null, signal)
+      : Promise.resolve(null),
+  ]);
+  if (gem && gemPhoto) artistCoverMap.set(artistKey(gem.name), gemPhoto);
 
-  // 5) Prévias de 30 s via Deezer para as top músicas (até 3 faixas válidas, sem travar se falhar).
-  onProgress({ step: "audio", pct: 92 });
-  const previews: TrackPreview[] = [];
-  for (const tr of rawTracks.slice(0, PREVIEW_CANDIDATES)) {
-    if (previews.length >= MAX_PREVIEWS || signal.aborted) break;
-    try {
-      const url = `/api/preview?${new URLSearchParams({ artist: tr.artist, track: tr.name })}`;
-      const res = await getJson<{ previewUrl: string | null; link: string | null; title: string | null; artist: string | null }>(
-        url,
-        signal,
-      );
-      if (res.previewUrl && res.title && res.artist) {
-        previews.push({ previewUrl: res.previewUrl, link: res.link, title: res.title, artist: res.artist });
-      }
-    } catch (err) {
-      if (signal.aborted) throw err;
-    }
-  }
+  const [moments, previews] = await Promise.all([momentsJob, previewsJob]);
+  onProgress({ step: "moments", pct: 100 });
 
-  const vinylStack = computeVinylStack(minutes);
-  const obsessions = computeObsessions(rawArtists, totalPlays);
   const top1Album = topAlbums[0] ?? null;
-  const albumOfYear = top1Album
-    ? { album: top1Album, fullListens: computeFullAlbumListens(top1Album.playcount, top1Album.trackCount) }
-    : null;
-
-  const top5AlbumPlays = rawAlbums.slice(0, 5).reduce((s, a) => s + a.playcount, 0);
-  const top5TrackPlays = rawTracks.slice(0, 5).reduce((s, t) => s + t.playcount, 0);
-  const equalizer = computeEqualizerAndArchetype({
-    totalPlays,
-    uniqueArtists: artistsChart.totalItems,
-    top1Share: obsessions.discs[0]?.share ?? 0,
-    top5Share: obsessions.top5Share,
-    top5AlbumPlays,
-    top5TrackPlays,
-    undergroundPct: recordShelf?.undergroundPct ?? null,
-    newArtistsPct: duelBase?.newArtistsPct ?? null,
-    trajectory: quartersBase.trajectory,
-    loyalCrown: duelBase?.crown.type === "loyal",
-  });
-
-  const quarterCovers: Partial<Record<QuarterId, string | null>> = {};
-  for (const q of quartersBase.quarters) {
-    quarterCovers[q.id] = q.topArtist ? (artistCoverMap.get(artistKey(q.topArtist.name)) ?? null) : null;
-  }
-
-  const yearDuel = duelBase
-    ? {
-        ...duelBase,
-        crownFromCover:
-          duelBase.crown.type === "handoff"
-            ? (artistCoverMap.get(artistKey(duelBase.crown.fromArtist)) ?? null)
-            : (artistCoverMap.get(artistKey(duelBase.crown.artist)) ?? null),
-        breakoutCover: duelBase.breakout ? (artistCoverMap.get(artistKey(duelBase.breakout.name)) ?? null) : null,
-        movedOnCover: duelBase.movedOn ? (artistCoverMap.get(artistKey(duelBase.movedOn.name)) ?? null) : null,
-      }
-    : null;
-
-  // 6) Momentos do ano (busca dirigida, seção 11 do plano do Beatback v20).
-  onProgress({ step: "moments", pct: 96 });
-  const moments = await loadYearMoments(
-    {
-      username,
-      year,
-      nowSeconds,
-      yearRange: range2026,
-      totalPlays,
-      yearTracks: tracksChart,
-      topArtists: rawArtists,
-      prevRange: hadPrevYear && rangePrev ? { from: rangePrev.from, to: rangePrev.to } : null,
-    },
-    <T,>(url: string) => getJson<T>(url, signal),
-    signal,
-  );
-
-  onProgress({ step: "audio", pct: 100 });
-
   return {
     year,
     user,
@@ -440,21 +381,18 @@ export async function loadBeatback(
       uniqueTracks: tracksChart.totalItems,
     },
     minutes,
-    vinylStack,
     topArtists: rawArtists.slice(0, 15).map((a) => ({
       ...a,
       imageUrl: artistCoverMap.get(artistKey(a.name)) ?? null,
     })),
     topAlbums,
     topTracks: rawTracks.slice(0, 10),
-    albumOfYear,
-    obsessions,
-    quarters: { ...quartersBase, covers: quarterCovers },
-    yearDuel,
+    soundtrackPool: rawTracks.slice(0, SOUNDTRACK_POOL).map((t) => ({ title: t.name, artist: t.artist })),
+    albumTrack,
+    albumOfYear: top1Album ? { album: top1Album, fullListens: computeFullAlbumListens(top1Album.playcount, top1Album.trackCount) } : null,
     recordShelf,
     passport,
     genres,
-    equalizer,
     previews,
     artistListeners: shelfSlice.map((a, i) => ({
       name: a.name,
@@ -463,84 +401,5 @@ export async function loadBeatback(
       listeners: statsList[i]?.listeners ?? null,
     })),
     moments,
-  };
-}
-
-export type B2BUserSummary = {
-  user: UserInfo;
-  totalPlays: number;
-  uniqueArtists: number;
-  topArtist: TopArtist | null;
-  topCover: string | null;
-};
-
-export type B2BData = {
-  year: number;
-  a: B2BUserSummary;
-  b: B2BUserSummary;
-  result: B2BResult;
-  swapCovers: {
-    fromAtoB: string | null;
-    fromBtoA: string | null;
-  };
-};
-
-/** Carrega os dois perfis e calcula o Set B2B 2026 em 4 chamadas principais + capas de destaque. */
-export async function loadB2B(
-  usernameA: string,
-  usernameB: string,
-  signal: AbortSignal,
-  year = BEATBACK_YEAR,
-): Promise<B2BData> {
-  const range = yearRange(year, Math.floor(Date.now() / 1000));
-  if (!range) throw new BeatbackLoadError("BAD_REQUEST");
-
-  const [userA, chartA, userB, chartB] = await Promise.all([
-    getJson<UserInfo>(`/api/lastfm/user?${new URLSearchParams({ user: usernameA })}`, signal),
-    getJson<ChartResponse>(chartUrl(usernameA, "artists", range.from, range.to, YEAR_ARTIST_LIMIT), signal),
-    getJson<UserInfo>(`/api/lastfm/user?${new URLSearchParams({ user: usernameB })}`, signal),
-    getJson<ChartResponse>(chartUrl(usernameB, "artists", range.from, range.to, YEAR_ARTIST_LIMIT), signal),
-  ]);
-
-  const artistsA = chartA.items as TopArtist[];
-  const artistsB = chartB.items as TopArtist[];
-  const result = computeB2B(artistsA, chartA.totalPlays, artistsB, chartB.totalPlays);
-
-  // Busca capas só dos 2 líderes + as 2 indicações da "Troca de vinil".
-  const namesToFetch = [
-    artistsA[0]?.name,
-    artistsB[0]?.name,
-    result.swap.fromAtoB?.name,
-    result.swap.fromBtoA?.name,
-  ].filter((n): n is string => Boolean(n));
-
-  const uniqueNames = [...new Set(namesToFetch)];
-  const fetched = await mapWithLimit(uniqueNames, CONCURRENCY, async (name) => [
-    artistKey(name),
-    await fetchArtistCoverSafe(name, signal),
-  ] as const);
-  const coverByArtist = new Map<string, string | null>(fetched);
-
-  return {
-    year,
-    a: {
-      user: userA,
-      totalPlays: chartA.totalPlays,
-      uniqueArtists: chartA.totalItems,
-      topArtist: artistsA[0] ?? null,
-      topCover: artistsA[0] ? (coverByArtist.get(artistKey(artistsA[0].name)) ?? null) : null,
-    },
-    b: {
-      user: userB,
-      totalPlays: chartB.totalPlays,
-      uniqueArtists: chartB.totalItems,
-      topArtist: artistsB[0] ?? null,
-      topCover: artistsB[0] ? (coverByArtist.get(artistKey(artistsB[0].name)) ?? null) : null,
-    },
-    result,
-    swapCovers: {
-      fromAtoB: result.swap.fromAtoB ? (coverByArtist.get(artistKey(result.swap.fromAtoB.name)) ?? null) : null,
-      fromBtoA: result.swap.fromBtoA ? (coverByArtist.get(artistKey(result.swap.fromBtoA.name)) ?? null) : null,
-    },
   };
 }

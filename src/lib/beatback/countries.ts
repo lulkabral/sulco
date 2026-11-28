@@ -294,11 +294,6 @@ export function computePassport(
   };
 }
 
-/** Bandeira unicode para cada país (derivada direto do código ISO de 2 letras). */
-export function countryFlag(code: CountryCode): string {
-  return String.fromCodePoint(...[...code].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65));
-}
-
 /** Nome localizado do país via Intl.DisplayNames, com fallback seguro para o código ISO. */
 export function countryName(code: CountryCode, intlLocale: string): string {
   try {

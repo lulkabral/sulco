@@ -23,6 +23,7 @@ import {
   Photo,
   PressedVinyl,
   SceneBg,
+  type AuraSpot,
   SealLabel,
   Sleeve,
   Title,
@@ -74,10 +75,6 @@ export function TopScene({ beat, d }: SceneProps) {
           </>
         }
       />
-      <div className={f(beat, 0, "slot f", 5)}>
-        <span className="rk">1</span>
-        <p>{t.slot}</p>
-      </div>
       <div className={`hero1${beat >= 5 ? " on" : ""}`}>
         <div className="hc">
           <Cover {...art(first.image, first.title, 0, d.coverColors)} share="k1" />
@@ -106,7 +103,7 @@ export function TopScene({ beat, d }: SceneProps) {
           );
         })}
       </div>
-      <ListFooter on={beat >= 5} pressing={d.pressing} site={b.pieces.site} credit={b.pieces.credit} delay={900} />
+      <ListFooter on={beat >= 5} site={b.pieces.site} credit={b.pieces.credit} delay={900} />
     </>
   );
 }
@@ -256,7 +253,12 @@ export function PalpiteScene({ beat, d }: SceneProps) {
                 ink={bg === ambar || bg === turquesa || bg === lilas ? preto : creme}
                 share={name === winner ? "art" : undefined}
               />
-              <span>{name}</span>
+              <span className="nm">{name}</span>
+              {picked != null && (i === picked || i === right) && (
+                <svg className="mk" viewBox="0 0 20 20" aria-hidden="true">
+                  {i === right ? <path d="M4 10.5l4 4 8-9" /> : <path d="M5 5l10 10M15 5L5 15" />}
+                </svg>
+              )}
             </button>
           );
         })}
@@ -288,6 +290,8 @@ export function ArtistaScene({ beat, d, theme }: SceneProps & { theme: SceneThem
     : null;
   return (
     <>
+      <SceneBg kind="disco" on={beat >= 0} />
+      <SceneBg kind="aura" on={beat >= 0} colors={[light, theme.vin]} spots={ARTIST_SPOTS} />
       <div className={`stagebg${beat >= 0 ? " on" : ""}`} style={{ "--fade": theme.flat ?? preto } as CSSProperties}>
         <DuotonePhoto image={a.image} dark={preto} light={light} accent={theme.vin} align="max" />
       </div>
@@ -323,7 +327,7 @@ export function ArtistaScene({ beat, d, theme }: SceneProps & { theme: SceneThem
         </FitTitle>
         <div className="stats2">
           <div className={beat >= 3 ? "gone" : ""}>
-            {every && <p className={f(beat, 1, "body f")}>{rich(t.share(n(every)))}</p>}
+            {every && <p className={f(beat, 1, "body f")}>{rich(t.share(n(every), a.name))}</p>}
             <p className={f(beat, 2, "body f")} style={{ marginTop: "1cqh" }}>
               {rich([t.plays(n(a.plays)), since ? t.since(since) : ""].filter(Boolean).join(" "))}
             </p>
@@ -371,37 +375,38 @@ export function EscalacaoScene({ beat, d }: SceneProps) {
           </>
         }
       />
-      <div className="lineup">
-        <p className={f(beat, 0, "lu-k f")}>{t.kicker}</p>
-        <div className={f(beat, 5, "lu head f")}>
-          <span className="afoto big">
-            <DuotonePhoto image={head.image} dark={preto} light={ARTIST_DISC[0]} accent={ambar} align="max" />
-            {head.image && <em>{t.photoCredit}</em>}
-          </span>
-          <div>
-            <p className="lu-tag">{t.headliner}</p>
-            <p className="nm2" style={{ fontSize: `${lineupFit(head.name, 54, 11)}cqw` }}>
-              <b>{head.name}</b>
-            </p>
-            <small>{[t.plays(n(head.plays)), since ? t.since(since) : ""].filter(Boolean).join(" · ")}</small>
-          </div>
+      {/* Mesma linha dos outros tops (músicas): o nº 1 em destaque e a lista do 2 ao 5, com fotos redondas. */}
+      <div className={`hero1 art${beat >= 5 ? " on" : ""}`}>
+        <span className="afoto big">
+          <DuotonePhoto image={head.image} dark={preto} light={ARTIST_DISC[0]} accent={ambar} align="max" />
+        </span>
+        <div>
+          <span className="rk big">1</span>
+          <p className="lu-tag">{t.headliner}</p>
+          <p className="anm" style={{ fontSize: `${lineupFit(head.name, 46, 9.4)}cqw` }}>
+            {head.name}
+          </p>
+          <p className="pl">{[t.plays(n(head.plays)), since ? t.since(since) : ""].filter(Boolean).join(" · ")}</p>
+          {head.image && <p className="pcred">{t.photoCredit}</p>}
         </div>
+      </div>
+      <div className="abs" style={{ top: "57cqh" }}>
         {rows.slice(0, 4).map((a, i) => (
-          <div key={a.name} className={f(beat, 4 - i, "lu row f")}>
+          <div key={a.name} className={f(beat, 4 - i, "srow art f")}>
+            <span className="rk">{i + 2}</span>
             <span className="afoto">
               <DuotonePhoto image={a.image} dark={preto} light={ARTIST_DISC[i + 1]} accent={ARTIST_DISC[i + 1]} align="max" />
             </span>
             <div>
-              <p className="nm2" style={{ fontSize: `${lineupFit(a.name, 66, LINEUP_MAX[i])}cqw` }}>
-                <i>{i + 2}</i>
+              <p className="anm" style={{ fontSize: `${lineupFit(a.name, 58, LINEUP_MAX[i])}cqw` }}>
                 {a.name}
               </p>
-              <small>{t.plays(n(a.plays))}</small>
+              <p className="ar">{t.plays(n(a.plays))}</p>
             </div>
           </div>
         ))}
       </div>
-      <ListFooter on={beat >= 5} pressing={d.pressing} site={b.pieces.site} credit={b.pieces.credit} delay={700} />
+      <ListFooter on={beat >= 5} site={b.pieces.site} credit={b.pieces.credit} delay={700} />
     </>
   );
 }
@@ -468,7 +473,7 @@ export function EstanteScene({ beat, d }: SceneProps) {
           </li>
         ))}
       </ol>
-      <ListFooter on={beat >= 3} pressing={d.pressing} site={b.pieces.site} credit={b.pieces.credit} delay={700} />
+      <ListFooter on={beat >= 3} site={b.pieces.site} credit={b.pieces.credit} delay={700} />
     </>
   );
 }
@@ -512,6 +517,23 @@ function paintFor(cols: string[], seed: string) {
   });
 }
 
+/** Aura das cores: as cores das capas em volta do vinil (o título fica no escuro). */
+const CORES_SPOTS: readonly AuraSpot[] = [
+  [12, 56, 95, 0.62],
+  [88, 50, 95, 0.62],
+  [50, 64, 130, 0.4],
+  [92, 6, 70, 0.35],
+  [10, 100, 105, 0.55],
+  [86, 100, 95, 0.55],
+];
+
+/** Aura do artista: a cor da foto embaixo, onde ficam o nome, os números e o ingresso. */
+const ARTIST_SPOTS: readonly AuraSpot[] = [
+  [12, 88, 110, 0.35],
+  [90, 96, 100, 0.35],
+  [55, 112, 120, 0.3],
+];
+
 export function CoresScene({ beat, d }: SceneProps) {
   const { b } = useBeatbackI18n();
   const t = b.story.cores;
@@ -526,6 +548,7 @@ export function CoresScene({ beat, d }: SceneProps) {
   const f1 = (v: number) => v.toFixed(1);
   return (
     <>
+      <SceneBg kind="aura" on={beat >= 1} colors={cols} spots={CORES_SPOTS} />
       <SceneBg kind="brilho" on={beat >= 0} />
       <div className="abs" style={{ top: "16cqh" }}>
         <Title on={beat >= 0}>{t.line1}</Title>

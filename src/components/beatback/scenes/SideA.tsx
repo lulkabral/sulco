@@ -12,6 +12,7 @@ import type { StoryData } from "@/lib/beatback/story-data";
 import { BB } from "@/lib/beatback/story-themes";
 import { CountUp } from "../CountUp";
 import { usePlayerApi } from "../player/BeatbackPlayer";
+import { openingTrack } from "@/lib/beatback/soundtrack";
 import {
   Arm,
   Corner,
@@ -26,6 +27,7 @@ import {
   ListHeader,
   Photo,
   SceneBg,
+  type AuraSpot,
   SealLabel,
   Sleeve,
   SpinGroup,
@@ -95,7 +97,8 @@ export function AgulhaScene({ beat, d, trackCount }: SceneProps & { trackCount: 
       timers.push(
         setTimeout(() => {
           api.setSpin(1);
-          api.setNowPlaying(d.nowPlaying[0] ?? null);
+          const first = openingTrack(d.soundtrack);
+          api.setNowPlaying(first ? `${first.title} · ${first.artist}` : null);
         }, reduce ? 0 : 900),
       );
       timers.push(setTimeout(() => api.go(1), reduce ? 300 : 2600));
@@ -106,7 +109,7 @@ export function AgulhaScene({ beat, d, trackCount }: SceneProps & { trackCount: 
       timers.forEach(clearTimeout);
       api.setTapHandler(null);
     };
-  }, [api, d.nowPlaying]);
+  }, [api, d.soundtrack]);
 
   return (
     <>
@@ -133,9 +136,9 @@ export function AgulhaScene({ beat, d, trackCount }: SceneProps & { trackCount: 
           <p className="op-sub">{t.sleeveSub(trackCount)}</p>
         </div>
         <div className="op-stk">
-          {t.stickerTop}
+          <span>{t.stickerTop}</span>
           <b>{t.stickerNumber(d.pressing)}</b>
-          {t.stickerBottom}
+          <span>{t.stickerBottom}</span>
         </div>
       </div>
       <div className="abs" style={{ bottom: "9cqh" }}>
@@ -286,7 +289,7 @@ const STACK_COLORS = ["#2a6fb0", "#e8c23a", "#d83a2a", preto, turquesa, rosa, co
 
 export function PilhaScene({ beat, d }: SceneProps) {
   const { b } = useBeatbackI18n();
-  const { intl, n } = useFormat();
+  const { intl } = useFormat();
   const t = b.story.pilha;
   const p = pilhaData(d.total.minutes);
   const phrase = t[p.kind](t.objects[p.obj.id]);
@@ -375,9 +378,6 @@ export function PilhaScene({ beat, d }: SceneProps) {
         <p className={f(beat, 2, "t2 f")} style={{ fontSize: "7cqw" }}>
           {phrase.slice(0, -1)}
           <span className="acc">.</span>
-        </p>
-        <p className={f(beat, 2, "small f")} style={{ ...delay(300), marginTop: ".8cqh" }}>
-          {t.math(n(d.total.minutes))}
         </p>
       </div>
     </>
@@ -601,12 +601,12 @@ export function GenerosScene({ beat, d }: SceneProps) {
               {t.tab(i + 1)} <i>·</i> {g.pct}%
             </span>
             <div className="in">
-              <b style={{ fontSize: `${(5 + g.pct * 0.3).toFixed(1)}cqw` }}>{g.name}</b>
+              <b style={{ fontSize: `${Math.min(9, 5 + g.pct * 0.3, 72 / Math.max(1, [...g.name].length * 0.6)).toFixed(1)}cqw` }}>{g.name}</b>
             </div>
           </div>
         ))}
       </div>
-      <ListFooter on={beat >= 2} pressing={d.pressing} site={b.pieces.site} credit={b.pieces.credit} delay={1200} />
+      <ListFooter on={beat >= 2} site={b.pieces.site} credit={b.pieces.credit} delay={1200} />
     </>
   );
 }
@@ -625,6 +625,16 @@ export function useSealText(d: StoryData) {
   return { name, data };
 }
 
+/** Aura do cult: lilás, cobalto e rosa nas bordas, longe do número e da frase. */
+const CULT_AURA = [lilas, cobalto, rosa, lilas, cobalto];
+const CULT_SPOTS: readonly AuraSpot[] = [
+  [86, 8, 90, 0.5],
+  [10, 18, 70, 0.35],
+  [102, 58, 100, 0.4],
+  [18, 102, 120, 0.45],
+  [78, 98, 90, 0.4],
+];
+
 export function CultScene({ beat, d }: SceneProps) {
   const { b } = useBeatbackI18n();
   const { name: sealName, data: sealData } = useSealText(d);
@@ -634,8 +644,9 @@ export function CultScene({ beat, d }: SceneProps) {
   const matrix = t.matrix(d.pressing, sealName.toUpperCase(), sealData.toUpperCase()).repeat(2);
   return (
     <>
+      <SceneBg kind="aura" on={beat >= 0} colors={CULT_AURA} spots={CULT_SPOTS} />
       <SceneBg kind="brilho" on={beat >= 0} />
-      <Corner cx={76} cy={25.6} w={52} on={beat >= 3} k={0.18}>
+      <Corner cx={76} cy={32.5} w={52} on={beat >= 3} k={0.18}>
         <CornerMatrix c={lilas} text={matrix} />
       </Corner>
       <div className={`abs${beat >= 1 ? " gone" : ""}`} style={{ top: "30cqh" }}>
@@ -647,7 +658,7 @@ export function CultScene({ beat, d }: SceneProps) {
       <div className={f(beat, 1)} style={{ position: "absolute", left: "7cqw", top: "16cqh" }}>
         <Photo className="big" image={c.image} mark={initials(c.artist)} bg="#5b2a86" ink={creme} />
       </div>
-      <div className={f(beat, 3, "seal drop")} style={{ right: "7cqw", top: "16cqh", width: "34cqw" }}>
+      <div className={f(beat, 3, "seal drop")} style={{ right: "7cqw", top: "23cqh", width: "34cqw" }}>
         <SealLabel seal={d.seal.id} data={sealData} target />
       </div>
       <div className="abs" style={{ top: "46cqh" }}>

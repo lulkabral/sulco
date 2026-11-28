@@ -160,7 +160,7 @@ function Poster({ kind, theme, d, on, recipe, target }: PosterProps) {
   }
   return (
     <div className={`pcard ppc${on ? " on" : ""}`} style={style} aria-label={t.posterAria(t.tabSeal)} aria-hidden={!on}>
-      <div className="a" style={{ left: "-4cqw", top: "-26cqw", width: "114cqw" }}>
+      <div className="a" style={{ left: "-7cqw", top: "-26cqw", width: "114cqw" }}>
         {vinyl}
       </div>
       <div className="a pcov" style={{ left: "7cqw", top: "57cqw", width: "33cqw", transform: "rotate(-6deg)", fontSize: "10cqw" }}>

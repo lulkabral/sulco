@@ -163,11 +163,6 @@
     animation-play-state: paused;
     opacity: 0.45;
   }
-  & .npt {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   & .eqm {
     display: flex;
     gap: 0.5cqw;
@@ -193,7 +188,7 @@
   }
   & .hdl {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-end;
     margin-top: 1.4cqh;
     font: 500 2.2cqw/1 var(--bb-mono);
     letter-spacing: 0.14em;

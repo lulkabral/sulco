@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  memo,
   useCallback,
   useContext,
   useEffect,
@@ -68,8 +69,6 @@ export type PlayerScene = StoryStep & {
 
 type Props = {
   scenes: readonly PlayerScene[];
-  /** Número de prensagem ("0417"): nunca o @. */
-  pressing: string;
   /** Tecla M e toque na pílula "tocando agora". Sem ele, não há som. */
   onToggleSound?: () => void;
   /** Som desligado (para o rótulo da pílula). */
@@ -111,6 +110,46 @@ const reducedMotion = () =>
 const idle = (fn: () => void) =>
   "requestIdleCallback" in window ? window.requestIdleCallback(fn, { timeout: 600 }) : setTimeout(fn, 1);
 
+type LayerProps = {
+  index: number;
+  scene: PlayerScene;
+  beat: number;
+  role: "pre" | "old" | "cur";
+  api: PlayerApi;
+  register: (index: number, el: HTMLElement | null) => void;
+};
+
+/**
+ * Uma cena montada no palco. Fica memorizada: o topo, a pílula e o fim da transição mudam o
+ * estado do player sem redesenhar as cenas (é o que segurava quadros nas trocas).
+ */
+const SceneLayer = memo(function SceneLayer({ index, scene, beat, role, api, register }: LayerProps) {
+  const th = themeOf(scene);
+  const style = {
+    background: th.bg,
+    color: th.ink,
+    "--acc": th.acc,
+    "--tg": th.tg,
+    "--y26": th.y26 ?? th.acc,
+    "--ti": th.ti,
+    ...(role === "pre" ? { visibility: "hidden", pointerEvents: "none" } : {}),
+  } as CSSProperties;
+  const ref = useCallback((el: HTMLElement | null) => register(index, el), [register, index]);
+  const content = useMemo(() => scene.render(beat), [scene, beat]);
+  return (
+    <section
+      ref={ref}
+      className="sc"
+      style={style}
+      data-scene={scene.id}
+      aria-hidden={role === "cur" ? undefined : true}
+      inert={role !== "cur"}
+    >
+      <PlayerApiContext value={api}>{content}</PlayerApiContext>
+    </section>
+  );
+});
+
 /**
  * Stories do Beatback 2026 (protótipo v20): moldura 9:16 medida em cqw/cqh, topo com barras por
  * lado do disco, logo, "tocando agora" e lado/faixa, e navegação por tempos.
@@ -121,7 +160,7 @@ const idle = (fn: () => void) =>
  * - Um único requestAnimationFrame conta o tempo, enche as barras e gira os discos (`.spin`,
  *   e `[data-k]` nos grafismos, numa fração da rotação), escrevendo direto no estilo.
  */
-export function BeatbackPlayer({ scenes, pressing, onToggleSound, muted = true, onNowPlaying, onStartAudio, debugHook }: Props) {
+export function BeatbackPlayer({ scenes, onToggleSound, muted = true, onNowPlaying, onStartAudio, debugHook }: Props) {
   const { b } = useBeatbackI18n();
   const p = b.player;
 
@@ -201,6 +240,11 @@ export function BeatbackPlayer({ scenes, pressing, onToggleSound, muted = true, 
   }, []);
 
   const startAudio = useCallback(() => audioRef.current.onStartAudio?.(), []);
+
+  const registerSection = useCallback((index: number, el: HTMLElement | null) => {
+    if (el) sections.current.set(index, el);
+    else sections.current.delete(index);
+  }, []);
 
   const api = useMemo<PlayerApi>(
     () => ({ go, applyBeat, advance, setSpin, setNowPlaying: setNp, setTapHandler, startAudio }),
@@ -475,35 +519,17 @@ export function BeatbackPlayer({ scenes, pressing, onToggleSound, muted = true, 
           {p.controls}
         </p>
         <div className="stage" aria-live="polite">
-          {layers.map(({ index, beat: k, role }) => {
-            const scene = scenes[index];
-            const th = themeOf(scene);
-            const style = {
-              background: th.bg,
-              color: th.ink,
-              "--acc": th.acc,
-              "--tg": th.tg,
-              "--y26": th.y26 ?? th.acc,
-              "--ti": th.ti,
-              ...(role === "pre" ? { visibility: "hidden", pointerEvents: "none" } : {}),
-            } as CSSProperties;
-            return (
-              <section
-                key={index}
-                ref={(el) => {
-                  if (el) sections.current.set(index, el);
-                  else sections.current.delete(index);
-                }}
-                className="sc"
-                style={style}
-                data-scene={scene.id}
-                aria-hidden={role === "cur" ? undefined : true}
-                inert={role !== "cur"}
-              >
-                <PlayerApiContext value={api}>{scene.render(k)}</PlayerApiContext>
-              </section>
-            );
-          })}
+          {layers.map(({ index, beat: k, role }) => (
+            <SceneLayer
+              key={index}
+              index={index}
+              scene={scenes[index]}
+              beat={k}
+              role={role}
+              api={api}
+              register={registerSection}
+            />
+          ))}
         </div>
         <div ref={fxRef} className="fx" aria-hidden="true" />
         <div className="chrome">
@@ -542,34 +568,25 @@ export function BeatbackPlayer({ scenes, pressing, onToggleSound, muted = true, 
               </svg>
               <span>ulco</span>
             </div>
-            {onToggleSound ? (
+            {/* Botão de som só com o ícone: o nome da música não aparece (pode não querer no print). */}
+            {onToggleSound && (
               <button
                 type="button"
                 className={`np btn${np ? " show" : ""}${muted ? " muted" : ""}`}
                 onClick={onToggleSound}
                 aria-pressed={!muted}
-                aria-label={`${muted ? p.soundOn : p.soundOff}${np ? ` · ${p.nowPlaying}: ${np}` : ""}`}
+                aria-label={muted ? p.soundOn : p.soundOff}
               >
                 <span className="eqm" aria-hidden="true">
                   <i />
                   <i />
                   <i />
                 </span>
-                <span className="npt">{np}</span>
               </button>
-            ) : (
-              <div className={`np${np ? " show" : ""}`} aria-label={np ? `${p.nowPlaying}: ${np}` : undefined}>
-                <span className="eqm" aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-                <span className="npt">{np}</span>
-              </div>
             )}
           </div>
+          {/* Só o lado e a faixa: a marca e a prensagem ficam no cabeçalho das listas. */}
           <div className="hdl">
-            <span>{p.pressing(pressing)}</span>
             <span>{cat}</span>
           </div>
         </div>

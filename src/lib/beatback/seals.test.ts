@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BEATBACK_DICTS } from "@/i18n/beatback";
 import { SEAL_ICONS } from "./seal-icons";
-import { escapeXml, sealLabelSvg, sealNameSize, sealNumber, SEAL_STYLES, sealStyle } from "./seals";
+import { escapeXml, sealArcStyle, sealLabelSvg, sealNameSize, sealNumber, SEAL_STYLES, sealStyle } from "./seals";
 import { splitTitleAccent } from "./title";
 import { drawPressedVinyl, pickWeighted, pressRng } from "./vinyl-splatter";
 
@@ -49,6 +49,18 @@ describe("selos", () => {
 
   it("o dado do monogâmico vem em minúsculas", () => {
     expect(BEATBACK_DICTS.pt.seals.data.monogamico("23", "Green Day")).toBe("23% green day");
+  });
+
+  it("mantém o dado do selo dentro do arco com nomes longos de artista", () => {
+    const data = "98% King Gizzard & The Lizard Wizard";
+    const fit = sealArcStyle(data, 7.8, 60);
+    const width = data.length * fit.size * 0.6 + (data.length - 1) * fit.spacing;
+    expect(width).toBeLessThanOrEqual(Math.PI * 60 - 12 + 0.001);
+    expect(fit.size).toBeLessThan(7.8);
+    expect(sealArcStyle("4.312 ouvintes", 7.8, 60)).toEqual({ size: 7.8, spacing: 1.4 });
+    const svg = sealLabelSvg(sealStyle("monogamico"), { ...text, data }, "long");
+    expect(svg).toContain(`font-size="${fit.size.toFixed(3)}"`);
+    expect(svg).toContain("KING GIZZARD &amp; THE LIZARD WIZARD");
   });
 });
 

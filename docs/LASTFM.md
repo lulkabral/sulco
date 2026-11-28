@@ -148,3 +148,13 @@ Fora do site, a ferramenta local `npm run banner` (só para a conta oficial) tam
     - **Meses acima do teto:** meses de quem ouve muito passavam de 200 músicas (o perfil testado teve 201 a 254). Com o teto em 500, ficam completos; acima de 500, a soma por mês não dá certeza.
     - **Regra de certeza:** quando não há certeza, o dado fica null e a frase ou a cena some.
   - **Custo:** no perfil testado, foram cerca de 60 chamadas a mais (com cache de 1 dia para meses fechados) e uns 25 s a mais de carregamento.
+
+
+### Capas do top 5 no Beatback (28/11/2026)
+
+A busca complementar de `loadYearMoments` consulta `/api/lastfm/track` para cada uma das cinco músicas que vier sem imagem no gráfico anual. Usa até três chamadas simultâneas e os caches existentes, acrescentando no máximo quatro buscas em relação à consulta antiga, que atendia só à nº 1. A imagem já conhecida é preservada. Falha de capa continua opcional, com reserva desenhada. A rota existente devolveu uma capa real para “Índia”, de Gal Costa, na conferência local.
+
+### Trilha do Beatback (28/11/2026)
+
+- **Música do álbum nº 1:** o `track.getInfo` (rota `/api/lastfm/track`) devolve o nome do álbum da faixa. O loader confere as mais ouvidas do artista do álbum nº 1 (as do top 8 já vêm da busca de durações; no máximo 3 chamadas a mais) e compara o nome sem edição, remaster ou deluxe (`albumKey`). No perfil de teste, o álbum da The Offspring achou "Staring at the Sun".
+- **Prévias:** a trilha usa cerca de 8 músicas por visita, buscadas uma por vez em `/api/preview` logo que as cenas são montadas. A assinatura da URL da Deezer dura pouco (cache de 15 min), o que basta para uma sessão.

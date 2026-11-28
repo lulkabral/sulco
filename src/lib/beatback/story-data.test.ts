@@ -35,6 +35,15 @@ const full: StoryData = {
   albums: Array.from({ length: 5 }, (_, i) => ({ name: `al${i}`, artist: "a", image: null })),
   colors: { track: null, artist: null },
   hidden: { track: { title: "Feel Good Inc.", artist: "Gorillaz" } },
+  soundtrack: {
+    firstPlay: null,
+    loop: null,
+    top1: null,
+    artistTrack: null,
+    albumTrack: null,
+    hidden: null,
+    variety: [],
+  },
 };
 
 describe("availableScenes", () => {
@@ -138,5 +147,26 @@ describe("storyDataFrom", () => {
     expect(d.hidden?.track.title).toBe("Velha");
     expect(d.artists.map((a) => a.image)).toEqual(["https://deezer/a.jpg", null]);
     expect(d.tracks[0].image).toBe("https://x/song.jpg");
+  });
+
+  it("usa a capa complementar de cada música e preserva a imagem já conhecida", () => {
+    const loaded = {
+      ...data,
+      topTracks: [
+        { name: "One", artist: "A", playcount: 40, imageUrl: "https://x/known.jpg" },
+        { name: "Two", artist: "B", playcount: 30, imageUrl: null },
+        { name: "Three", artist: "C", playcount: 20, imageUrl: null },
+      ],
+      moments: {
+        firstPlay: null, loop: null, trackPeak: null, artistSince: null, hidden: null,
+        night: { pct: 0, sample: 0 }, perDay: 1, artistPhotos: {},
+        trackCover: "https://x/first.jpg",
+        trackCovers: ["https://x/first.jpg", "https://x/second.jpg", null],
+      },
+    } as BeatbackData;
+    const story = storyDataFrom(loaded, { pressing: "0001", coverColors: [] });
+    expect(story.tracks.map((track) => track.image)).toEqual([
+      "https://x/known.jpg", "https://x/second.jpg", null,
+    ]);
   });
 });

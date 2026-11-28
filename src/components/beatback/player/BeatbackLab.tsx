@@ -290,6 +290,22 @@ const EXAMPLE: StoryData = {
   ],
   colors: { track: "#cfd6de", artist: "#d9c94a" },
   hidden: { track: { title: "Feel Good Inc.", artist: "Gorillaz" } },
+  soundtrack: {
+    firstPlay: { title: "Mr. Brightside", artist: "The Killers" },
+    loop: { title: "Basket Case", artist: "Green Day" },
+    top1: { title: "Kryptonite", artist: "3 Doors Down" },
+    artistTrack: { title: "Basket Case", artist: "Green Day" },
+    albumTrack: null,
+    hidden: { title: "Feel Good Inc.", artist: "Gorillaz" },
+    variety: [
+      { title: "The Kids Aren't Alright", artist: "The Offspring" },
+      { title: "Gangnam Style", artist: "PSY" },
+      { title: "Keep on Movin'", artist: "Five" },
+      { title: "Smells Like Teen Spirit", artist: "Nirvana" },
+      { title: "Toxic", artist: "Britney Spears" },
+      { title: "Hey Ya!", artist: "OutKast" },
+    ],
+  },
 };
 
 export function BeatbackLab() {
@@ -322,5 +338,5 @@ export function BeatbackLab() {
     (window as typeof window & { __story?: StoryData | null }).__story = story;
   }, [story]);
   if (!story) return <p style={{ padding: 24, fontFamily: "monospace" }}>{status || "…"}</p>;
-  return <BeatbackPlayer key={story.pressing} scenes={scenes} pressing={story.pressing} debugHook />;
+  return <BeatbackPlayer key={story.pressing} scenes={scenes} debugHook />;
 }

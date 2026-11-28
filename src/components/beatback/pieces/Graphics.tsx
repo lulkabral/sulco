@@ -153,11 +153,26 @@ export function GfLayer({ on, style, viewBox = "0 0 90 160", children }: { on: b
 type SceneBgProps =
   | { kind: "disco"; on: boolean; gx?: string; gy?: string }
   | { kind: "brilho"; on: boolean }
-  | { kind: "bloco"; on: boolean; color: string; style: CSSProperties };
+  | { kind: "bloco"; on: boolean; color: string; style: CSSProperties }
+  | { kind: "aura"; on: boolean; colors: readonly string[]; spots?: readonly AuraSpot[] };
+
+/** Uma mancha da aura: centro (x, y em %), tamanho (em cqw) e opacidade. */
+export type AuraSpot = readonly [x: number, y: number, size: number, opacity: number];
+
+/** Manchas padrão: espalhadas pela tela, maiores nas bordas, sem cobrir o meio do texto. */
+const AURA_SPOTS: readonly AuraSpot[] = [
+  [8, 12, 95, 0.55],
+  [92, 30, 85, 0.45],
+  [18, 70, 110, 0.5],
+  [88, 88, 100, 0.55],
+  [55, 104, 90, 0.4],
+  [62, -6, 70, 0.35],
+];
 
 /**
  * Fundos (uma camada atrás de tudo): disco gigante tom sobre tom, brilho do vinil (faixas de luz
- * duras a 112°, param na pausa) e bloco de capa na lateral. A cor da capa vem do tema da cena.
+ * duras a 112°, param na pausa), bloco de capa na lateral e aura (manchas de cor suaves que
+ * flutuam devagar, para as cenas escuras não ficarem só pretas). A cor da capa vem do tema da cena.
  */
 export function SceneBg(props: SceneBgProps) {
   const on = props.on ? " on" : "";
@@ -172,18 +187,37 @@ export function SceneBg(props: SceneBgProps) {
       </div>
     );
   }
+  if (props.kind === "aura") {
+    const spots = props.spots ?? AURA_SPOTS;
+    const colors = props.colors.length ? props.colors : ["#7A5CFA"];
+    return (
+      <div className={`bgx aura${on}`} aria-hidden="true">
+        {spots.map(([x, y, size, o], i) => (
+          <i
+            key={i}
+            style={
+              {
+                "--c": colors[i % colors.length],
+                left: `${x}%`,
+                top: `${y}%`,
+                width: `${size}cqw`,
+                opacity: o,
+                animationDelay: `${-i * 2.3}s`,
+                animationDuration: `${13 + (i % 3) * 3}s`,
+              } as CSSProperties
+            }
+          />
+        ))}
+      </div>
+    );
+  }
   return <div className={`bgx bloco${on}`} style={{ background: props.color, ...props.style }} aria-hidden="true" />;
 }
-
-const channels = (hex: string) => {
-  const n = Number.parseInt(hex.replace("#", "").slice(0, 6), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => (v / 255).toFixed(3));
-};
 
 type DuotoneProps = {
   /** Foto (Deezer). Sem ela, a silhueta desenhada do protótipo. */
   image: string | null;
-  /** Sombras e luzes do duotone. */
+  /** Fundo enquanto a foto carrega e cores da silhueta (sem foto). */
   dark: string;
   light: string;
   /** Círculo de cor no canto da silhueta (sem foto). */
@@ -195,30 +229,17 @@ type DuotoneProps = {
 };
 
 /**
- * Foto do artista em duotone nas cores da cena (seção 5, artista e escalação): tons de cinza
- * mapeados do `dark` ao `light` por um filtro SVG. É um desenho parado (sem animar o filtro).
+ * Foto do artista (seção 5, artista e escalação), em cores naturais. O fundo `dark` aparece
+ * enquanto a foto carrega; sem foto, entra a silhueta nas cores da cena.
  */
 export function DuotonePhoto({ image, dark, light, accent, align = "mid", className, style }: DuotoneProps) {
-  const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const [r0, g0, b0] = channels(dark);
-  const [r1, g1, b1] = channels(light);
   const aspect = align === "max" ? "xMidYMax slice" : "xMidYMid slice";
   return (
     <svg className={className} style={style} viewBox="0 0 100 100" preserveAspectRatio={aspect} aria-hidden="true">
       {image ? (
         <>
-          <defs>
-            <filter id={`d${id}`} colorInterpolationFilters="sRGB">
-              <feColorMatrix type="saturate" values="0" />
-              <feComponentTransfer>
-                <feFuncR type="table" tableValues={`${r0} ${r1}`} />
-                <feFuncG type="table" tableValues={`${g0} ${g1}`} />
-                <feFuncB type="table" tableValues={`${b0} ${b1}`} />
-              </feComponentTransfer>
-            </filter>
-          </defs>
           <rect width="100" height="100" fill={dark} />
-          <image href={image} width="100" height="100" preserveAspectRatio={aspect} filter={`url(#d${id})`} />
+          <image href={image} width="100" height="100" preserveAspectRatio={aspect} />
         </>
       ) : (
         <>

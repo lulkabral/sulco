@@ -53,7 +53,7 @@ export const SCENE_THEMES = {
   tom: { bg: tomate, ink: preto, acc: creme, vin: turquesa, tg: preto, ti: tomate, y26: creme },
   turq: { bg: turquesa, ink: preto, acc: preto, vin: rosa, tg: preto, ti: turquesa },
   lil: { bg: lilas, ink: preto, acc: preto, vin: rosa, tg: preto, ti: lilas, y26: cobalto },
-  rosa: { bg: rosa, ink: preto, acc: preto, vin: cobalto, tg: preto, ti: rosa },
+  rosa: { bg: rosa, ink: preto, acc: preto, vin: cobalto, tg: preto, ti: rosa, y26: cobalto },
   track: {
     flat: "#2b3f63",
     bg: "linear-gradient(180deg,#2b3f63 0 41%,#cfd6de 41% 77%,#2b3f63 77%)",

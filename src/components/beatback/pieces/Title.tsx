@@ -73,25 +73,21 @@ export function ListHeader({ on, kicker, line1, line2 }: ListHeaderProps) {
   );
 }
 
-/** PF: rodapé fixo das listas ("beatback. · nº 0417", o crédito do Last.fm e "sulcofm.com.br"). */
+/** PF: rodapé fixo das listas (o crédito do Last.fm e "sulcofm.com.br"). */
 export function ListFooter({
   on,
-  pressing,
   site,
   credit,
   delay = 600,
 }: {
   on: boolean;
-  pressing: string;
   site: string;
   credit: string;
   delay?: number;
 }) {
+  // A marca e a prensagem já estão no cabeçalho da lista (uma vez só, a pedido do dono).
   return (
     <div className={`pft f${on ? " on" : ""}`} style={{ transitionDelay: `${delay}ms` }}>
-      <span>
-        beatback<i>.</i> · nº {pressing}
-      </span>
       <span>
         {credit} · {site}
       </span>

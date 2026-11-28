@@ -39,11 +39,15 @@ export async function storyFromLoaded(loaded: BeatbackData): Promise<StoryData> 
 
 /** As músicas das cenas, pelo texto do "tocando agora" (para buscar a prévia quando a cena pede). */
 export function knownTracks(d: StoryData): Map<string, NowPlayingTrack> {
+  const s = d.soundtrack;
+  const fixed = [s.firstPlay, s.loop, s.top1, s.artistTrack, s.albumTrack, s.hidden].filter((t): t is NowPlayingTrack => Boolean(t));
   const list: NowPlayingTrack[] = [
     ...d.tracks,
     ...(d.firstPlay ? [d.firstPlay.track] : []),
     ...(d.loop ? [d.loop.track] : []),
     ...(d.hidden ? [d.hidden.track] : []),
+    ...fixed,
+    ...s.variety,
   ];
   return new Map(list.map((t) => [nowPlayingText(t), { title: t.title, artist: t.artist }]));
 }

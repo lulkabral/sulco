@@ -5,7 +5,8 @@ import type { TrackPreview } from "@/lib/preview/deezer";
 
 const TARGET_GAIN = 0.88;
 const INITIAL_FADE_SEC = 0.65;
-const CROSSFADE_SEC = 0.95;
+// Troca de capítulo: crossfade longo, de trilha (a música não muda a cada tempo).
+const CROSSFADE_SEC = 2.2;
 const MUTE_FADE_SEC = 0.26;
 const LOOP_OUT_MARGIN_SEC = 1.4;
 const LOOP_IN_SEC = 0.85;
@@ -17,6 +18,8 @@ type Deck = {
   source: MediaElementAudioSourceNode | null;
   pauseTimer: ReturnType<typeof setTimeout> | null;
   loopDipping: boolean;
+  /** Já pediu a próxima música da trilha nesta reprodução (para não pedir de novo). */
+  handedOff: boolean;
 };
 
 /**
@@ -35,9 +38,12 @@ export class DualDeckCrossfader {
   private muted = true;
   private transitionToken = 0;
   private rafIds: number[] = [];
-  private previews: readonly TrackPreview[] = [];
   private cleanups: (() => void)[] = [];
   private onPlayingChange: (playing: boolean) => void;
+  /** Próxima música quando a prévia está acabando (sem ela, a mesma recomeça). */
+  private nextProvider: (() => TrackPreview | null) | null = null;
+  /** Uma prévia falhou ao carregar (link recusado): devolve outra para tocar no lugar. */
+  private failProvider: ((failed: TrackPreview) => TrackPreview | null) | null = null;
 
   constructor(onPlayingChange: (playing: boolean) => void) {
     this.onPlayingChange = onPlayingChange;
@@ -45,8 +51,12 @@ export class DualDeckCrossfader {
     this.attachLoopHandlers();
   }
 
-  setPreviews(previews: readonly TrackPreview[]) {
-    this.previews = previews;
+  setNextProvider(fn: (() => TrackPreview | null) | null) {
+    this.nextProvider = fn;
+  }
+
+  setFailProvider(fn: ((failed: TrackPreview) => TrackPreview | null) | null) {
+    this.failProvider = fn;
   }
 
   private makeDeck(): Deck {
@@ -54,7 +64,7 @@ export class DualDeckCrossfader {
     el.crossOrigin = "anonymous";
     el.preload = "auto";
     el.loop = false;
-    return { el, url: null, gain: null, source: null, pauseTimer: null, loopDipping: false };
+    return { el, url: null, gain: null, source: null, pauseTimer: null, loopDipping: false, handedOff: false };
   }
 
   private clearTimer(deck: Deck) {
@@ -70,6 +80,17 @@ export class DualDeckCrossfader {
         if (this.activeIdx !== idx || this.muted || deck.loopDipping) return;
         const dur = deck.el.duration;
         if (!Number.isFinite(dur) || dur < 5) return;
+        // A prévia de 30 s está acabando: segue para outra música da trilha, em crossfade,
+        // em vez de repetir a mesma (o capítulo ainda não acabou).
+        // Começa uns 4 s antes do fim: dá tempo de a próxima carregar e o crossfade terminar.
+        if (!deck.handedOff && deck.el.currentTime >= dur - CROSSFADE_SEC - 1.6) {
+          deck.handedOff = true;
+          const next = this.nextProvider?.();
+          if (next && next.previewUrl !== this.currentUrl) {
+            this.transitionTo(next, CROSSFADE_SEC);
+            return;
+          }
+        }
         if (deck.el.currentTime >= dur - LOOP_OUT_MARGIN_SEC) {
           deck.loopDipping = true;
           this.rampDeck(deck, null, 0.03, Math.max(0.4, dur - deck.el.currentTime - 0.1));
@@ -165,18 +186,6 @@ export class DualDeckCrossfader {
     this.rafIds.push(requestAnimationFrame(step));
   }
 
-  private preloadNext(currentUrl: string) {
-    if (this.previews.length < 2) return;
-    const idx = this.previews.findIndex((p) => p.previewUrl === currentUrl);
-    const next = this.previews[(idx + 1) % this.previews.length];
-    if (!next || next.previewUrl === currentUrl) return;
-    const idleDeck = this.decks[1 - this.activeIdx];
-    if (!idleDeck.el.paused || idleDeck.url === next.previewUrl) return;
-    idleDeck.url = next.previewUrl;
-    idleDeck.el.src = next.previewUrl;
-    idleDeck.el.load();
-  }
-
   transitionTo(preview: TrackPreview | null, fadeSec: number, forceRestart = false) {
     const hasWebAudio = this.ensureWebAudio();
     const myToken = ++this.transitionToken;
@@ -211,6 +220,7 @@ export class DualDeckCrossfader {
     const inDeck = this.decks[inIdx];
     this.clearTimer(inDeck);
     inDeck.loopDipping = false;
+    inDeck.handedOff = false;
 
     if (inDeck.url !== preview.previewUrl) {
       inDeck.url = preview.previewUrl;
@@ -251,22 +261,19 @@ export class DualDeckCrossfader {
         this.clearTimer(outDeck);
         this.rampDeck(outDeck, null, 0.0001, fadeSec);
         outDeck.pauseTimer = setTimeout(() => {
-          if (this.activeIdx !== outIdx) {
-            outDeck.el.pause();
-            this.preloadNext(preview.previewUrl);
-          }
+          if (this.activeIdx !== outIdx) outDeck.el.pause();
         }, fadeSec * 1000 + 120);
-      } else {
-        setTimeout(() => {
-          if (myToken === this.transitionToken) this.preloadNext(preview.previewUrl);
-        }, fadeSec * 1000 + 150);
       }
     };
 
     const attempt = inDeck.el.play();
     if (attempt && typeof attempt.then === "function") {
       attempt.then(startCrossfade).catch(() => {
-        if (myToken === this.transitionToken) this.onPlayingChange(false);
+        if (myToken !== this.transitionToken) return;
+        // O link da prévia não abriu: tenta outra música da trilha (a anterior segue até lá).
+        const alt = !this.muted && inDeck.el.error ? this.failProvider?.(preview) : null;
+        if (alt && alt.previewUrl !== preview.previewUrl) this.transitionTo(alt, fadeSec);
+        else if (outDeck.el.paused) this.onPlayingChange(false);
       });
     } else {
       startCrossfade();
@@ -279,6 +286,31 @@ export class DualDeckCrossfader {
     this.muted = false;
     this.ensureWebAudio();
     this.transitionTo(preview, INITIAL_FADE_SEC, true);
+    if (preview) this.unlockIdle(preview.previewUrl);
+  }
+
+  /**
+   * O iOS só deixa um elemento de áudio tocar sozinho depois de um play() dentro de um toque.
+   * Dá o play mudo no prato livre agora, para os crossfades seguintes não ficarem em silêncio.
+   */
+  private unlockIdle(url: string) {
+    // O prato que acabou de receber a música já está tocando; o outro está parado.
+    const idle = this.decks.find((d) => d.el.paused && d.el.src !== url) ?? this.decks.find((d) => d.el.paused);
+    if (!idle) return;
+    if (!idle.url) {
+      idle.url = url;
+      idle.el.src = url;
+    }
+    idle.el.muted = true;
+    const token = this.transitionToken;
+    const p = idle.el.play();
+    // Pausa logo depois, a não ser que uma troca nova já tenha escolhido este prato.
+    const stop = () => {
+      if (this.transitionToken === token) idle.el.pause();
+      idle.el.muted = false;
+    };
+    if (p && typeof p.then === "function") p.then(stop).catch(() => (idle.el.muted = false));
+    else stop();
   }
 
   startSilent() {
@@ -370,6 +402,8 @@ type PreviewResponse = { previewUrl: string | null; link: string | null; title: 
 export function usePreviewAudio(previews: readonly TrackPreview[], known: ReadonlyMap<string, NowPlayingTrack>) {
   const engineRef = useRef<DualDeckCrossfader | null>(null);
   const cache = useRef(new Map<string, Promise<TrackPreview | null>>());
+  /** As prévias já resolvidas, para o primeiro toque tocar a certa sem esperar (iOS). */
+  const ready = useRef(new Map<string, TrackPreview | null>());
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const current = useRef<string | null>(null);
   const last = useRef<TrackPreview | null>(null);
@@ -384,7 +418,10 @@ export function usePreviewAudio(previews: readonly TrackPreview[], known: Readon
 
   // As prévias já achadas pelo loader respondem na hora.
   useEffect(() => {
-    for (const p of previews) cache.current.set(nowPlayingText(p), Promise.resolve(p));
+    for (const p of previews) {
+      cache.current.set(nowPlayingText(p), Promise.resolve(p));
+      ready.current.set(nowPlayingText(p), p);
+    }
   }, [previews]);
 
   const resolve = useCallback(
@@ -406,16 +443,43 @@ export function usePreviewAudio(previews: readonly TrackPreview[], known: Readon
       });
       queue.current = job;
       cache.current.set(text, job);
+      void job.then((p) => ready.current.set(text, p));
       return job;
     },
     [known],
   );
 
-  const play = useCallback((p: TrackPreview | null) => {
-    if (!p) return;
+  /** O que já tocou nesta visita (para a próxima música ser uma que ainda não tocou). */
+  const history = useRef<string[]>([]);
+  /** Prévias cujo link não abriu: não são escolhidas de novo. */
+  const broken = useRef(new Set<string>());
+  const remember = (p: TrackPreview) => {
     last.current = p;
-    engineRef.current?.syncPreview(p, true);
+    history.current = [...history.current.filter((u) => u !== p.previewUrl), p.previewUrl];
+  };
+
+  /** Uma música da trilha que ainda não tocou; se todas tocaram, a que tocou há mais tempo. */
+  const pickNext = useCallback((): TrackPreview | null => {
+    const now = last.current?.previewUrl;
+    const all = [...ready.current.values()].filter(
+      (p): p is TrackPreview => Boolean(p) && p!.previewUrl !== now && !broken.current.has(p!.previewUrl),
+    );
+    const unique = [...new Map(all.map((p) => [p.previewUrl, p])).values()];
+    const fresh = unique.find((p) => !history.current.includes(p.previewUrl));
+    if (fresh) return fresh;
+    return unique.sort((a, b) => history.current.indexOf(a.previewUrl) - history.current.indexOf(b.previewUrl))[0] ?? null;
   }, []);
+
+  const play = useCallback(
+    (p: TrackPreview | null) => {
+      // A música do capítulo não tem prévia: entra outra que ainda não tocou (não repete a atual).
+      const pick = p ?? pickNext();
+      if (!pick) return;
+      remember(pick);
+      engineRef.current?.syncPreview(pick, true);
+    },
+    [pickNext],
+  );
 
   /** Destrava o som e começa a tocar. Chamar dentro do toque (o "Tocar meu ano"). */
   const start = useCallback(
@@ -423,14 +487,38 @@ export function usePreviewAudio(previews: readonly TrackPreview[], known: Readon
       started.current = true;
       setMuted(false);
       current.current = text;
-      const first = previews.find((p) => nowPlayingText(p) === text) ?? previews[0] ?? null;
-      last.current = first;
+      const known = text ? ready.current.get(text) : undefined;
+      // O play precisa acontecer já, dentro do toque (senão o celular bloqueia o som). Se a prévia
+      // da abertura ainda não chegou (ou não existe), toca outra da trilha que já está pronta e
+      // troca para a certa quando ela chegar.
+      const fallback = [...ready.current.values()].find((p): p is TrackPreview => Boolean(p)) ?? previews[0] ?? null;
+      const first = known ?? fallback;
+      if (first) remember(first);
       const e = engine();
-      e.setPreviews(previews);
+      e.setNextProvider(() => {
+        const next = pickNext();
+        if (next) remember(next);
+        return next;
+      });
+      e.setFailProvider((failed) => {
+        broken.current.add(failed.previewUrl);
+        history.current = history.current.filter((u) => u !== failed.previewUrl);
+        const next = pickNext();
+        if (next) remember(next);
+        return next;
+      });
       e.start(first);
-      if (text && !previews.some((p) => nowPlayingText(p) === text)) void resolve(text).then((p) => current.current === text && play(p));
+      if (text && known === undefined) void resolve(text).then((p) => current.current === text && play(p));
     },
-    [engine, previews, resolve, play],
+    [engine, previews, resolve, play, pickNext],
+  );
+
+  /** Busca antes as prévias da trilha, em ordem e uma por vez, para as trocas não esperarem. */
+  const prefetch = useCallback(
+    (texts: readonly string[]) => {
+      for (const t of new Set(texts)) void resolve(t);
+    },
+    [resolve],
   );
 
   /** A cena trocou o "tocando agora": crossfade para a prévia dela (sem prévia, segue a atual). */
@@ -463,5 +551,5 @@ export function usePreviewAudio(previews: readonly TrackPreview[], known: Readon
     [],
   );
 
-  return { start, setTrack, toggleMute, muted, playing: playing && !muted };
+  return { start, prefetch, setTrack, toggleMute, muted, playing: playing && !muted };
 }

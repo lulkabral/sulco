@@ -33,7 +33,7 @@ function getClientNow(): number {
   return currentSecond;
 }
 
-/** Hook cliente com a contagem regressiva até 01/12/2026 (null no SSR para evitar erro de hidratação). */
+/** Hook cliente com a contagem regressiva até a estreia (null no SSR para evitar erro de hidratação). */
 export function useBeatbackCountdown() {
   const nowMs = useSyncExternalStore(subscribeClock, getClientNow, () => null);
   return nowMs === null ? null : countdownParts(nowMs, BEATBACK_LAUNCH_MS);

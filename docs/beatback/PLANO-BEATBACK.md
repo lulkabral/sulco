@@ -105,7 +105,7 @@ Cada tema tem `bg`, `ink` (texto), `acc` (ponto final, números, rótulos), `vin
 | 11 | `musica` | lado B | track | 2200, 2600, 6500 | **braço varre** | nunca |
 | 12 | `palpite` | lado B | creme | [toque], 2800 | contínuo · a foto vira o disco | < 3 artistas |
 | 13 | `artista` | lado B | artist | 3000 ×3, 6500 | entra no rótulo | nunca |
-| 14 | `escalacao` | lado B | cob | 2200, 1400, 1300, 1300, 1600, 6500 | **capa desliza** | < 5 artistas |
+| 14 | `escalacao` | lado B | rosa | 2200, 1400, 1300, 1300, 1600, 6500 | **capa desliza** | < 5 artistas |
 | 15 | `estante` | lado B | tom | 2200, 2200, 2000, 6500 | **tinta** | < 5 álbuns |
 | 16 | `cores` | lado B | preto | 2600, 3000, 8000 | entra no rótulo (`.press .vlabel`) | nunca |
 | 17 | `fim` | contracapa | preto | 2600, 2800, [toque] | entra pelo furo | nunca |
@@ -162,13 +162,10 @@ Os textos abaixo são os aprovados, em PT. Coloque todos em `i18n` (`beatback.st
 
 **13 · artista.** Atrás, a foto do artista (Deezer `picture_xl`) em duotone nas cores da cena. No protótipo há um palco desenhado no lugar. Na frente, o disco que abre e o selo "nº 1". "Seu artista do ano", "Green Day", "De cada **10 músicas** que você ouviu, **uma** era deles.", "**269 plays.** Vocês se conheceram em **8 de janeiro**." e o ingresso "Ingresso · show do ano / Green Day / fila 1".
 
-**14 · escalacao (Meus artistas de 2026), em formato de line-up.**
-- Fundo cobalto limpo, com `LH`.
-- "palco sulco · line-up do meu ano".
-- O nº 1 tem foto quadrada grande com borda âmbar, "nº 1 · headliner", o nome em âmbar e "N plays · desde {data}".
-- Do nº 2 ao nº 5, uma linha por artista, com foto redonda e o nome diminuindo (até 9 / 8 / 7,4 / 6,8 cqw, com ajuste ao comprimento: `min(max, largura / (letras × 0,64))`) e "N plays".
-- Os artistas entram do nº 5 para o nº 1: o headliner chega por último.
-- Fotos do Deezer em duotone nas cores do disco do artista.
+**14 · escalacao (Meus artistas de 2026), no molde do top de músicas (refeito em 28/11/2026, pedido do dono).**
+- Fundo rosa limpo, com `LH` ("2026" e números em cobalto).
+- O nº 1 tem foto redonda grande com anel creme, o número grande, "nº 1 · headliner", o nome em maiúsculas ajustado à largura e "N plays · desde {data}".
+- Do nº 2 ao nº 5: número, foto redonda e nome em maiúsculas; entram do 5 para o 2, e o nº 1 por último.
 
 **15 · estante (Meus discos de 2026).** `LH`, uma grade 2 + 3 de capas com etiquetas de preço "nº 1 … nº 5" (o disco da nº 1 aparece por trás dela) e a lista dos 5 com nome do álbum e artista. Grafismo: rótulo "SEÇÃO ROCK · SEBO DO SULCO" no canto. A "seção" é o gênero nº 1 da pessoa.
 
@@ -316,25 +313,60 @@ Se um dado falhar, pule a cena (seção 4). Nunca mostre um número inventado.
 - **Desempenho:** rode o roteiro inteiro com a CPU 4× mais lenta e registre os quadros acima de 34 ms por transição (no máximo 2 por troca).
 - **Telas:** 360 × 740, 390 × 844, 430 × 932 e o computador (moldura 9:16).
 
+
+### Medição da bancada em 28/11/2026
+
+O Playwright percorreu os 61 tempos das 18 cenas de exemplo nas quatro telas. A verificação geométrica dos textos visíveis passou nas 244 combinações. Foram geradas 408 capturas, seis por troca em cada tela. A remoção da cena anterior e dos efeitos passou nas 68 trocas. Os seis quadros das 17 transições em 430×932 também foram conferidos visualmente.
+
+Na execução separada de desempenho, o Chrome em modo headless manteve a página visível, em 390×844, com CPU 4× via DevTools e as animações ativas durante as trocas. A tabela registra intervalos entre callbacks de animação em uma execução local do servidor de desenvolvimento.
+
+| Troca | Intervalos acima de 34 ms | Maior intervalo (ms) |
+|---|---:|---:|
+| agulha → primeira | 1 | 50 |
+| primeira → total | 3 | 50 |
+| total → pilha | 2 | 50 |
+| pilha → loop | 2 | 50 |
+| loop → passaporte | 3 | 117 |
+| passaporte → generos | 3 | 150 |
+| generos → cult | 0 | 33 |
+| cult → virar | 0 | 33 |
+| virar → top | 0 | 33 |
+| top → musica | 0 | 33 |
+| musica → palpite | 0 | 33 |
+| palpite → artista | 0 | 33 |
+| artista → escalacao | 0 | 33 |
+| escalacao → estante | 0 | 33 |
+| estante → cores | 2 | 50 |
+| cores → fim | 3 | 100 |
+| fim → escondida | 3 | 67 |
+
+Cinco trocas excederam o teto de dois intervalos nessa primeira medição.
+
+### Nova medição em 28/11/2026, depois da correção
+
+Os picos vinham de cada mudança de estado do player (topo, pílula, fim da transição), que redesenhava todas as cenas montadas, inclusive a próxima escondida. Agora cada cena fica num `SceneLayer` memorizado, e só a cena cujo tempo ou papel mudou é redesenhada. Com isso, o e2e completo passou: 0 alertas de layout nas quatro telas, e no máximo 1 intervalo acima de 34 ms por troca, na passagem loop → passaporte (83 ms). As outras 16 trocas ficaram com zero. Para medir só o desempenho, use `--perf`.
+
+Safari em iPhone, desempenho em aparelho físico e leitor de tela seguem pendentes.
+
 ---
 
 ## 14. Critérios de aceite
 
 - [ ] As 17 faixas e a escondida, na ordem, com os textos, cores e tempos do protótipo.
 - [ ] Cada transição igual à da tabela da seção 7; o "entra no rótulo" só nos 5 lugares indicados.
-- [ ] Nenhuma cena com fundo só de uma cor sem fundo nem grafismo, exceto o line-up (cobalto limpo, aprovado assim).
-- [ ] Nenhuma sobreposição de texto em nenhum tempo de nenhuma cena, nas 4 telas.
-- [ ] 60 fps no celular intermediário; no máximo 2 quadros perdidos por troca com CPU 4×.
-- [ ] O @ só aparece na saudação; o pôster e as listas usam a prensagem nº.
-- [ ] O pôster baixa em 1080 × 1920 na cor escolhida e com o selo da pessoa.
-- [ ] Last.fm creditado no pôster e nas listas.
+- [ ] Nenhuma cena com fundo só de uma cor sem fundo nem grafismo, exceto o top de artistas (rosa limpo, no molde do top de músicas, pedido do dono em 28/11/2026).
+- [x] Nenhuma sobreposição de texto em nenhum tempo de nenhuma cena, nas 4 telas.
+- [ ] 60 fps no celular intermediário; no máximo 2 quadros perdidos por troca com CPU 4×. (CPU 4× ok na bancada; falta aparelho físico.)
+- [x] O @ só aparece na saudação; o pôster e as listas usam a prensagem nº.
+- [x] O pôster baixa em 1080 × 1920 na cor escolhida e com o selo da pessoa.
+- [x] Last.fm creditado no pôster e nas listas.
 - [ ] Reduzir movimento funciona; teclado e leitor de tela funcionam.
-- [ ] O código antigo do Beatback (cenas e cartões que saíram) foi removido; lint, tipos e testes passam.
+- [x] O código antigo do Beatback (cenas e cartões que saíram) foi removido; lint, tipos e testes passam.
 
 ---
 
 ## 15. Em aberto (não implementar agora)
 
-- O visual do Set B2B.
-- Textos em EN e ES.
+O Set B2B foi retirado do Beatback em 28/11/2026, por decisão do dono. Os textos em EN e ES foram feitos na mesma data.
+
 - Percentil "top X%" (o Last.fm não fornece).

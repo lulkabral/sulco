@@ -1,30 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { BEATBACK_LAUNCH_MS, BEATBACK_YEAR, countdownParts, quarterRanges } from "./dates";
+import { BEATBACK_LAUNCH_MS, countdownParts, isBeatbackLive } from "./dates";
 
 describe("beatback/dates", () => {
-  it("gera os 4 trimestres de 2026 em dezembro com Q1-Q3 fechados e Q4 em andamento", () => {
-    const dec1 = Math.floor(new Date(2026, 11, 1, 12, 0, 0).getTime() / 1000);
-    const qs = quarterRanges(BEATBACK_YEAR, dec1);
-    expect(qs.map((q) => q.id)).toEqual(["q1", "q2", "q3", "q4"]);
-    expect(qs[0].ongoing).toBe(false);
-    expect(qs[1].ongoing).toBe(false);
-    expect(qs[2].ongoing).toBe(false);
-    expect(qs[3].ongoing).toBe(true);
-    // Cada trimestre começa 1 segundo após o fim do anterior.
-    expect(qs[1].from).toBe(qs[0].to + 1);
-    expect(qs[2].from).toBe(qs[1].to + 1);
-    expect(qs[3].from).toBe(qs[2].to + 1);
+  it("estreia em 30/11/2026 às 00h de Brasília", () => {
+    expect(new Date(BEATBACK_LAUNCH_MS).toISOString()).toBe("2026-11-30T03:00:00.000Z");
+    expect(isBeatbackLive(BEATBACK_LAUNCH_MS - 1)).toBe(false);
+    expect(isBeatbackLive(BEATBACK_LAUNCH_MS)).toBe(true);
   });
 
-  it("não inclui trimestres futuros quando ainda estamos no meio do ano", () => {
-    const may15 = Math.floor(new Date(2026, 4, 15, 10, 0, 0).getTime() / 1000);
-    const qs = quarterRanges(BEATBACK_YEAR, may15);
-    expect(qs.map((q) => q.id)).toEqual(["q1", "q2"]);
-    expect(qs[0].ongoing).toBe(false);
-    expect(qs[1].ongoing).toBe(true);
-  });
-
-  it("calcula contagem regressiva até 01/12/2026 e marca done quando chega", () => {
+  it("calcula contagem regressiva até a estreia e marca done quando chega", () => {
     const twoDaysBefore = BEATBACK_LAUNCH_MS - (2 * 86_400 + 3 * 3600 + 15 * 60 + 42) * 1000;
     expect(countdownParts(twoDaysBefore)).toEqual({
       done: false,

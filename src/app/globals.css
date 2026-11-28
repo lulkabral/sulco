@@ -562,3 +562,7 @@ body {
   }
 }
 
+
+@utility ranking-meter {
+  @apply pointer-events-none absolute bottom-0 left-0 h-0.5 origin-left bg-amber/80;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computePassport, countryFlag, countryName, detectArtistCountry } from "./countries";
+import { computePassport, countryName, detectArtistCountry } from "./countries";
 
 describe("beatback/countries", () => {
   it("identifica o país pelas tags de nacionalidade ou gênero nacional", () => {
@@ -34,7 +34,6 @@ describe("beatback/countries", () => {
       { code: "ES", weight: 400, artistCount: 1, topArtist: "ROSALÍA" },
       { code: "GB", weight: 350, artistCount: 1, topArtist: "Charli xcx" },
     ]);
-    expect(countryFlag("BR")).toBe("🇧🇷");
     expect(countryName("BR", "pt-BR")).toBe("Brasil");
     expect(countryName("BR", "en-US")).toBe("Brazil");
   });

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { BeatbackExperience } from "@/components/beatback/BeatbackExperience";
+import { BeatbackSoon } from "@/components/beatback/BeatbackSoon";
 import { ErrorState } from "@/components/ErrorState";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { LogoLink } from "@/components/Logo";
@@ -10,6 +12,7 @@ import { VinylLoader } from "@/components/VinylLoader";
 import { getBeatbackI18n } from "@/i18n/beatback/server";
 import { OG_LOCALE } from "@/i18n/config";
 import { getI18n } from "@/i18n/server";
+import { isBeatbackLiveNow } from "@/lib/beatback/dates";
 import { validateUsername } from "@/lib/lastfm/validate";
 
 function safeDecode(value: string): string {
@@ -104,5 +107,9 @@ async function BeatbackProfile({ params }: Pick<PageProps<"/[lang]/beatback/u/[u
       </div>
     );
   }
+  // Trava da estreia (30/11/2026, 00h de Brasília), conferida no servidor a cada pedido:
+  // antes da hora, só a contagem; nenhum dado do Last.fm é carregado.
+  await connection();
+  if (!isBeatbackLiveNow()) return <BeatbackSoon />;
   return <BeatbackExperience key={valid.value} username={valid.value} />;
 }

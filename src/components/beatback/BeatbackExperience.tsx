@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ErrorState } from "@/components/ErrorState";
-import { VinylLoader } from "@/components/VinylLoader";
+import { BeatbackLoading } from "./BeatbackLoading";
 import { useBeatbackI18n } from "@/i18n/beatback/client";
 import { BeatbackLoadError, loadBeatback, type BeatbackData, type BeatbackProgress } from "@/lib/beatback/loader";
 import type { StoryData } from "@/lib/beatback/story-data";
@@ -12,7 +12,8 @@ import { BeatbackUsernameForm } from "./BeatbackUsernameForm";
 import { BeatbackPlayer } from "./player/BeatbackPlayer";
 import { knownTracks, storyFromLoaded } from "./player/load-story";
 import { buildStoryScenes } from "./scenes/build";
-import { usePreviewAudio } from "./usePreviewAudio";
+import { nowPlayingText, usePreviewAudio } from "./usePreviewAudio";
+import { openingTrack } from "@/lib/beatback/soundtrack";
 
 type Props = {
   username: string;
@@ -58,8 +59,17 @@ export function BeatbackExperience({ username }: Props) {
   const known = useMemo(() => (story ? knownTracks(story) : new Map()), [story]);
   const previews = useMemo(() => data?.previews ?? [], [data]);
   const audio = usePreviewAudio(previews, known);
-  const { start: startPreview } = audio;
-  const startAudio = useCallback(() => startPreview(null), [startPreview]);
+  const { start: startPreview, prefetch } = audio;
+  // A abertura toca o primeiro play do ano; as outras prévias da trilha são buscadas antes, em ordem.
+  const opening = useMemo(() => {
+    const t = story ? openingTrack(story.soundtrack) : null;
+    return t ? nowPlayingText(t) : null;
+  }, [story]);
+  useEffect(() => {
+    const texts = scenes.flatMap((s) => s.np ?? []).filter((t): t is string => Boolean(t));
+    prefetch(opening ? [opening, ...texts] : texts);
+  }, [scenes, opening, prefetch]);
+  const startAudio = useCallback(() => startPreview(opening), [startPreview, opening]);
 
   const retry = useCallback(() => {
     setData(null);
@@ -78,22 +88,7 @@ export function BeatbackExperience({ username }: Props) {
   }
 
   if (!data) {
-    return (
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-6 py-12 text-center">
-        <VinylLoader size="lg" />
-        <div className="w-full space-y-2" role="status" aria-live="polite">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-terra-text">@{username} · 2026</p>
-          <p className="text-base font-bold text-ink">{b.loading.steps[progress.step]}</p>
-          <p className="text-xs text-soft">{b.loading.subtitle}</p>
-          <div className="mx-auto mt-3 h-2 w-full max-w-xs overflow-hidden rounded-full bg-card-2">
-            <div
-              className="h-full rounded-full bg-terra transition-all duration-300 ease-smooth"
-              style={{ width: `${progress.pct}%` }}
-            />
-          </div>
-        </div>
-      </div>
-    );
+    return <BeatbackLoading username={username} progress={progress} />;
   }
 
   if (data.empty || !story) {
@@ -125,7 +120,6 @@ export function BeatbackExperience({ username }: Props) {
   return (
     <BeatbackPlayer
       scenes={scenes}
-      pressing={story.pressing}
       muted={audio.muted}
       onToggleSound={audio.toggleMute}
       onNowPlaying={audio.setTrack}

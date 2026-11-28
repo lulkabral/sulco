@@ -9,6 +9,7 @@ import type { SealId } from "./seals";
 import { chooseSeal } from "./seal-rules";
 import { STORY_ROUTE, type StorySceneKey } from "./story-route";
 import { NIGHT_MIN_SAMPLE } from "./year-moments";
+import { pickVariety, type SoundTrack, type SoundtrackInput } from "./soundtrack";
 
 export type StoryTrack = { title: string; artist: string; image?: string | null };
 
@@ -57,7 +58,36 @@ export type StoryData = {
   colors: { track: string | null; artist: string | null };
   /** Faixa escondida: a mais tocada de 2025 que não tocou nenhuma vez em 2026 (etapa 7). */
   hidden: { track: StoryTrack } | null;
+  /** As músicas da trilha (soundtrack.ts): as dos capítulos fixos e as variadas, sorteadas na carga. */
+  soundtrack: SoundtrackInput;
 };
+
+/** Quantas músicas variadas a trilha sorteia (sobra para quando falta primeiro play ou álbum). */
+const VARIETY_COUNT = 6;
+
+/** As músicas da trilha: as fixas pelos dados e as variadas sorteadas entre as mais ouvidas. */
+function soundtrackInput(story: Omit<StoryData, "soundtrack">, data: BeatbackData, rand?: () => number): SoundtrackInput {
+  const pool = data.soundtrackPool ?? [];
+  const plain = (t: StoryTrack | undefined | null): SoundTrack | null => (t ? { title: t.title, artist: t.artist } : null);
+  const artist1 = story.artists[0]?.name ?? null;
+  const top1 = plain(story.tracks[0]);
+  const artistTrack = artist1 ? (pool.find((t) => t.artist === artist1) ?? null) : null;
+  const fixed = {
+    firstPlay: plain(story.firstPlay?.track),
+    loop: plain(story.loop?.track),
+    top1,
+    artistTrack,
+    albumTrack: data.albumTrack ?? null,
+    hidden: plain(story.hidden?.track),
+  };
+  const variety = pickVariety(pool, {
+    exclude: Object.values(fixed),
+    avoidArtists: artist1 ? [artist1] : [],
+    count: VARIETY_COUNT,
+    rand,
+  });
+  return { ...fixed, variety };
+}
 
 /** Plays de quem é daqui: o passaporte é de um site brasileiro, a casa é o Brasil. */
 export const HOME_COUNTRY: CountryCode = "BR";
@@ -104,7 +134,7 @@ function sealFor(data: BeatbackData): StoryData["seal"] {
 /** Monta os dados das cenas a partir do loader atual (o que ainda não existe fica null). */
 export function storyDataFrom(
   data: BeatbackData,
-  extra: { pressing: string; coverColors: string[]; colors?: StoryData["colors"] },
+  extra: { pressing: string; coverColors: string[]; colors?: StoryData["colors"]; rand?: () => number },
 ): StoryData {
   const passport = data.passport;
   const base = passport.totalWeight ?? passport.countries.reduce((s, c) => s + c.weight, 0);
@@ -119,7 +149,7 @@ export function storyDataFrom(
   const gem = data.recordShelf?.hiddenGem ?? null;
   const gemImage = gem ? (data.topArtists.find((a) => a.name === gem.name)?.imageUrl ?? null) : null;
 
-  return {
+  const story: Omit<StoryData, "soundtrack"> = {
     username: data.user.username,
     pressing: extra.pressing,
     firstPlay: m?.firstPlay
@@ -151,7 +181,7 @@ export function storyDataFrom(
       title: t.name,
       artist: t.artist,
       plays: t.playcount,
-      image: t.imageUrl ?? (i === 0 ? (m?.trackCover ?? null) : null),
+      image: t.imageUrl ?? m?.trackCovers?.[i] ?? (i === 0 ? (m?.trackCover ?? null) : null),
     })),
     trackPeak: m?.trackPeak ?? null,
     // Foto do artista: a do Deezer (busca de artista); sem ela, nenhuma (capa de álbum não é foto).
@@ -161,4 +191,5 @@ export function storyDataFrom(
     colors: extra.colors ?? { track: null, artist: null },
     hidden: m?.hidden ? { track: { title: m.hidden.title, artist: m.hidden.artist, image: m.hidden.image } } : null,
   };
+  return { ...story, soundtrack: soundtrackInput(story, data, extra.rand) };
 }

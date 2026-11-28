@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beatback 2026 · vinil splatter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@500&family=DM+Sans:opsz,wght@9..40,500;9..40,800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: de fábrica de discos: cada pessoa ganha a sua prensagem
+   IDEA: a prensagem de vinil colorido; a massa de cor é esmagada e vira gotas esticadas do rótulo para a borda
+   PICTURE: seis discos gerados por código (Canvas 2D, como os cartões do site), cada um com uma receita de prensagem
+   COLOUR and TYPE: fundo de sala escura do sulco; DM Sans 800 e DM Mono; as cores do vinil vêm das capas de cada pessoa
+   LAYOUT: disco grande em destaque com os controles, depois as receitas em grade */
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}
+:root{color-scheme:dark}
+body{background:#14110E;color:#FFF9F2;font:500 16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+.page{max-width:1240px;margin:0 auto;padding:clamp(28px,4vw,56px) max(5vw,16px) 72px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
+.hero canvas{width:100%;max-width:520px;aspect-ratio:1;display:block;margin:0 auto}
+h1{font:800 clamp(34px,5vw,52px)/1.02 "DM Sans",sans-serif;letter-spacing:-.045em;text-wrap:balance}
+h1 b{color:#E8A13A}
+.lead{margin-top:14px;max-width:56ch;color:rgba(255,249,242,.8)}
+.how{list-style:none;margin-top:18px;display:grid;gap:9px;font-size:15px;color:rgba(255,249,242,.85)}
+.how li{display:grid;grid-template-columns:24px 1fr;gap:10px}
+.how span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#E8A13A;color:#14110E;font:800 12px/1 "DM Sans",sans-serif}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;align-items:center}
+.btn{min-height:44px;padding:0 20px;border:0;border-radius:99px;background:#E8A13A;color:#14110E;font:800 15px/1 "DM Sans",sans-serif;cursor:pointer}
+.btn.ghost{background:transparent;color:#FFF9F2;box-shadow:inset 0 0 0 2px rgba(255,249,242,.35)}
+.btn:focus-visible{outline:3px solid #FFF9F2;outline-offset:3px}
+.note{margin-top:14px;font-size:13px;color:rgba(255,249,242,.55)}
+h2{margin-top:clamp(44px,6vw,80px);font:800 clamp(26px,3.4vw,36px)/1.05 "DM Sans",sans-serif;letter-spacing:-.04em}
+.sub{margin-top:8px;color:rgba(255,249,242,.7);max-width:70ch}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,3vw,44px);margin-top:28px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.hero{grid-template-columns:1fr}}
+figure canvas{width:100%;aspect-ratio:1;display:block;cursor:pointer}
+figcaption{margin-top:12px}
+figcaption b{display:block;font:800 19px/1.15 "DM Sans",sans-serif;letter-spacing:-.03em}
+figcaption p{margin-top:4px;font-size:14px;line-height:1.45;color:rgba(255,249,242,.75)}
+.sw{display:flex;gap:6px;margin-top:8px}
+.sw i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,249,242,.25)}
+.rules{margin-top:20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 32px;font-size:15px;color:rgba(255,249,242,.85)}
+@media(max-width:700px){.rules{grid-template-columns:1fr}}
+.rules b{color:#E8A13A}
+</style>
+</head>
+<body>
+<main class="page">
+  <section class="hero">
+    <canvas id="hero" aria-label="Vinil splatter gerado para @luan"></canvas>
+    <div>
+      <h1>Cada pessoa ganha a sua <b>prensagem</b>.</h1>
+      <p class="lead">O vinil splatter agora é desenhado como um disco de verdade. Na prensa, as pelotas de cor são esmagadas do centro para a borda, por isso cada pelota vira um leque de riscos, grossos no começo e afinando para a borda. As cores vêm das capas do ano da pessoa, e a semente vem do @, então o disco é sempre o mesmo para a mesma pessoa.</p>
+      <ol class="how">
+        <li><span>1</span><div><b>Base:</b> uma cor lisa, transparente ou dividida em duas, com a linha da divisão irregular.</div></li>
+        <li><span>2</span><div><b>Pelotas:</b> dezenas de pelotas de cor espalhadas pelo disco, cada uma virando um leque de riscos que corre para a borda.</div></li>
+        <li><span>3</span><div><b>Respingos:</b> pontinhos soltos e manchas maiores perto do rótulo.</div></li>
+        <li><span>4</span><div><b>Sulcos:</b> anéis finos, intervalos entre faixas, a área lisa perto do rótulo e a borda.</div></li>
+        <li><span>5</span><div><b>Rótulo de papel:</b> @, "beatback 2026", lado A e o furo.</div></li>
+      </ol>
+      <div class="ctl"><button class="btn" id="again">Prensar de novo</button><button class="btn ghost" id="sheen" aria-pressed="true">Reflexo: ligado</button></div>
+      <p class="note">"Prensar de novo" troca a semente só para você ver variações; no site, a semente é fixa por pessoa. Toque em qualquer disco para prensar só ele.</p>
+    </div>
+  </section>
+
+  <h2>Seis receitas de prensagem</h2>
+  <p class="sub">Cada receita vem de um dos discos de referência. O site escolhe a receita pela paleta das capas da pessoa (regras no fim).</p>
+  <section class="grid" id="grid"></section>
+
+  <h2>Como o site escolhe a receita</h2>
+  <div class="rules">
+    <p><b>Clássico:</b> é o padrão, quando as capas têm duas ou três cores fortes.</p>
+    <p><b>Meio a meio:</b> quando as duas cores mais usadas das capas contrastam muito (claro contra escuro).</p>
+    <p><b>Explosão:</b> quando uma cor domina o ano, como o artista nº 1 com mais de 20%.</p>
+    <p><b>Fumaça:</b> quando as capas são quase todas preto, branco e cinza.</p>
+    <p><b>Translúcido:</b> quando as capas são claras e frias.</p>
+    <p><b>Cores do ano:</b> para quem é onívoro: muitas cores e nenhuma dominante.</p>
+  </div>
+</main>
+<script>
+{
+/* ---------- gerador (portável para vinyl-splatter.ts) ---------- */
+function rng(seed) {
+  let a = typeof seed === 'string' ? [...seed].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 2654435761) >>> 0, 1779033703) : seed >>> 0;
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+const gauss = r => (r() + r() + r() - 1.5) / 1.5;
+
+function drawVinyl(ctx, cx, cy, R, o) {
+  const r = rng(o.seed), LR = R * .335;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+
+  /* 1. base */
+  ctx.fillStyle = o.base; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+  if (o.base2) {
+    const a = o.splitAngle ?? r() * Math.PI, nx = Math.cos(a + Math.PI / 2), ny = Math.sin(a + Math.PI / 2);
+    const ph1 = r() * 6, ph2 = r() * 6;
+    ctx.beginPath();
+    for (let k = 0; k <= 60; k++) {
+      const t = (k / 60 - .5) * 2.4 * R, w = Math.sin(t / R * 3 + ph1) * R * .06 + Math.sin(t / R * 7 + ph2) * R * .025;
+      const x = cx + Math.cos(a) * t + nx * w, y = cy + Math.sin(a) * t + ny * w;
+      k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.lineTo(cx + Math.cos(a) * 1.2 * R + nx * 2 * R, cy + Math.sin(a) * 1.2 * R + ny * 2 * R);
+    ctx.lineTo(cx - Math.cos(a) * 1.2 * R + nx * 2 * R, cy - Math.sin(a) * 1.2 * R + ny * 2 * R);
+    ctx.closePath(); ctx.fillStyle = o.base2; ctx.fill();
+    /* a cor de um lado escorre para o outro em riscos */
+    for (let k = 0; k < 70; k++) {
+      const th = a + (r() < .5 ? 0 : Math.PI) + gauss(r) * .35, r0 = LR * 1.05 + r() * R * .5;
+      comet(ctx, cx, cy, th, r0, (R - r0) * (.15 + r() * .5), R * (.004 + r() ** 3 * .02), r() < .5 ? o.base2 : o.base, .9);
+    }
+  }
+
+  /* 2. pelotas: cada pelota de cor fica num ponto do disco e, na prensa, vira um leque de riscos que corre para a borda */
+  const nSrc = o.sources ?? Math.round((14 + r() * 10) * (o.density ?? 1));
+  for (let s = 0; s < nSrc; s++) {
+    const col = pick(r, o.colors, o.weights), th0 = r() * Math.PI * 2;
+    const rs = LR * 1.04 + (R * .9 - LR * 1.04) * r() ** (o.burst ? 2.4 : 1.2);
+    const size = R * (.015 + r() ** 2 * .07) * (o.size ?? 1), spread = size / rs;
+    const n = Math.round(12 + r() * 40);
+    for (let k = 0; k < n; k++) {
+      const th = th0 + gauss(r) * spread;
+      const r0 = Math.max(LR * 1.03, rs + gauss(r) * size * .6);
+      const len = (R - r0) * (.08 + r() ** 1.6 * .6) * (o.smear ?? 1);
+      const w = R * (.0025 + r() ** 3 * .018) * Math.sqrt(o.size ?? 1);
+      comet(ctx, cx, cy, th, r0, len, w, col, .9 + r() * .1);
+      if (r() < .18) dot(ctx, cx, cy, th + gauss(r) * .01, r0 + len * (1.05 + r() * .2), w * (.5 + r() * .6), col);
+    }
+  }
+  /* coroa em volta do rótulo (receita Explosão) */
+  if (o.ring) for (let k = 0; k < 900; k++) {
+    const th = r() * Math.PI * 2, r0 = LR * (1.03 + r() * .12), len = (R - r0) * (.05 + r() ** 2.2 * .75);
+    comet(ctx, cx, cy, th, r0, len, R * (.003 + r() ** 3 * .016), pick(r, o.colors, o.weights), .95);
+  }
+  /* manchas grandes perto do rótulo (as pelotas que mais espalharam) */
+  for (let k = 0; k < (o.blots ?? 3); k++) {
+    const col = pick(r, o.colors, o.weights), th0 = r() * Math.PI * 2;
+    for (let j = 0; j < 26; j++) comet(ctx, cx, cy, th0 + gauss(r) * .18, LR * (1.02 + r() * .25), R * (.12 + r() * .3), R * (.012 + r() * .03), col, 1);
+  }
+  /* respingos soltos */
+  for (let k = 0; k < Math.round(260 * (o.density ?? 1)); k++) {
+    const th = r() * Math.PI * 2, rr = LR + (R - LR) * Math.sqrt(r());
+    ctx.fillStyle = pick(r, o.colors, o.weights); ctx.globalAlpha = .85;
+    ctx.beginPath(); ctx.ellipse(cx + Math.cos(th) * rr, cy + Math.sin(th) * rr, R * (.002 + r() * .005), R * (.0015 + r() * .003), th, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  /* 3. sulcos: área lisa perto do rótulo, anéis, intervalos entre faixas e borda */
+  const g0 = LR * 1.3, g1 = R * .965;
+  ctx.lineWidth = Math.max(.6, R * .0016);
+  for (let rr = g0, k = 0; rr < g1; rr += R * .0058, k++) {
+    ctx.strokeStyle = k % 2 ? 'rgba(0,0,0,.045)' : 'rgba(255,255,255,.035)';
+    ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+  }
+  const gaps = [.18, .37, .55, .74].map(t => g0 + (g1 - g0) * (t + gauss(r) * .03));
+  for (const rr of gaps) {
+    ctx.lineWidth = R * .004; ctx.strokeStyle = 'rgba(0,0,0,.09)';
+    ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = R * .0015; ctx.strokeStyle = 'rgba(255,255,255,.07)';
+    ctx.beginPath(); ctx.arc(cx, cy, rr + R * .004, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.lineWidth = R * .0025; ctx.strokeStyle = 'rgba(0,0,0,.18)';
+  ctx.beginPath(); ctx.arc(cx, cy, g0, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, LR * 1.12, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.06)';
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.arc(cx, cy, R * .975, 0, Math.PI * 2, true); ctx.fill();
+
+  /* 4. reflexo: duas faixas de luz opostas, como num disco brilhante (sutil) */
+  if (o.sheen && ctx.createConicGradient) {
+    const a = -Math.PI / 4, cg = ctx.createConicGradient(a, cx, cy), L = 'rgba(255,255,255,.13)', T = 'rgba(255,255,255,0)';
+    [[0, L], [.06, T], [.44, T], [.5, L], [.56, T], [.94, T], [1, L]].forEach(([t, c]) => cg.addColorStop(t, c));
+    ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.arc(cx, cy, LR * 1.12, 0, Math.PI * 2, true); ctx.fill();
+  }
+  ctx.restore();
+
+  /* contorno */
+  ctx.lineWidth = Math.max(1, R * .006); ctx.strokeStyle = 'rgba(0,0,0,.35)';
+  ctx.beginPath(); ctx.arc(cx, cy, R - ctx.lineWidth / 2, 0, Math.PI * 2); ctx.stroke();
+
+  /* 5. rótulo de papel */
+  const L = o.label;
+  ctx.fillStyle = L.bg; ctx.beginPath(); ctx.arc(cx, cy, LR, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = Math.max(.8, R * .003); ctx.strokeStyle = L.ink; ctx.globalAlpha = .35;
+  ctx.beginPath(); ctx.arc(cx, cy, LR * .9, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.fillStyle = L.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.font = `500 ${R * .028}px "DM Mono", monospace`; ctx.letterSpacing = `${R * .006}px`;
+  ctx.fillText('BEATBACK 2026', cx, cy - LR * .55);
+  ctx.font = `800 ${R * .085}px "DM Sans", sans-serif`; ctx.letterSpacing = `${-R * .004}px`;
+  ctx.fillText(L.title, cx, cy - LR * .18);
+  ctx.font = `500 ${R * .026}px "DM Mono", monospace`; ctx.letterSpacing = `${R * .005}px`;
+  ctx.fillText(L.sub.toUpperCase(), cx, cy + LR * .42);
+  ctx.fillText('LADO A · 33⅓ RPM', cx, cy + LR * .62);
+  ctx.textAlign = 'left'; ctx.fillText('S', cx + LR * .5, cy + LR * .1);
+  ctx.textAlign = 'right'; ctx.fillText('26', cx - LR * .5, cy + LR * .1);
+  ctx.letterSpacing = '0px';
+  ctx.fillStyle = o.hole; ctx.beginPath(); ctx.arc(cx, cy + LR * .08, R * .022, 0, Math.PI * 2); ctx.fill();
+}
+
+/* risco de cor: grosso no primeiro terço e afinando nas duas pontas, como a massa esticada na prensa */
+function comet(ctx, cx, cy, th, r0, len, w, col, alpha) {
+  const ux = Math.cos(th), uy = Math.sin(th), nx = -uy, ny = ux;
+  const P = (t, side) => { const d = r0 + len * t, ww = w * Math.sin(Math.PI * Math.min(1, t / .35) / 2) * (1 - Math.max(0, t - .35) / .65) ** .8; return [cx + ux * d + nx * ww * side, cy + uy * d + ny * ww * side]; };
+  ctx.globalAlpha = alpha; ctx.fillStyle = col;
+  ctx.beginPath();
+  for (let i = 0; i <= 8; i++) { const [x, y] = P(i / 8, 1); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  for (let i = 8; i >= 0; i--) { const [x, y] = P(i / 8, -1); ctx.lineTo(x, y); }
+  ctx.fill();
+  ctx.beginPath(); ctx.arc(cx + ux * (r0 + len * .3), cy + uy * (r0 + len * .3), w * .98, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+function dot(ctx, cx, cy, th, d, w, col) {
+  ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(cx + Math.cos(th) * d, cy + Math.sin(th) * d, w * 1.4, w, th, 0, Math.PI * 2); ctx.fill();
+}
+function pick(r, cols, w) {
+  if (!w) return cols[Math.floor(r() * cols.length)];
+  let t = r() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < cols.length; i++) { t -= w[i]; if (t <= 0) return cols[i]; }
+  return cols[cols.length - 1];
+}
+
+/* ---------- receitas (dados de exemplo; no site as cores vêm das capas) ---------- */
+const LABEL = {bg:'#E8A13A', ink:'#14110E', title:'@luan', sub:'sulco · prensagem 001'};
+const RECIPES = [
+  {name:'Clássico', ref:'Disco branco com respingos de duas ou três cores das capas (Americana: azul e amarelo).', base:'#F4EEE3', colors:['#2a6fb0', '#e8c23a', '#14110E'], weights:[5, 4, 1], density:1.1, label:LABEL},
+  {name:'Meio a meio', ref:'Duas cores divididas por uma linha irregular, com respingos atravessando (como o Northlane rosa e vinho).', base:'#f3d3d4', base2:'#8e1b2a', colors:['#2f3a44', '#14110E', '#f3d3d4'], weights:[4, 3, 2], burst:1, density:1, label:{...LABEL, bg:'#2a2520', ink:'#E8A13A'}},
+  {name:'Explosão', ref:'Uma coroa de cor em volta do rótulo que se espalha em raios (como o Erebe).', base:'#e9ecec', colors:['#1f8a9a', '#cfeee0'], weights:[7, 3], burst:1, ring:1, density:1.2, smear:1.2, blots:4, label:{...LABEL, bg:'#14110E', ink:'#FFF9F2'}},
+  {name:'Fumaça', ref:'Preto e branco esticados até virar listra, de ponta a ponta (como o Spagirls).', base:'#e8ecef', colors:['#14110E', '#FFFFFF', '#8f9aa3'], weights:[6, 3, 2], density:5.5, smear:2.1, label:{...LABEL, bg:'#14110E', ink:'#FFF9F2'}},
+  {name:'Translúcido', ref:'Disco turquesa com respingos escuros pequenos e espalhados (como o Capharnaüm, nas cores do sulco).', base:'#1aa6b8', colors:['#0E1424', '#14110E', '#9fe6ef'], weights:[5, 3, 1], density:5, size:.45, smear:.55, blots:0, label:{...LABEL, bg:'#0E1424', ink:'#26C9DE'}},
+  {name:'Cores do ano', ref:'Base escura com uma gota de cada capa do ano, para quem ouviu de tudo.', base:'#26211d', colors:['#2a6fb0', '#e8c23a', '#d83a2a', '#FF5BB2', '#26C9DE', '#C59BFF', '#F4EEE3'], density:1.4, label:LABEL}
+];
+
+let sheen = true;
+const seeds = RECIPES.map((_, i) => 'luan' + i);
+function paint(cv, recipe, seed) {
+  const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth;
+  cv.width = W * dpr; cv.height = W * dpr;
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, W);
+  drawVinyl(ctx, W / 2, W / 2, W / 2 - 2, {...recipe, seed, sheen, hole:'#14110E'});
+}
+const grid = document.getElementById('grid');
+grid.innerHTML = RECIPES.map((rc, i) => `<figure><canvas data-i="${i}" aria-label="Vinil ${rc.name}"></canvas><figcaption><b>${rc.name}</b><p>${rc.ref}</p><div class="sw">${[rc.base, rc.base2, ...rc.colors].filter(Boolean).map(c => `<i style="background:${c}"></i>`).join('')}</div></figcaption></figure>`).join('');
+const hero = document.getElementById('hero');
+let heroSeed = 'luan';
+function all() {
+  paint(hero, RECIPES[1], heroSeed);
+  grid.querySelectorAll('canvas').forEach(cv => paint(cv, RECIPES[+cv.dataset.i], seeds[+cv.dataset.i]));
+}
+grid.addEventListener('click', e => { const cv = e.target.closest('canvas'); if (!cv) return; const i = +cv.dataset.i; seeds[i] = 'x' + Math.random(); paint(cv, RECIPES[i], seeds[i]); });
+document.getElementById('again').addEventListener('click', () => { heroSeed = 'x' + Math.random(); for (let i = 0; i < seeds.length; i++) seeds[i] = 'x' + Math.random(); all(); });
+const sb = document.getElementById('sheen');
+sb.addEventListener('click', () => { sheen = !sheen; sb.setAttribute('aria-pressed', sheen); sb.textContent = 'Reflexo: ' + (sheen ? 'ligado' : 'desligado'); all(); });
+const ro = new ResizeObserver(() => all());
+ro.observe(document.body);
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(all);
+}
+</script>
+</body>
+</html>

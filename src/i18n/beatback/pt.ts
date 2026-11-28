@@ -4,48 +4,81 @@
 export const beatbackPt = {
   meta: {
     title: "Beatback 2026",
-    description:
-      "Sua retrospectiva anual do Last.fm em forma de vinil: pilha física de LPs, vinil splatter das suas capas, 4 trimestres, garimpo e Set B2B com amigos.",
+    description: "Seu ano no Last.fm em dois lados de um disco, com suas músicas, artistas, cores e pôsteres.",
     userTitle: (user: string) => `Beatback 2026 · @${user}`,
     userDescription: (user: string) => `A prensagem anual de 2026 de @${user} no sulco, com dados públicos do Last.fm.`,
-    b2bTitle: "Set B2B 2026 · Beatback",
-    b2bDescription: "Compare seu 2026 no Last.fm com o de um amigo: sintonia, artistas em comum e troca de vinil.",
   },
   landing: {
     eyebrow: "Edição anual · 2026",
     title: "beatback 2026",
-    subtitle:
-      "Seu ano no Last.fm prensado em 7 capítulos interativos: pilha física de LPs, vinil splatter das suas capas, trimestres, garimpo e duelo com 2025.",
+    subtitle: "Seu ano no Last.fm em dois lados de um disco, com suas músicas, artistas, cores e pôsteres.",
     submit: "Abrir Beatback",
     sending: "Preparando…",
-    countdownTitle: "Lançamento oficial em 01/12",
+    countdownTitle: "Libera dia 30/11",
+    countdownUnitsLong: { d: "dias", h: "horas", m: "min", s: "seg" },
+    lockedNote: "O formulário abre aqui quando a contagem zerar.",
     countdownLive: "Beatback 2026 no ar",
     countdownUnits: { d: "d", h: "h", m: "m", s: "s" },
-    chaptersEyebrow: "7 capítulos na agulha",
-    chaptersHeading: "O que entra na prensagem do seu ano",
-    chapters: [
-      { num: "01", title: "Pilha física de vinis", body: "Seus minutos viram LPs reais empilhados — altura e peso exatos." },
-      { num: "02", title: "Vinil splatter único", body: "Um disco marmorizado pintado com as cores das suas 9 capas do ano." },
-      { num: "03", title: "Discos da obsessão", body: "Seu Top 5 em tamanho proporcional e quantas vezes o #1 tomou a agulha." },
-      { num: "04", title: "As 4 fases do ano", body: "Quem mandou em cada trimestre (Jan–Dez) e qual foi seu pico." },
-      { num: "05", title: "Duelo 2025 → 2026", body: "Passagem de bastão no #1, grande estreia e quem você superou." },
-      { num: "06", title: "DNA da loja", body: "Mainstream vs. garimpo, achado da caixa, passaporte e arquétipo." },
-      { num: "07", title: "Contracapa oficial", body: "Lado A e Lado B do seu 2026 com ficha técnica completa." },
-    ],
-    b2bEyebrow: "Modo em dupla",
-    b2bHeading: "Set B2B 2026 com um amigo",
-    b2bBody: "Coloque dois perfis do Last.fm nos pratos e descubra a sintonia, os artistas em comum e a troca de vinil.",
-    b2bCta: "Montar Set B2B",
     backMonthly: "Voltar para o recap mensal",
   },
+  soon: {
+    kicker: "Beatback 2026 · libera dia 30/11",
+    title: "Seu ano ainda está na prensa.",
+    body: "O Beatback libera dia 30 de novembro. Volte aqui quando a contagem zerar: seu disco vai estar pronto.",
+    back: "Ver a prévia",
+    ready: "Já liberou! Abrir meu Beatback",
+  },
+  entrance: {
+    "hello": "Seu ano está",
+    "line1": "prensado",
+    "line2": "em 2026.",
+    "intro": "O que você ouviu virou um disco. Descubra o seu Beatback.",
+    "hint": "Seu histórico público do Last.fm. Sem cadastro.",
+    "preview": "Uma prévia do disco",
+    "heading": "Tem muito de você",
+    "heading2": "nos dois lados desse disco.",
+    "presents": "sulco apresenta",
+    "edition": "edição",
+    "unique": "única.",
+    "yours": "a sua.",
+    "side": "lado A",
+    "year": "seu ano.",
+    "submit": "Ouvir meu ano",
+    "loadTitle": "Seu ano está",
+    "loadTitle2": "saindo do sulco.",
+    "progress": "Prensando seu Beatback",
+    "wait": "Pode levar um pouco. Seu disco está sendo feito aqui.",
+    "credit": "Dados do Last.fm",
+    "monthly": "Recap mensal",
+    "phases": [
+        "Seus discos e suas músicas",
+        "Seus artistas e suas descobertas",
+        "Sua prensagem, pronta para tocar"
+    ],
+    "cards": [
+        {
+            "label": "Lado A",
+            "title": "Do primeiro play ao último repeat.",
+            "body": "Sua pilha de LPs, seu passaporte musical e o selo que é a sua cara."
+        },
+        {
+            "label": "Lado B",
+            "title": "Quem ficou na sua cabeça.",
+            "body": "As músicas, os artistas e os discos que fizeram seu ano."
+        },
+        {
+            "label": "Sua prensagem",
+            "title": "Seu ano. Nas suas cores.",
+            "body": "Um vinil feito das suas capas e dois pôsteres para levar com você."
+        }
+    ]
+},
   loading: {
     subtitle: "prensando seu 2026 no navegador…",
     steps: {
       charts: "Lendo seus discos de 2026 no Last.fm…",
-      quarters: "Separando os 4 trimestres e comparando com 2025…",
       covers: "Buscando capas e número de faixas dos seus álbuns…",
       details: "Medindo garimpo, gêneros e passaporte musical…",
-      audio: "Afinando as prévias reais de 30 s…",
       moments: "Procurando os momentos do seu ano: o primeiro play, o loop, o auge…",
     },
   },
@@ -55,43 +88,6 @@ export const beatbackPt = {
     body: "Não encontramos reproduções públicas neste ano para esse perfil. Você pode ver o perfil completo em outros períodos ou tentar outro username.",
     openProfile: "Abrir perfil no sulco",
     tryAnother: "Tentar outro perfil",
-  },
-  b2b: {
-    eyebrow: "Set B2B · 2026",
-    title: "Dois toca-discos, um set",
-    subtitle: "Compare o 2026 de dois perfis do Last.fm e descubra a sintonia, os artistas em comum e qual vinil um precisa passar para o outro.",
-    userALabel: "Primeiro perfil",
-    userBLabel: "Segundo perfil",
-    userAPlaceholder: "ex.: seu_usuario",
-    userBPlaceholder: "ex.: amigo_lastfm",
-    submit: "Comparar sets",
-    loading: "Sincronizando os dois pratos…",
-    sameUser: "Digite dois perfis diferentes para montar o B2B.",
-    invalidUser: "Use dois usernames válidos do Last.fm (2 a 15 letras, números, _ ou -).",
-    syncLabel: "Sintonia em 2026",
-    sharedHeading: (n: number) => (n === 1 ? "1 artista em comum em 2026" : `${n} artistas em comum em 2026`),
-    noShared: "Nenhum artista em comum no Top 200 de 2026 — mas a troca de vinil abaixo resolve isso.",
-    swapHeading: "Troca de vinil",
-    swapPrompt: (from: string, to: string) => `@${from} passa para @${to}`,
-    swapNone: "Já ouviram praticamente tudo um do outro!",
-    emptyNote: (user: string) => `@${user} ainda não tem scrobbles públicos em 2026.`,
-    copyLink: "Copiar link do B2B",
-    copied: "Link copiado!",
-    reset: "Testar outra dupla",
-    openBeatback: (user: string) => `Beatback de @${user}`,
-    tiers: {
-      soulmates: { name: "Almas de Vitrola", line: "Vocês poderiam dividir a mesma estante sem brigar por um disco." },
-      same_crate: { name: "Mesma Caixa de Discos", line: "Sintonia alta: muitas referências cruzadas ao longo do ano." },
-      neighbors: { name: "Vizinhos de Prateleira", line: "Gostos com pontes boas — perfeito para trocar indicações." },
-      opposites: { name: "Opostos de Estante", line: "Universos paralelos em 2026: cada um tem muito para apresentar ao outro." },
-    },
-  },
-  export: {
-    studioEyebrow: "Pronto para postar · 9:16",
-    preparing: "Desenhando cartão…",
-    b2bButton: "Cartão B2B para postar",
-    b2bClose: "Esconder cartão",
-    b2bShareTitle: (a: string, b: string) => `Set B2B 2026 · @${a} × @${b}`,
   },
   /** Textos das cenas do Beatback v20 (src/components/beatback/scenes). */
   story: {
@@ -147,7 +143,6 @@ export const beatbackPt = {
     top: {
       listLine1: "Minhas músicas",
       listLine2Before: "de",
-      slot: "a nº 1 fica pro fim…",
       plays: (n: string) => `${n} plays`,
       times: (n: string) => `${n}×`,
     },
@@ -171,7 +166,7 @@ export const beatbackPt = {
       credit: "foto do artista · Deezer",
       badge: "nº 1",
       kicker: "Seu artista do ano",
-      share: (n: string) => `De cada **${n} músicas** que você ouviu, **uma** era deles.`,
+      share: (n: string, artist: string) => `De cada **${n} músicas** que você ouviu, **uma** era de **${artist}**.`,
       plays: (n: string) => `**${n} plays.**`,
       since: (date: string) => `Vocês se conheceram em **${date}**.`,
       ticketKicker: "Ingresso · show do ano",
@@ -182,7 +177,6 @@ export const beatbackPt = {
     },
     escalacao: {
       listLine1: "Meus artistas",
-      kicker: "palco sulco · line-up do meu ano",
       headliner: "nº 1 · headliner",
       plays: (n: string) => `${n} plays`,
       since: (date: string) => `desde ${date}`,
@@ -293,7 +287,6 @@ export const beatbackPt = {
   /** Moldura dos Stories novos (BeatbackPlayer): topo, lados e pausa. */
   player: {
     label: "Beatback 2026",
-    pressing: (n: string) => `beatback 2026 · nº ${n}`,
     track: (side: string, n: string) => `${side} · faixa ${n}`,
     sides: {
       opening: "abertura",
@@ -308,7 +301,6 @@ export const beatbackPt = {
     soundOn: "Ligar o som",
     soundOff: "Desligar o som",
     paused: "pausado",
-    nowPlaying: "tocando agora",
     controls: "Toque à direita para avançar, à esquerda para voltar, segure para pausar. Setas, Espaço e M no teclado.",
   },
   /** Selos (o rótulo da pessoa): nome, o dado em arco e a frase. PLANO-BEATBACK.md, seção 9. */
@@ -370,7 +362,7 @@ export const beatbackPt = {
   },
   og: {
     alt: "sulco Beatback 2026: sua retrospectiva anual do Last.fm em forma de vinil.",
-    line: "Seu ano no Last.fm em vinil: pilha de LPs, vinil splatter das suas capas e Set B2B.",
+    line: "Seu ano no Last.fm em dois lados de um disco, com suas músicas, artistas, cores e pôsteres.",
   },
 };
 
