@@ -245,3 +245,7 @@ Com a bancada em `npm run dev` na porta 3000, rode `node scripts/beatback-e2e.mj
 - Temas de cor para o recap.
 - Outros tamanhos de grade e grade de artistas.
 - Login com Spotify, se as regras da API mudarem.
+
+## Horário de estreia do Beatback (28/11/2026)
+
+- [x] Ajustar a contagem e a liberação para 30/11/2026 às 9h de Brasília, conforme pedido do dono.

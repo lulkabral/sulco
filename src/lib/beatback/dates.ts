@@ -2,10 +2,10 @@
 
 export const BEATBACK_YEAR = 2026;
 /**
- * Estreia oficial do Beatback 2026: 30 de novembro de 2026, 00h00 (horário de Brasília).
+ * Estreia oficial do Beatback 2026: 30 de novembro de 2026, 09h00 (horário de Brasília).
  * Antes disso o servidor não abre o Beatback de ninguém (só a contagem).
  */
-export const BEATBACK_LAUNCH_MS = Date.parse("2026-11-30T00:00:00-03:00");
+export const BEATBACK_LAUNCH_MS = Date.parse("2026-11-30T09:00:00-03:00");
 
 /** O Beatback já estreou neste instante? */
 export function isBeatbackLive(nowMs: number, launchMs = BEATBACK_LAUNCH_MS): boolean {

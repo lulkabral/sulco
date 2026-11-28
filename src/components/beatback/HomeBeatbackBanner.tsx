@@ -8,7 +8,7 @@ import { useBeatbackCountdown } from "./useBeatbackCountdown";
 /**
  * Destaque do Beatback 2026 logo abaixo do topo da página inicial, nas cores do Beatback
  * (cobalto, creme, âmbar e rosa):
- * - antes da estreia (30/11/2026, 00h de Brasília): "vem aí", contagem grande e link da prévia;
+ * - antes da estreia (30/11/2026, 09h de Brasília): "vem aí", contagem grande e link da prévia;
  * - depois: vira o convite "já está no ar", com o link para ouvir o ano.
  */
 export function HomeBeatbackBanner() {

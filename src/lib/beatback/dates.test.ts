@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { BEATBACK_LAUNCH_MS, countdownParts, isBeatbackLive } from "./dates";
 
 describe("beatback/dates", () => {
-  it("estreia em 30/11/2026 às 00h de Brasília", () => {
-    expect(new Date(BEATBACK_LAUNCH_MS).toISOString()).toBe("2026-11-30T03:00:00.000Z");
+  it("estreia em 30/11/2026 às 09h de Brasília", () => {
+    expect(new Date(BEATBACK_LAUNCH_MS).toISOString()).toBe("2026-11-30T12:00:00.000Z");
     expect(isBeatbackLive(BEATBACK_LAUNCH_MS - 1)).toBe(false);
     expect(isBeatbackLive(BEATBACK_LAUNCH_MS)).toBe(true);
   });

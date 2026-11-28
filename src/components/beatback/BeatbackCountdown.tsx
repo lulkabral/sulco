@@ -15,7 +15,7 @@ function pad(n: number): string {
 }
 
 /**
- * Contagem regressiva até a estreia (30/11/2026, 00h de Brasília).
+ * Contagem regressiva até a estreia (30/11/2026, 09h de Brasília).
  * Calcula somente no cliente para respeitar `cacheComponents` e evitar erro de hidratação.
  */
 export function BeatbackCountdown({ variant = "card" }: Props) {
