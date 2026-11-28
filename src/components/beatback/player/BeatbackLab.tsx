@@ -1,109 +1,222 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { ReactNode } from "react";
 import { pressingNumber } from "@/lib/beatback/player";
 import { STORY_ROUTE } from "@/lib/beatback/story-route";
 import { BB, SCENE_THEMES } from "@/lib/beatback/story-themes";
+import { YEAR_VINYL_RECIPE, type PressedVinylRecipe } from "@/lib/beatback/vinyl-splatter";
+import {
+  Arm,
+  Corner,
+  CornerDots,
+  CornerGrooves,
+  CornerLabel,
+  CornerMatrix,
+  Cover,
+  Disc,
+  DiscText,
+  Halo,
+  Photo,
+  PressedVinyl,
+  SceneBg,
+  SealLabel,
+  Sleeve,
+  Title,
+} from "../pieces";
 import { beatClass, BeatbackPlayer, type PlayerScene } from "./BeatbackPlayer";
 
 /**
- * Bancada de testes do player (só em desenvolvimento, /beatback/lab): o roteiro inteiro com
- * cenas de cor lisa, para conferir moldura, topo, tempos e as transições. Cada cena tem um disco
- * girando (o alvo `data-tr` das transições) e, onde o plano pede, o objeto que atravessa
- * (`data-share`). Não há texto de produto aqui.
+ * Bancada de testes do player (só em desenvolvimento, /beatback/lab): o roteiro inteiro com as
+ * peças da etapa 3 perto de onde vão ficar (disco, capa + disco, braço, halo, peças de canto,
+ * fundos, selo e vinil prensado), para conferir moldura, tempos, transições e peças.
+ * Os dados são de exemplo, como no protótipo; as cenas de verdade entram nas etapas 4 e 5.
  */
 
-/** Cenas cujo alvo é o disco inteiro (match cut e mergulho); nas outras, é o rótulo. */
-const WHOLE_DISC = new Set(["primeira", "total"]);
-/** Objeto compartilhado: quem sai (`from`) e quem recebe (`to`). */
-const SHARE: Record<string, { key: string; to?: boolean; round?: boolean }> = {
-  top: { key: "k1" },
-  musica: { key: "k1", to: true },
-  palpite: { key: "art", round: true },
-  artista: { key: "art", to: true, round: true },
+const { cobalto, rosa, ambar, tomate, turquesa, lilas, creme, preto } = BB;
+const VINYL: PressedVinylRecipe = {
+  ...YEAR_VINYL_RECIPE,
+  colors: ["#2a6fb0", "#e8c23a", "#d83a2a", rosa, turquesa, preto],
+  weights: [5, 4, 2, 2, 2, 1],
+  seed: "lab",
 };
+const KRYPTONITE = { bg: "#cfd6de", accent: "#2b3f63", mark: "K", ink: preto };
 
-function LabDisc({ id, vin, lab }: { id: string; vin: string; lab: string }) {
-  const whole = WHOLE_DISC.has(id);
-  return (
-    <div
-      className="spin"
-      data-tr={whole ? "" : undefined}
-      style={{
-        position: "absolute",
-        left: "22cqw",
-        top: "58cqh",
-        width: "56cqw",
-        aspectRatio: "1",
-        borderRadius: "50%",
-        background: `repeating-radial-gradient(circle, ${vin} 0 1.4cqw, color-mix(in srgb, ${vin} 80%, #000) 1.4cqw 1.7cqw)`,
-      }}
-    >
-      <span
-        data-tr={whole ? undefined : ""}
-        style={{
-          position: "absolute",
-          inset: "33%",
-          borderRadius: "50%",
-          background: `conic-gradient(${lab} 0 75%, ${BB.preto} 0)`,
-        }}
-      />
-    </div>
-  );
-}
+const at = (top: string, left: string, width: string, children: ReactNode) => (
+  <div style={{ position: "absolute", top, left, width, aspectRatio: "1" }}>{children}</div>
+);
 
-function LabShare({ id }: { id: string }) {
-  const s = SHARE[id];
-  if (!s) return null;
-  const size = s.to ? "34cqw" : "18cqw";
-  const item: CSSProperties = {
-    display: "block",
-    width: size,
-    aspectRatio: "1",
-    borderRadius: s.round ? "50%" : "1.4cqw",
-    background: `linear-gradient(135deg, ${BB.turquesa} 0 50%, ${BB.rosa} 50%)`,
-  };
-  const pos: CSSProperties = { position: "absolute", right: "7cqw", top: s.to ? "22cqh" : "44cqh" };
-  return s.to ? (
-    <div data-host style={pos}>
-      <span data-share={s.key} style={item} />
-    </div>
-  ) : (
-    <span data-share={s.key} style={{ ...item, ...pos }} />
-  );
-}
-
-const SCENES: PlayerScene[] = STORY_ROUTE.map((step) => {
-  const th = SCENE_THEMES[step.theme];
-  return {
-    ...step,
-    np: [step.id],
-    spin: step.id === "agulha" ? 0.4 : 1,
-    exitCover: step.id === "escalacao" ? { bg: "#2a6fb0", accent: "#e8c23a", mark: "Am" } : undefined,
-    render: (beat: number) => (
-      <>
-        <div className="abs" style={{ top: "22cqh" }}>
-          <p className={beatClass(beat, 0, "mono f")}>{step.theme}</p>
-          <span className={beatClass(beat, 0, "tl l")}>
-            <span>
-              {step.id}
-              <span className="acc">.</span>
-            </span>
-          </span>
-          {step.dur.map((d, k) => (
-            <span key={k} className={beatClass(beat, k, "tl")}>
-              <span style={{ transitionDelay: "120ms" }}>
-                {k + 1}/{step.dur.length} · {d == null ? "toque" : d}
-              </span>
-            </span>
+function pieces(id: string, beat: number): ReactNode {
+  const on = (k: number) => beat >= k;
+  switch (id) {
+    case "agulha":
+      return (
+        <>
+          <SceneBg kind="brilho" on={on(0)} />
+          {at("50cqh", "22cqw", "56cqw", (
+            <>
+              <Halo kind="pontos" size={118} on={on(0)} c1={ambar} c2="rgba(255,246,232,.55)" radii={[89, 97]} />
+              <Disc vinyl={rosa} label={ambar} target="label">
+                <DiscText size={42} fill={preto} dy={13}>
+                  s
+                </DiscText>
+              </Disc>
+            </>
           ))}
+        </>
+      );
+    case "primeira":
+      return (
+        <Sleeve
+          on={on(0)}
+          style={{ top: "50cqh" }}
+          cover={{ bg: "#d83a2a", accent: ambar, mark: "MB", ink: creme }}
+          disc={
+            <>
+              <Halo kind="pontos" size={150} on={on(1)} k={0.12} c1={ambar} c2={turquesa} />
+              <Disc vinyl={turquesa} label={ambar} target="disc" />
+            </>
+          }
+        />
+      );
+    case "total":
+      return (
+        <>
+          <SceneBg kind="disco" on={on(0)} />
+          <div className={beatClass(beat, 0, "f")} style={{ position: "absolute", width: "120cqw", left: "-10cqw", bottom: "-72cqw" }}>
+            <Disc vinyl={cobalto} label={preto} target="disc" />
+          </div>
+        </>
+      );
+    case "pilha":
+      return <SceneBg kind="disco" on={on(0)} />;
+    case "loop":
+      return (
+        <>
+          <SceneBg kind="disco" on={on(0)} />
+          <div style={{ position: "absolute", left: "13cqw", top: "52cqh", width: "74cqw", aspectRatio: "1", color: creme }}>
+            <div style={{ position: "relative", width: "100%", height: "100%" }}>
+              <Halo kind="pontos" size={128} on={on(0)} k={0.3} c1={ambar} c2={creme} radii={[83, 93]} />
+              <Disc vinyl={turquesa} label={preto} target="label" />
+            </div>
+            <Arm down={on(1)} />
+          </div>
+        </>
+      );
+    case "cult":
+      return (
+        <>
+          <SceneBg kind="brilho" on={on(0)} />
+          <Corner cx={76} cy={25.6} w={52} on={on(3)} k={0.18}>
+            <CornerMatrix c={lilas} text="BB-2026-0417-A ▲ SELO CULT · 4.312 OUVINTES · PRENSAGEM Nº 0417 · BB-2026-0417-A ▲ SELO CULT ·" />
+          </Corner>
+          <SealLabel seal="cult" data="4.312 ouvintes" className="seal" style={{ left: "24cqw", top: "56cqh", width: "52cqw" }} target />
+        </>
+      );
+    case "virar":
+      return (
+        <>
+          <SceneBg kind="disco" on={on(0)} />
+          <Corner cx={99} cy={33} w={46} on={on(0)} k={0.2}>
+            <CornerLabel c={ambar} ink={preto} hole={preto} big="A" text="LADO A · 33⅓ RPM · BEATBACK 2026 · FIM DO LADO A ·" />
+          </Corner>
+          {at("56cqh", "22cqw", "56cqw", <Disc vinyl={rosa} label={ambar} target="label" />)}
+        </>
+      );
+    case "top":
+      return (
+        <>
+          <Corner cx={112} cy={40} w={52} on={on(0)} k={0.25}>
+            <CornerGrooves c={tomate} s={creme} lab={preto} lr={34} w={3.6} st={8.5} />
+          </Corner>
+          <Cover {...KRYPTONITE} share="k1" style={{ position: "absolute", left: "7cqw", top: "56cqh", width: "34cqw", fontSize: "11cqw" }} />
+        </>
+      );
+    case "musica":
+      return (
+        <Sleeve
+          on={on(0)}
+          host
+          share="k1"
+          style={{ top: "44cqh" }}
+          cover={KRYPTONITE}
+          disc={
+            <>
+              <Halo kind="ecos" size={150} on={on(1)} c1="rgba(43,63,99,.55)" c2={tomate} />
+              <Disc vinyl={rosa} label={ambar} target="label">
+                <DiscText size={20} fill={preto} dy={7}>
+                  nº 1
+                </DiscText>
+              </Disc>
+            </>
+          }
+        />
+      );
+    case "palpite":
+      return (
+        <>
+          <Corner cx={100} cy={22} w={34} on={on(0)} k={0.2}>
+            <CornerDots rows={[[90, 22, 6, preto], [70, 18, 6, cobalto], [50, 14, 6, preto]]} />
+          </Corner>
+          <Photo mark="GD" bg="#d9c94a" ink="#35310f" share="art" style={{ position: "absolute", left: "7cqw", top: "56cqh" }} />
+        </>
+      );
+    case "artista":
+      return (
+        <div data-host="" style={{ position: "absolute", left: "19cqw", top: "40cqh", width: "62cqw", aspectRatio: "1" }}>
+          <Disc vinyl={cobalto} label="#d9c94a" labelR={48} target="label">
+            <DiscText size={30} fill="#35310f" dy={10}>
+              GD
+            </DiscText>
+          </Disc>
+          <span data-share="art" style={{ position: "absolute", left: "26%", top: "26%", width: "48%", aspectRatio: "1", borderRadius: "50%" }} />
         </div>
-        <LabShare id={step.id} />
-        <LabDisc id={step.id} vin={th.vin} lab={th.acc} />
-      </>
-    ),
-  };
-});
+      );
+    case "escalacao":
+      return at("56cqh", "22cqw", "56cqw", <Disc vinyl={ambar} label={preto} target="label" />);
+    case "estante":
+      return (
+        <>
+          <SceneBg kind="bloco" on={on(0)} color={ambar} style={{ left: "-8cqw", top: "60cqh", width: "16cqw", height: "12cqh" }} />
+          <Corner cx={101} cy={20} w={30} on={on(0)} k={0.2}>
+            <CornerLabel c={creme} ink={tomate} hole={tomate} big="nº1" text="SEÇÃO ROCK · DISCOS · SEBO DO SULCO ·" />
+          </Corner>
+          {at("56cqh", "22cqw", "56cqw", <Disc vinyl={turquesa} label={ambar} target="label" />)}
+        </>
+      );
+    case "cores":
+      return (
+        <>
+          <SceneBg kind="brilho" on={on(0)} />
+          {at("50cqh", "14cqw", "72cqw", <PressedVinyl recipe={VINYL} seal="cult" sealData="4.312 ouvintes" target="label" />)}
+        </>
+      );
+    case "fim":
+      return at("50cqh", "14cqw", "72cqw", <PressedVinyl recipe={VINYL} seal="onivoro" sealData="9 gêneros" target="hole" />);
+    default:
+      return at("56cqh", "22cqw", "56cqw", <Disc vinyl={SCENE_THEMES.cob.vin} label={ambar} target="label" />);
+  }
+}
+
+const SCENES: PlayerScene[] = STORY_ROUTE.map((step) => ({
+  ...step,
+  np: [step.id],
+  spin: step.id === "agulha" ? 0.4 : 1,
+  exitCover: step.id === "escalacao" ? { bg: "#2a6fb0", accent: "#e8c23a", mark: "Am" } : undefined,
+  render: (beat: number) => (
+    <>
+      {pieces(step.id, beat)}
+      <div className="abs" style={{ top: "22cqh" }}>
+        <p className={beatClass(beat, 0, "mono f")}>{step.theme}</p>
+        <Title on={beat >= 0} large>{`${step.id}.`}</Title>
+        {step.dur.map((d, k) => (
+          <Title key={k} on={beat >= k} delay={120}>
+            {`${k + 1}/${step.dur.length} · ${d == null ? "toque" : d}`}
+          </Title>
+        ))}
+      </div>
+    </>
+  ),
+}));
 
 export function BeatbackLab() {
   return <BeatbackPlayer scenes={SCENES} pressing={pressingNumber("lab")} debugHook />;
