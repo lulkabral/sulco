@@ -88,6 +88,12 @@ describe("storyDataFrom", () => {
       { name: "pop", weight: 40, artists: [] },
     ],
     previews: [{ title: "Song", artist: "A", previewUrl: "", link: null }],
+    year: 2026,
+    artistListeners: [
+      { name: "A", plays: 300, rank: 1, listeners: 2_000_000 },
+      { name: "Raro", plays: 50, rank: 2, listeners: 900 },
+    ],
+    moments: null,
   } as unknown as BeatbackData;
 
   it("põe a casa primeiro, calcula as partes e o carimbo inesperado", () => {
@@ -107,5 +113,30 @@ describe("storyDataFrom", () => {
     expect(d.firstPlay).toBeNull();
     expect(d.loop).toBeNull();
     expect(d.nowPlaying).toEqual(["Song · A"]);
+  });
+
+  it("com os momentos do ano: primeiro play, loop, auge, desde, escondida e fotos do Deezer", () => {
+    const withMoments = {
+      ...data,
+      moments: {
+        firstPlay: { at: 100, title: "Song", artist: "A", image: null, replays: 39 },
+        loop: { day: 200, title: "Song", artist: "A", times: 23, image: null },
+        trackPeak: { day: 300, plays: 9 },
+        artistSince: 400,
+        hidden: { title: "Velha", artist: "B", image: null },
+        night: { pct: 10, sample: 1000 },
+        perDay: 3,
+        artistPhotos: { A: "https://deezer/a.jpg", Raro: null },
+        trackCover: "https://x/song.jpg",
+      },
+    } as BeatbackData;
+    const d = storyDataFrom(withMoments, { pressing: "0001", coverColors: [] });
+    expect(d.firstPlay).toEqual({ at: 100, track: { title: "Song", artist: "A", image: null }, replays: 39 });
+    expect(d.loop?.times).toBe(23);
+    expect(d.trackPeak).toEqual({ day: 300, plays: 9 });
+    expect(d.artistSince).toBe(400);
+    expect(d.hidden?.track.title).toBe("Velha");
+    expect(d.artists.map((a) => a.image)).toEqual(["https://deezer/a.jpg", null]);
+    expect(d.tracks[0].image).toBe("https://x/song.jpg");
   });
 });

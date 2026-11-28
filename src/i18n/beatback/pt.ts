@@ -46,6 +46,7 @@ export const beatbackPt = {
       covers: "Buscando capas e número de faixas dos seus álbuns…",
       details: "Medindo garimpo, gêneros e passaporte musical…",
       audio: "Afinando as prévias reais de 30 s…",
+      moments: "Procurando os momentos do seu ano: o primeiro play, o loop, o auge…",
     },
   },
   empty: {

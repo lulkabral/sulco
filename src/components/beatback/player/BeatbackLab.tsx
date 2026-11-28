@@ -323,7 +323,10 @@ export function BeatbackLab() {
         const colors = await coverColors(loaded.topAlbums.map((a) => a.imageUrl).filter((x): x is string => Boolean(x)));
         // Cor da capa da música do ano e da foto do artista do ano (fundo das duas cenas).
         const [track, artist] = await Promise.all(
-          [loaded.topTracks[0]?.imageUrl, loaded.topArtists[0]?.imageUrl].map(async (url) => {
+          [
+            loaded.topTracks[0]?.imageUrl ?? loaded.moments?.trackCover,
+            (loaded.topArtists[0] && loaded.moments?.artistPhotos[loaded.topArtists[0].name]) ?? loaded.topArtists[0]?.imageUrl,
+          ].map(async (url) => {
             if (!url) return null;
             const img = await loadImage(thumbUrl(url), 8000);
             const rgb = img ? sampleCoverRgb(img) : null;
@@ -340,6 +343,10 @@ export function BeatbackLab() {
   // Até ler o endereço, nada: sem isso, a história de exemplo pisca antes dos dados reais.
   const story = user === undefined ? null : user ? data : EXAMPLE;
   const scenes = useMemo(() => (story ? buildStoryScenes(story, placeholder) : []), [story]);
+  // Para inspecionar os dados no console da bancada.
+  useEffect(() => {
+    (window as typeof window & { __story?: StoryData | null }).__story = story;
+  }, [story]);
   if (!story) return <p style={{ padding: 24, fontFamily: "monospace" }}>{status || "…"}</p>;
   return <BeatbackPlayer key={story.pressing} scenes={scenes} pressing={story.pressing} debugHook />;
 }

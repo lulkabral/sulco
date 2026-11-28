@@ -45,6 +45,7 @@ export const beatbackEn: BeatbackDict = {
       covers: "Fetching album covers and track counts…",
       details: "Measuring digging score, genres and musical passport…",
       audio: "Cueing up real 30s track previews…",
+      moments: "Finding the moments of your year: the first play, the loop, the peak…",
     },
   },
   empty: {

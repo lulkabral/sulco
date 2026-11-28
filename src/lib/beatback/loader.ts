@@ -21,6 +21,7 @@ import { yearRange } from "@/lib/months";
 import type { TrackPreview } from "@/lib/preview/deezer";
 import { computeB2B, type B2BResult } from "./b2b";
 import { computePassport, type MusicalPassport } from "./countries";
+import { loadYearMoments, type YearMoments } from "./year-details";
 import { BEATBACK_YEAR, quarterRanges, type QuarterId } from "./dates";
 import {
   artistKey,
@@ -70,7 +71,7 @@ async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
   return body as T;
 }
 
-export type BeatbackStep = "charts" | "quarters" | "covers" | "details" | "audio";
+export type BeatbackStep = "charts" | "quarters" | "covers" | "details" | "audio" | "moments";
 export type BeatbackProgress = { step: BeatbackStep; pct: number };
 
 export type BeatbackAlbum = TopAlbum & { trackCount: number | null };
@@ -104,6 +105,10 @@ export type BeatbackData = {
   genres: Genre[] | null;
   equalizer: EqualizerProfile;
   previews: TrackPreview[];
+  /** Top 15 artistas com os ouvintes no Last.fm (para as regras dos selos). */
+  artistListeners: { name: string; plays: number; rank: number; listeners: number | null }[];
+  /** Dados novos do Beatback v20 (busca dirigida). Null quando o ano está vazio. */
+  moments: YearMoments | null;
 };
 
 function chartUrl(username: string, type: "artists" | "albums" | "tracks", from: number, to: number, limit?: number) {
@@ -153,7 +158,8 @@ export async function loadBeatback(
     getJson<UserInfo>(`/api/lastfm/user?${new URLSearchParams({ user: username })}`, signal),
     getJson<ChartResponse>(chartUrl(username, "artists", range2026.from, range2026.to, YEAR_ARTIST_LIMIT), signal),
     getJson<ChartResponse>(chartUrl(username, "albums", range2026.from, range2026.to, 50), signal),
-    getJson<ChartResponse>(chartUrl(username, "tracks", range2026.from, range2026.to, 50), signal),
+    // Até 200 músicas: a lista completa diz se uma faixa de 2025 não tocou em 2026 (faixa escondida).
+    getJson<ChartResponse>(chartUrl(username, "tracks", range2026.from, range2026.to, 200), signal),
   ]);
 
   const rawArtists = artistsChart.items as TopArtist[];
@@ -195,6 +201,8 @@ export async function loadBeatback(
         loyalCrown: false,
       }),
       previews: [],
+      artistListeners: [],
+      moments: null,
     };
   }
 
@@ -402,6 +410,23 @@ export async function loadBeatback(
       }
     : null;
 
+  // 6) Momentos do ano (busca dirigida, seção 11 do plano do Beatback v20).
+  onProgress({ step: "moments", pct: 96 });
+  const moments = await loadYearMoments(
+    {
+      username,
+      year,
+      nowSeconds,
+      yearRange: range2026,
+      totalPlays,
+      yearTracks: tracksChart,
+      topArtists: rawArtists,
+      prevRange: hadPrevYear && rangePrev ? { from: rangePrev.from, to: rangePrev.to } : null,
+    },
+    <T,>(url: string) => getJson<T>(url, signal),
+    signal,
+  );
+
   onProgress({ step: "audio", pct: 100 });
 
   return {
@@ -431,6 +456,13 @@ export async function loadBeatback(
     genres,
     equalizer,
     previews,
+    artistListeners: shelfSlice.map((a, i) => ({
+      name: a.name,
+      plays: a.playcount,
+      rank: a.rank,
+      listeners: statsList[i]?.listeners ?? null,
+    })),
+    moments,
   };
 }
 

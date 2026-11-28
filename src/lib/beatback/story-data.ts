@@ -6,7 +6,9 @@
 import type { CountryCode } from "./countries";
 import type { BeatbackData } from "./loader";
 import type { SealId } from "./seals";
+import { chooseSeal } from "./seal-rules";
 import { STORY_ROUTE, type StorySceneKey } from "./story-route";
+import { NIGHT_MIN_SAMPLE } from "./year-moments";
 
 export type StoryTrack = { title: string; artist: string; image?: string | null };
 
@@ -81,18 +83,22 @@ export function availableScenes(d: StoryData): StorySceneKey[] {
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 
-/**
- * Selo provisório até a etapa 7 (as regras completas da seção 9 precisam de dados novos):
- * cult se um artista do top 5 tem menos de 10 mil ouvintes; monogâmico se o nº 1 passa de 20%;
- * senão onívoro, com o número de gêneros.
- */
-function provisionalSeal(data: BeatbackData, genres: number): StoryData["seal"] {
-  const gem = data.recordShelf?.hiddenGem;
-  if (gem && gem.rank <= 5 && gem.listeners < 10_000) return { id: "cult", args: [String(gem.listeners)] };
-  const top = data.topArtists[0];
-  const share = top ? pct(top.playcount, data.totals.plays) : 0;
-  if (top && share > 20) return { id: "monogamico", args: [String(share), top.name] };
-  return { id: "onivoro", args: [String(Math.max(genres, 1))] };
+/** O selo pelas regras da seção 9 (seal-rules.ts), com os dados que o loader tem. */
+function sealFor(data: BeatbackData): StoryData["seal"] {
+  const m = data.moments;
+  return chooseSeal({
+    totalPlays: data.totals.plays,
+    artists: data.artistListeners,
+    countries: data.passport.countries,
+    totalCountries: data.passport.totalCountries,
+    countryWeightTotal: data.passport.totalWeight,
+    genres: (data.genres ?? []).map((g) => ({ name: g.name, weight: g.weight })),
+    loopTimes: m?.loop?.times ?? null,
+    night: m?.night ?? null,
+    nightMinSample: NIGHT_MIN_SAMPLE,
+    perDay: m?.perDay ?? 0,
+    year: data.year,
+  });
 }
 
 /** Monta os dados das cenas a partir do loader atual (o que ainda não existe fica null). */
@@ -109,15 +115,23 @@ export function storyDataFrom(
   const genreSum = (data.genres ?? []).reduce((s, g) => s + g.weight, 0);
   const genres = (data.genres ?? []).slice(0, 5).map((g) => ({ name: g.name, pct: pct(g.weight, genreSum) }));
 
+  const m = data.moments;
   const gem = data.recordShelf?.hiddenGem ?? null;
   const gemImage = gem ? (data.topArtists.find((a) => a.name === gem.name)?.imageUrl ?? null) : null;
 
   return {
     username: data.user.username,
     pressing: extra.pressing,
-    firstPlay: null,
+    firstPlay: m?.firstPlay
+      ? {
+          at: m.firstPlay.at,
+          track: { title: m.firstPlay.title, artist: m.firstPlay.artist, image: m.firstPlay.image },
+          // Sem certeza de quantas vezes, 0: a frase das repetições não aparece.
+          replays: m.firstPlay.replays ?? 0,
+        }
+      : null,
     total: { plays: data.totals.plays, minutes: data.minutes },
-    loop: null,
+    loop: m?.loop ? { day: m.loop.day, track: { title: m.loop.title, artist: m.loop.artist, image: m.loop.image }, times: m.loop.times } : null,
     passport:
       shown.length > 0
         ? {
@@ -130,15 +144,21 @@ export function storyDataFrom(
         : null,
     genres,
     cult: gem ? { artist: gem.name, listeners: gem.listeners, image: gemImage } : null,
-    seal: provisionalSeal(data, data.genres?.length ?? 0),
+    seal: sealFor(data),
     coverColors: extra.coverColors,
     nowPlaying: data.previews.map((p) => `${p.title} · ${p.artist}`),
-    tracks: data.topTracks.slice(0, 5).map((t) => ({ title: t.name, artist: t.artist, plays: t.playcount, image: t.imageUrl ?? null })),
-    trackPeak: null,
-    artists: data.topArtists.slice(0, 5).map((a) => ({ name: a.name, plays: a.playcount, image: a.imageUrl })),
-    artistSince: null,
+    tracks: data.topTracks.slice(0, 5).map((t, i) => ({
+      title: t.name,
+      artist: t.artist,
+      plays: t.playcount,
+      image: t.imageUrl ?? (i === 0 ? (m?.trackCover ?? null) : null),
+    })),
+    trackPeak: m?.trackPeak ?? null,
+    // Foto do artista: a do Deezer (busca de artista); sem ela, nenhuma (capa de álbum não é foto).
+    artists: data.topArtists.slice(0, 5).map((a) => ({ name: a.name, plays: a.playcount, image: m ? (m.artistPhotos[a.name] ?? null) : a.imageUrl })),
+    artistSince: m?.artistSince ?? null,
     albums: data.topAlbums.slice(0, 5).map((a) => ({ name: a.name, artist: a.artist, image: a.imageUrl })),
     colors: extra.colors ?? { track: null, artist: null },
-    hidden: null,
+    hidden: m?.hidden ? { track: { title: m.hidden.title, artist: m.hidden.artist, image: m.hidden.image } } : null,
   };
 }
