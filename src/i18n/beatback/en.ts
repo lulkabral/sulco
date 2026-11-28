@@ -305,6 +305,24 @@ export const beatbackEn: BeatbackDict = {
     genresEyebrow: "Genre of the year",
     genresNext: "Then came",
   },
+  /** Frame of the new Stories (BeatbackPlayer): top bar, sides and pause. */
+  player: {
+    label: "Beatback 2026",
+    pressing: (n: string) => `beatback 2026 · no. ${n}`,
+    track: (side: string, n: string) => `${side} · track ${n}`,
+    sides: {
+      opening: "intro",
+      sideA: "side A",
+      break: "intermission",
+      sideB: "side B",
+      backCover: "back cover",
+      hidden: "hidden track",
+    },
+    groups: { sideA: "Side A", sideB: "Side B" },
+    paused: "paused",
+    nowPlaying: "now playing",
+    controls: "Tap right to go forward, left to go back, hold to pause. Arrows, Space and M on the keyboard.",
+  },
   og: {
     alt: "sulco Beatback 2026: your annual Last.fm year in vinyl.",
     line: "Your Last.fm year in vinyl: LP stack, custom splatter record and B2B Set.",

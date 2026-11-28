@@ -305,6 +305,24 @@ export const beatbackEs: BeatbackDict = {
     genresEyebrow: "Género del año",
     genresNext: "Después vinieron",
   },
+  /** Marco de las Stories nuevas (BeatbackPlayer): barra superior, lados y pausa. */
+  player: {
+    label: "Beatback 2026",
+    pressing: (n: string) => `beatback 2026 · n.º ${n}`,
+    track: (side: string, n: string) => `${side} · pista ${n}`,
+    sides: {
+      opening: "apertura",
+      sideA: "lado A",
+      break: "intermedio",
+      sideB: "lado B",
+      backCover: "contraportada",
+      hidden: "pista oculta",
+    },
+    groups: { sideA: "Lado A", sideB: "Lado B" },
+    paused: "en pausa",
+    nowPlaying: "sonando ahora",
+    controls: "Toca a la derecha para avanzar, a la izquierda para volver, mantén pulsado para pausar. Flechas, Espacio y M en el teclado.",
+  },
   og: {
     alt: "sulco Beatback 2026: tu retrospectiva anual de Last.fm en formato vinilo.",
     line: "Tu año en Last.fm en vinilo: pila de LPs, vinilo splatter de tus portadas y Set B2B.",

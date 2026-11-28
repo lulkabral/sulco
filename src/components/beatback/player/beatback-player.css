@@ -1,0 +1,341 @@
+/* Beatback 2026 · moldura dos Stories (protótipo v20, docs/beatback/beatback-v20.html).
+   Tudo fica dentro de .bb para não vazar para o resto do site. Dentro do .phone, as medidas são
+   em cqw/cqh: o celular é um container de tamanho. Animação só com transform e opacity. */
+
+.bb {
+  --bb-sans: var(--font-dm-sans), system-ui, sans-serif;
+  --bb-mono: var(--font-dm-mono), ui-monospace, monospace;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: #08080b;
+  color: #fff6e8;
+  font-family: var(--bb-sans);
+  overflow: hidden;
+
+  & *,
+  & *::before,
+  & *::after {
+    box-sizing: border-box;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  & button {
+    font: inherit;
+    cursor: pointer;
+    border: 0;
+    background: none;
+    color: inherit;
+  }
+
+  & .phone {
+    position: relative;
+    overflow: hidden;
+    container-type: size;
+    width: 100%;
+    height: 100%;
+    background: #0d0d12;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    isolation: isolate;
+  }
+
+  & .stage {
+    position: absolute;
+    inset: 0;
+    perspective: 1600px;
+  }
+
+  & .sc {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    backface-visibility: hidden;
+    isolation: isolate;
+  }
+
+  & .fx {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  /* topo */
+  & .chrome {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 5;
+    padding: 2.6cqh 4.5cqw 0;
+    color: var(--cink, #fff6e8);
+    pointer-events: none;
+    transition: color 0.6s;
+  }
+  & .bars {
+    display: flex;
+    gap: 2.4cqw;
+  }
+  & .grp {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9cqh;
+  }
+  & .grp > div {
+    display: flex;
+    gap: 1cqw;
+  }
+  & .grp small {
+    font: 500 2.2cqw/1 var(--bb-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    opacity: 0.6;
+    height: 2.2cqw;
+  }
+  & .pb {
+    flex: 1;
+    height: 0.55cqh;
+    min-height: 3px;
+    border-radius: 9px;
+    background: color-mix(in srgb, currentColor 25%, transparent);
+    overflow: hidden;
+  }
+  & .pb i {
+    display: block;
+    height: 100%;
+    background: currentColor;
+    transform-origin: left;
+    transform: scaleX(0);
+  }
+  & .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 1.2cqh;
+  }
+  & .logo {
+    display: flex;
+    align-items: center;
+    font: 800 4.6cqw/1 var(--bb-sans);
+    letter-spacing: -0.05em;
+  }
+  & .logo svg {
+    width: 5.4cqw;
+    height: 5.4cqw;
+    margin-right: 0.2cqw;
+  }
+  & .np {
+    display: flex;
+    align-items: center;
+    gap: 1.6cqw;
+    max-width: 64cqw;
+    padding: 1.2cqw 2.6cqw;
+    border-radius: 99px;
+    background: color-mix(in srgb, currentColor 13%, transparent);
+    font: 500 2.7cqw/1.2 var(--bb-mono);
+    opacity: 0;
+    transform: translateY(-1cqh);
+    transition:
+      opacity 0.5s,
+      transform 0.5s;
+  }
+  & .np.show {
+    opacity: 1;
+    transform: none;
+  }
+  & .npt {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  & .eqm {
+    display: flex;
+    gap: 0.5cqw;
+    align-items: end;
+    height: 2.6cqw;
+  }
+  & .eqm i {
+    width: 0.6cqw;
+    height: 100%;
+    background: currentColor;
+    border-radius: 2px;
+    transform-origin: bottom;
+    animation: bb-eq 0.9s ease-in-out infinite;
+  }
+  & .eqm i:nth-child(2) {
+    animation-delay: -0.3s;
+  }
+  & .eqm i:nth-child(3) {
+    animation-delay: -0.6s;
+  }
+  & .phone.paused .eqm i {
+    animation-play-state: paused;
+  }
+  & .hdl {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 1.4cqh;
+    font: 500 2.2cqw/1 var(--bb-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--cacc, #ffb21e);
+    transition: color 0.6s;
+  }
+  & .pz {
+    position: absolute;
+    z-index: 6;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: 2cqw 4cqw;
+    border-radius: 99px;
+    background: rgba(13, 13, 18, 0.75);
+    color: #fff6e8;
+    font: 500 2.8cqw/1 var(--bb-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  & .phone.paused .pz {
+    opacity: 1;
+  }
+
+  /* tipografia */
+  & .abs {
+    position: absolute;
+    left: 7cqw;
+    right: 7cqw;
+  }
+  & .t0 {
+    font: 800 16cqw/0.92 var(--bb-sans);
+    letter-spacing: -0.06em;
+  }
+  & .t1 {
+    font: 800 11.5cqw/0.98 var(--bb-sans);
+    letter-spacing: -0.05em;
+  }
+  & .t2 {
+    font: 800 8.2cqw/1.02 var(--bb-sans);
+    letter-spacing: -0.045em;
+  }
+  & .t3 {
+    font: 800 5.6cqw/1.1 var(--bb-sans);
+    letter-spacing: -0.03em;
+  }
+  & .body {
+    font: 500 4.7cqw/1.35 var(--bb-sans);
+    letter-spacing: -0.01em;
+    margin-top: 2.2cqh;
+  }
+  & .body b {
+    font-weight: 800;
+  }
+  & .small {
+    font: 500 3.4cqw/1.3 var(--bb-sans);
+    opacity: 0.75;
+  }
+  & .mono {
+    font: 500 2.8cqw/1.3 var(--bb-mono);
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    opacity: 0.75;
+    margin-bottom: 1.4cqh;
+  }
+  & .giant {
+    font: 800 31cqw/0.86 var(--bb-sans);
+    letter-spacing: -0.065em;
+    font-variant-numeric: tabular-nums;
+    margin-top: 2cqh;
+  }
+  & .acc {
+    color: var(--acc);
+  }
+
+  /* coreografia por tempos: .on entra no tempo k, .gone sai */
+  & .ln {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.08em;
+    margin-bottom: -0.08em;
+  }
+  & .ln > span {
+    display: block;
+    transform: translateY(110%);
+    transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  & .ln.on > span {
+    transform: none;
+  }
+  & .tl {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.1em;
+    margin-bottom: -0.06em;
+    font: 800 8.4cqw/1.02 var(--bb-sans);
+    letter-spacing: -0.045em;
+  }
+  & .tl.l {
+    font-size: 11.5cqw;
+  }
+  & .tl > span {
+    display: block;
+    transform: translateY(110%);
+    transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  & .tl.on > span {
+    transform: none;
+  }
+  & .f {
+    opacity: 0;
+    transform: translateY(3cqw);
+    transition:
+      opacity 1s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  & .f.on {
+    opacity: 1;
+    transform: none;
+  }
+  & .gone {
+    opacity: 0 !important;
+    transition: opacity 0.5s !important;
+  }
+}
+
+/* No computador, uma moldura 9:16 no centro da sala escura. */
+@media (min-width: 600px) {
+  .bb .phone {
+    height: min(calc(100dvh - 32px), 900px);
+    width: calc(min(calc(100dvh - 32px), 900px) * 9 / 16);
+    border-radius: 28px;
+  }
+}
+
+/* Reduzir movimento: sem transições nem giros; tudo aparece no estado final. */
+@media (prefers-reduced-motion: reduce) {
+  .bb *,
+  .bb *::before,
+  .bb *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    animation: none !important;
+  }
+}
+
+@keyframes bb-eq {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
