@@ -6,6 +6,7 @@ import {
   pickDeezerAlbumCover,
   pickDeezerArtistPicture,
   pickDeezerTrackCover,
+  simplifySearchTitle,
   stripEditionSuffix,
 } from "./deezer";
 
@@ -36,26 +37,33 @@ async function searchDeezer(endpoint: "album" | "artist" | "track", query: strin
   }
 }
 
-/** Capa de álbum via Deezer (com segunda tentativa sem sufixo de edição como Deluxe/Remaster). */
+/** Lista deduplicada de variações do título para tentar na busca da Deezer (original -> sem edição -> sem subtítulo). */
+function titleVariants(raw: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const candidate of [raw.trim(), stripEditionSuffix(raw), simplifySearchTitle(raw)]) {
+    const key = candidate.toLowerCase();
+    if (!candidate || seen.has(key)) continue;
+    seen.add(key);
+    out.push(candidate);
+  }
+  return out;
+}
+
+/** Capa de álbum via Deezer (tenta original, sem sufixo de edição e sem subtítulo). */
 export async function getDeezerAlbumCover(artist: string, album: string): Promise<string | null> {
   "use cache";
-  const first = await searchDeezer("album", `${artist} ${album}`, 8);
-  if (!first.ok) {
-    cacheLife(CACHE_ERROR);
-    return null;
-  }
+  const variants = titleVariants(album);
+  let cover: string | null = null;
 
-  let cover = pickDeezerAlbumCover(first.body, artist, album);
-  if (!cover) {
-    const clean = stripEditionSuffix(album);
-    if (clean.toLowerCase() !== album.trim().toLowerCase()) {
-      const retry = await searchDeezer("album", `${artist} ${clean}`, 8);
-      if (!retry.ok) {
-        cacheLife(CACHE_ERROR);
-        return null;
-      }
-      cover = pickDeezerAlbumCover(retry.body, artist, album);
+  for (const variant of variants) {
+    const res = await searchDeezer("album", `${artist} ${variant}`, 8);
+    if (!res.ok) {
+      cacheLife(CACHE_ERROR);
+      return null;
     }
+    cover = pickDeezerAlbumCover(res.body, artist, album) ?? pickDeezerAlbumCover(res.body, artist, variant);
+    if (cover) break;
   }
 
   cacheLife(cover ? CACHE_HIT : CACHE_MISS);
@@ -76,26 +84,20 @@ export async function getDeezerArtistPicture(artist: string): Promise<string | n
   return picture;
 }
 
-/** Capa do álbum de uma faixa via Deezer (usado apenas quando o Last.fm não tem capa para a faixa). */
+/** Capa do álbum de uma faixa via Deezer (tenta original, sem sufixo de edição e sem subtítulo). */
 export async function getDeezerTrackCover(artist: string, track: string): Promise<string | null> {
   "use cache";
-  const first = await searchDeezer("track", `${artist} ${track}`, 8);
-  if (!first.ok) {
-    cacheLife(CACHE_ERROR);
-    return null;
-  }
+  const variants = titleVariants(track);
+  let cover: string | null = null;
 
-  let cover = pickDeezerTrackCover(first.body, artist, track);
-  if (!cover) {
-    const clean = stripEditionSuffix(track);
-    if (clean.toLowerCase() !== track.trim().toLowerCase()) {
-      const retry = await searchDeezer("track", `${artist} ${clean}`, 8);
-      if (!retry.ok) {
-        cacheLife(CACHE_ERROR);
-        return null;
-      }
-      cover = pickDeezerTrackCover(retry.body, artist, track);
+  for (const variant of variants) {
+    const res = await searchDeezer("track", `${artist} ${variant}`, 8);
+    if (!res.ok) {
+      cacheLife(CACHE_ERROR);
+      return null;
     }
+    cover = pickDeezerTrackCover(res.body, artist, track) ?? pickDeezerTrackCover(res.body, artist, variant);
+    if (cover) break;
   }
 
   cacheLife(cover ? CACHE_HIT : CACHE_MISS);

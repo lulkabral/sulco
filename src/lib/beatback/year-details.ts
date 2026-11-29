@@ -146,12 +146,13 @@ export async function loadYearMoments(input: MomentsInput, get: Get, signal: Abo
   const photosJob = mapWithLimit(input.topArtists.slice(0, TOP_PHOTOS), CONCURRENCY, (a) =>
     safe(async () => (await get<{ imageUrl: string | null }>(`/api/lastfm/artist?${new URLSearchParams({ name: a.name })}`)).imageUrl, null),
   );
+  const isGif = (u: string | null | undefined) => Boolean(u && /\.gif(?:$|\?)/i.test(u));
   const coversJob = mapWithLimit((input.yearTracks.items as TopTrack[]).slice(0, 5), CONCURRENCY, (track) =>
-    track.imageUrl
+    track.imageUrl && !isGif(track.imageUrl)
       ? Promise.resolve(track.imageUrl)
       : safe(
-          async () => (await get<{ imageUrl: string | null }>(`/api/lastfm/track?${new URLSearchParams({ artist: track.artist, track: track.name })}`)).imageUrl,
-          null,
+          async () => (await get<{ imageUrl: string | null }>(`/api/lastfm/track?${new URLSearchParams({ artist: track.artist, track: track.name })}`)).imageUrl ?? track.imageUrl ?? null,
+          track.imageUrl ?? null,
         ),
   );
 
@@ -183,7 +184,7 @@ export async function loadYearMoments(input: MomentsInput, get: Get, signal: Abo
   const [firstPlay, trackPeak, loop, artistSince, hidden] = await Promise.all([
     // Primeiro scrobble do ano e quantas vezes ele voltou: pela lista do ano; se ela não estiver
     // lá (lista cortada), pela soma dos meses, quando todos vieram completos. Sem certeza, null.
-    oldestJob.then((o) => {
+    oldestJob.then(async (o) => {
       if (!o) return null;
       const yt = asChart(input.yearTracks);
       let plays = playsIn(yt, o.name, o.artist);
@@ -191,7 +192,12 @@ export async function loadYearMoments(input: MomentsInput, get: Get, signal: Abo
         plays = mt.reduce((sum, c) => sum + playsIn(c, o.name, o.artist), 0);
       }
       const replays = plays > 0 ? plays - 1 : null;
-      return { at: o.playedAt, title: o.name, artist: o.artist, image: o.imageUrl ?? null, replays };
+      const fetched = await safe(
+        async () => (await get<{ imageUrl: string | null }>(`/api/lastfm/track?${new URLSearchParams({ artist: o.artist, track: o.name })}`)).imageUrl,
+        null,
+      );
+      const image = fetched ?? o.imageUrl ?? null;
+      return { at: o.playedAt, title: o.name, artist: o.artist, image, replays };
     }),
 
     // 3) Auge da música do ano e o loop do dia (as semanas de pico, lidas página a página).
@@ -211,7 +217,14 @@ export async function loadYearMoments(input: MomentsInput, get: Get, signal: Abo
           if (!cand) return null;
           const week = await bestWeek(cand.index, cand.title, cand.artist);
           const plays = week ? await readWeek(week) : null;
-          return plays ? maxRepeat(plays) : null;
+          const lp = plays ? maxRepeat(plays) : null;
+          if (!lp) return null;
+          const fetched = await safe(
+            async () => (await get<{ imageUrl: string | null }>(`/api/lastfm/track?${new URLSearchParams({ artist: lp.artist, track: lp.title })}`)).imageUrl,
+            null,
+          );
+          if (fetched) lp.image = fetched;
+          return lp;
         }, null)
       : Promise.resolve(null),
 

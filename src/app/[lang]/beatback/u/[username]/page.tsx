@@ -107,9 +107,10 @@ async function BeatbackProfile({ params }: Pick<PageProps<"/[lang]/beatback/u/[u
       </div>
     );
   }
-  // Trava da estreia (30/11/2026, 00h de Brasília), conferida no servidor a cada pedido:
+  // Trava da estreia (30/11/2026, 09h de Brasília), conferida no servidor em produção:
   // antes da hora, só a contagem; nenhum dado do Last.fm é carregado.
+  // No `npm run dev`, fica liberado para testar o fluxo completo localmente sem mexer na data oficial.
   await connection();
-  if (!isBeatbackLiveNow()) return <BeatbackSoon />;
+  if (process.env.NODE_ENV === "production" && !isBeatbackLiveNow()) return <BeatbackSoon />;
   return <BeatbackExperience key={valid.value} username={valid.value} />;
 }

@@ -24,14 +24,25 @@ export function isAllowedDeezerImageUrl(raw: unknown): raw is string {
   }
 }
 
-/** Remove notas de edição entre parênteses/colchetes ou após " - Remaster/Live/Deluxe...". */
+/** Remove notas de edição entre parênteses/colchetes ou após " - / – / — Remaster/Live/Deluxe...". */
 export function stripEditionSuffix(value: string): string {
   const stripped = value
     .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
-    .replace(/\s+-\s+(remaster(?:ed)?|live|ao vivo|deluxe|expanded|bonus|radio edit|version|edit|acoustic|mono|stereo|ep|single).*$/i, " ")
+    .replace(/\s+[-–—]\s+(remaster(?:ed)?|live|ao vivo|deluxe|expanded|bonus|radio edit|version|edit|acoustic|mono|stereo|ep|single).*$/i, " ")
     .replace(/\s+/g, " ")
     .trim();
   return stripped || value.trim();
+}
+
+/** Simplifica títulos longos para uma nova tentativa na Deezer (tira subtítulo após travessão, feat. ou +). */
+export function simplifySearchTitle(value: string): string {
+  const base = stripEditionSuffix(value)
+    .replace(/\s+(?:feat\.?|ft\.?|featuring)\s+.*$/i, "")
+    .replace(/\s+[–—/+]\s+.*$/, "")
+    .replace(/\s+-\s+.*$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return base.length >= 2 ? base : stripEditionSuffix(value);
 }
 
 /** Normaliza texto de álbum/faixa/artista para comparação: sem acentos, sem sufixos e sem pontuação. */

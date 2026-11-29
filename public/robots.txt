@@ -1,0 +1,10 @@
+User-agent: *
+Disallow: /api/
+Disallow: /u/
+Disallow: /pt/u/
+Disallow: /en/u/
+Disallow: /es/u/
+Disallow: /beatback/u/
+Disallow: /pt/beatback/u/
+Disallow: /en/beatback/u/
+Disallow: /es/beatback/u/

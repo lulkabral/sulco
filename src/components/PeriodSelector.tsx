@@ -63,6 +63,7 @@ function Pill({ href, active, label, title }: PillProps) {
     <li className="shrink-0">
       <Link
         href={href}
+        prefetch={false}
         aria-current={active ? "page" : undefined}
         title={title}
         scroll={false}

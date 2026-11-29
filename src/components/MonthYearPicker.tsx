@@ -88,6 +88,7 @@ export function MonthYearPicker({ username, tab, current, months, years }: Props
             <li key={id}>
               <Link
                 href={userPageHref(username, tab, id, lang)}
+                prefetch={false}
                 aria-current={active ? "page" : undefined}
                 title={monthLabel(id, lang)}
                 scroll={false}
@@ -107,6 +108,7 @@ export function MonthYearPicker({ username, tab, current, months, years }: Props
 
       <Link
         href={userPageHref(username, tab, String(year), lang)}
+        prefetch={false}
         aria-current={current === String(year) ? "page" : undefined}
         scroll={false}
         className={

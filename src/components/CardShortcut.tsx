@@ -19,6 +19,7 @@ export function CardShortcut({ href, listName }: Props) {
   return (
     <Link
       href={href}
+      prefetch={false}
       aria-label={label}
       title={label}
       className="inline-flex min-h-11 gap-1.5 px-3 text-xs font-bold shrink-0 items-center justify-center rounded-full border border-amber/50 bg-amber/15 text-amber shadow-xs transition duration-200 ease-smooth hover:border-amber hover:bg-amber hover:text-amber-ink active:scale-[0.95]"

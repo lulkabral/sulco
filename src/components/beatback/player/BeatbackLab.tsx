@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { BeatbackLoadError, loadBeatback, type BeatbackProgress } from "@/lib/beatback/loader";
+import { BeatbackLoadError, type BeatbackProgress } from "@/lib/beatback/loader";
+import { loadBeatbackStream } from "@/lib/beatback/stream";
 import type { StoryData } from "@/lib/beatback/story-data";
 import { STORY_ROUTE, type StorySceneKey } from "@/lib/beatback/story-route";
 import { buildStoryScenes } from "../scenes/build";
@@ -321,7 +322,7 @@ export function BeatbackLab() {
     }
     const ctrl = new AbortController();
     queueMicrotask(() => setUser(u));
-    loadBeatback(u, (p: BeatbackProgress) => setStatus(`${p.step} ${p.pct}%`), ctrl.signal)
+    loadBeatbackStream(u, (p: BeatbackProgress) => setStatus(`${p.step} ${p.pct}%`), ctrl.signal)
       .then(async (loaded) => {
         const story = await storyFromLoaded(loaded);
         if (!ctrl.signal.aborted) setData(story);

@@ -7,6 +7,7 @@ import {
   pickDeezerAlbumCover,
   pickDeezerArtistPicture,
   pickDeezerTrackCover,
+  simplifySearchTitle,
   stripEditionSuffix,
 } from "./deezer";
 
@@ -31,6 +32,9 @@ describe("deezer images", () => {
     expect(stripEditionSuffix("Brat (Deluxe Edition)")).toBe("Brat");
     expect(stripEditionSuffix("(What's the Story) Morning Glory?")).toBe("Morning Glory?");
     expect(stripEditionSuffix("(Deluxe)")).toBe("(Deluxe)");
+    expect(simplifySearchTitle("I Dream Of Jeannie – With The Light Brown Hair")).toBe("I Dream Of Jeannie");
+    expect(simplifySearchTitle("Stateside + Zara Larsson")).toBe("Stateside");
+    expect(simplifySearchTitle("Strategy feat. Megan Thee Stallion")).toBe("Strategy");
   });
 
   it("compara artistas com rigor sem confundir homônimos parciais", () => {

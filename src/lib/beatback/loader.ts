@@ -173,11 +173,14 @@ const stepFor = (pct: number): BeatbackStep => (pct < 30 ? "charts" : pct < 55 ?
  * - A barra avança a cada resposta, para a carga nunca parecer travada.
  * Continua funcionando se prévias, fotos ou ouvintes falharem.
  */
+export type JsonFetcher = <T>(url: string, signal: AbortSignal) => Promise<T>;
+
 export async function loadBeatback(
   username: string,
   onProgress: (p: BeatbackProgress) => void,
   signal: AbortSignal,
   year = BEATBACK_YEAR,
+  fetcher: JsonFetcher = getJson,
 ): Promise<BeatbackData> {
   const nowSeconds = Math.floor(Date.now() / 1000);
   const range2026 = yearRange(year, nowSeconds);
@@ -198,10 +201,11 @@ export async function loadBeatback(
   };
   const get: Get = (url) =>
     (url.startsWith("/api/lastfm/") ? lastfm : deezer)(async () => {
+      if (signal.aborted) throw new DOMException("Aborted", "AbortError");
       try {
-        return await getJson(url, signal);
+        return await fetcher(url, signal);
       } finally {
-        tick();
+        if (!signal.aborted) tick();
       }
     });
 

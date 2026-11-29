@@ -5,7 +5,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ErrorState } from "@/components/ErrorState";
 import { BeatbackLoading } from "./BeatbackLoading";
 import { useBeatbackI18n } from "@/i18n/beatback/client";
-import { BeatbackLoadError, loadBeatback, type BeatbackData, type BeatbackProgress } from "@/lib/beatback/loader";
+import { BeatbackLoadError, type BeatbackData, type BeatbackProgress } from "@/lib/beatback/loader";
+import { clearBeatbackCache, readBeatbackCache, writeBeatbackCache } from "@/lib/beatback/session-cache";
+import { loadBeatbackStream } from "@/lib/beatback/stream";
 import type { StoryData } from "@/lib/beatback/story-data";
 import type { ErrorCode } from "@/lib/lastfm/types";
 import { BeatbackUsernameForm } from "./BeatbackUsernameForm";
@@ -23,9 +25,9 @@ type Props = {
 const noPlaceholder = () => () => null;
 
 /**
- * Beatback 2026 (versão aprovada v20): carrega os dados no navegador e abre os Stories em tela
- * cheia. A primeira cena é o convite: o "Tocar meu ano" destrava o som (prévias de 30 s com
- * crossfade conforme o "tocando agora" de cada tempo).
+ * Beatback 2026 (versão aprovada v20): carrega os dados via stream único (/api/lastfm/beatback)
+ * com cache curto na sessão e abre os Stories em tela cheia. A primeira cena é o convite:
+ * o "Tocar meu ano" destrava o som (prévias de 30 s com crossfade conforme o "tocando agora").
  */
 export function BeatbackExperience({ username }: Props) {
   const { b, href } = useBeatbackI18n();
@@ -35,10 +37,18 @@ export function BeatbackExperience({ username }: Props) {
   const [story, setStory] = useState<StoryData | null>(null);
   const [error, setError] = useState<ErrorCode | null>(null);
 
-  // Carrega todos os dados do Beatback no navegador (3 a 4 chamadas por vez, com cache).
+  // Carrega os dados do Beatback em 1 única chamada streaming (ou direto do cache da sessão).
   useEffect(() => {
     const controller = new AbortController();
-    loadBeatback(username, setProgress, controller.signal)
+    const cached = attempt === 0 ? readBeatbackCache(username) : null;
+    const source = cached
+      ? Promise.resolve(cached)
+      : loadBeatbackStream(username, setProgress, controller.signal).then((loaded) => {
+          if (!controller.signal.aborted) writeBeatbackCache(username, loaded);
+          return loaded;
+        });
+
+    source
       .then(async (loaded) => {
         if (controller.signal.aborted) return;
         const built = loaded.empty ? null : await storyFromLoaded(loaded);
@@ -60,7 +70,7 @@ export function BeatbackExperience({ username }: Props) {
   const previews = useMemo(() => data?.previews ?? [], [data]);
   const audio = usePreviewAudio(previews, known);
   const { start: startPreview, prefetch } = audio;
-  // A abertura toca o primeiro play do ano; as outras prévias da trilha são buscadas antes, em ordem.
+  // A abertura toca o primeiro play do ano; as outras prévias da trilha são buscadas em lote.
   const opening = useMemo(() => {
     const t = story ? openingTrack(story.soundtrack) : null;
     return t ? nowPlayingText(t) : null;
@@ -72,12 +82,13 @@ export function BeatbackExperience({ username }: Props) {
   const startAudio = useCallback(() => startPreview(opening), [startPreview, opening]);
 
   const retry = useCallback(() => {
+    clearBeatbackCache(username);
     setData(null);
     setStory(null);
     setError(null);
     setProgress({ step: "charts", pct: 8 });
     setAttempt((n) => n + 1);
-  }, []);
+  }, [username]);
 
   if (error) {
     return (

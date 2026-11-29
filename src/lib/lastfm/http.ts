@@ -3,8 +3,10 @@
 import { errorBody, HTTP_STATUS, LastfmError } from "./errors";
 import type { ErrorCode } from "./types";
 
-/** Tempo de cache na CDN, em segundos. */
+/** Tempo de cache na CDN (e navegador), em segundos. */
 export const CACHE_SECONDS = {
+  /** Cache no navegador para dados curtos (evita refazer o mesmo pedido em poucos minutos). */
+  browserShort: 300,
   /** user.getInfo e tops por período: 10 minutos (docs/LASTFM.md). */
   short: 600,
   /** Tags de artista: 7 dias (docs/LASTFM.md). */

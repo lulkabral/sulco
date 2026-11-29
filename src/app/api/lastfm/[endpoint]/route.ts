@@ -1,4 +1,7 @@
 import type { NextRequest } from "next/server";
+import { isBeatbackLiveNow } from "@/lib/beatback/dates";
+import { BeatbackLoadError, loadBeatback, type JsonFetcher } from "@/lib/beatback/loader";
+import { encodeStreamEvent, type BeatbackStreamEvent } from "@/lib/beatback/stream";
 import { getDeezerAlbumCover, getDeezerArtistPicture, getDeezerTrackCover } from "@/lib/deezer-client";
 import {
   getAlbumInfo,
@@ -13,7 +16,7 @@ import {
   isClosedRange,
   isGenreTag,
 } from "@/lib/lastfm/client";
-import { errorBody } from "@/lib/lastfm/errors";
+import { errorBody, LastfmError } from "@/lib/lastfm/errors";
 import { CACHE_SECONDS, handleRouteError, jsonError, jsonOk } from "@/lib/lastfm/http";
 import {
   MAX_YEAR_RANGE_SECONDS,
@@ -28,8 +31,74 @@ import {
   validateTrackName,
   validateUsername,
 } from "@/lib/lastfm/validate";
+import { fetchDeezerPreview } from "@/lib/preview/server";
 
-type EndpointHandler = (params: URLSearchParams) => Promise<Response>;
+type EndpointHandler = (params: URLSearchParams, signal: AbortSignal) => Promise<Response>;
+
+const isGifUrl = (url: string | null | undefined): boolean => Boolean(url && /\.gif(?:$|\?)/i.test(url));
+
+async function fetchAlbumPayload(artist: string, album: string, preferDeezer = false) {
+  if (preferDeezer) {
+    const imageUrl =
+      (await getDeezerAlbumCover(artist, album)) ??
+      (await getDeezerArtistPicture(artist)) ??
+      (await getArtistCover(artist));
+    return { artist, album, imageUrl, trackCount: null };
+  }
+  const [{ imageUrl, trackCount }, deezerCover] = await Promise.all([
+    getAlbumInfo(artist, album),
+    getDeezerAlbumCover(artist, album),
+  ]);
+  const staticLastfm = isGifUrl(imageUrl) ? null : imageUrl;
+  let finalImageUrl = deezerCover ?? staticLastfm;
+  if (!finalImageUrl) {
+    const fallbackArtist = await getArtistCover(artist);
+    finalImageUrl = (isGifUrl(fallbackArtist) ? null : fallbackArtist) ?? (await getDeezerArtistPicture(artist)) ?? imageUrl;
+  }
+  return { artist, album, imageUrl: finalImageUrl, trackCount };
+}
+
+async function fetchArtistPayload(name: string) {
+  const imageUrl = (await getDeezerArtistPicture(name)) ?? (await getArtistCover(name));
+  return { artist: name, imageUrl };
+}
+
+async function fetchArtistStatsPayload(name: string) {
+  const { listeners, playcount } = await getArtistStats(name);
+  return { artist: name, listeners, playcount };
+}
+
+async function fetchTrackPayload(artist: string, track: string, preferDeezer = false) {
+  if (preferDeezer) {
+    const imageUrl =
+      (await getDeezerTrackCover(artist, track)) ??
+      (await getDeezerArtistPicture(artist)) ??
+      (await getArtistCover(artist));
+    return { artist, track, imageUrl, durationSec: null, album: null };
+  }
+  const [{ imageUrl, durationSec, album }, deezerTrackCover] = await Promise.all([
+    getTrackInfo(artist, track),
+    getDeezerTrackCover(artist, track),
+  ]);
+  let finalImageUrl = deezerTrackCover;
+  if (!finalImageUrl && album?.title) {
+    finalImageUrl = await getDeezerAlbumCover(album.artist || artist, album.title);
+  }
+  if (!finalImageUrl) {
+    finalImageUrl = isGifUrl(imageUrl) ? null : imageUrl;
+  }
+  if (!finalImageUrl) {
+    const fallbackArtist = await getArtistCover(artist);
+    finalImageUrl = (isGifUrl(fallbackArtist) ? null : fallbackArtist) ?? (await getDeezerArtistPicture(artist)) ?? imageUrl;
+  }
+  return {
+    artist,
+    track,
+    imageUrl: finalImageUrl,
+    durationSec,
+    album: album?.title ?? null,
+  };
+}
 
 // GET /api/lastfm/user?user=USERNAME
 async function handleUser(params: URLSearchParams): Promise<Response> {
@@ -37,7 +106,7 @@ async function handleUser(params: URLSearchParams): Promise<Response> {
   if (!user.ok) return jsonError("BAD_REQUEST", user.message);
 
   try {
-    return jsonOk(await getUserInfo(user.value), CACHE_SECONDS.short);
+    return jsonOk(await getUserInfo(user.value), CACHE_SECONDS.short, CACHE_SECONDS.browserShort);
   } catch (err) {
     return handleRouteError(err);
   }
@@ -56,7 +125,7 @@ async function handleTop(params: URLSearchParams): Promise<Response> {
 
   try {
     const data = await getTop(user.value, type.value, period.value, limit.value);
-    return jsonOk(data, CACHE_SECONDS.short);
+    return jsonOk(data, CACHE_SECONDS.short, CACHE_SECONDS.browserShort);
   } catch (err) {
     return handleRouteError(err);
   }
@@ -76,7 +145,9 @@ async function handleScrobbles(params: URLSearchParams): Promise<Response> {
     const data = await getScrobblePage(user.value, from, to, page.value);
     const closed = isClosedRange(to, Date.now() / 1000);
     // Mês encerrado não muda: a CDN guarda 1 dia e o navegador 1 hora (trocar de aba fica instantâneo).
-    return closed ? jsonOk(data, CACHE_SECONDS.day, 3600) : jsonOk(data, CACHE_SECONDS.short);
+    return closed
+      ? jsonOk(data, CACHE_SECONDS.day, 3600)
+      : jsonOk(data, CACHE_SECONDS.short, CACHE_SECONDS.browserShort);
   } catch (err) {
     return handleRouteError(err);
   }
@@ -96,10 +167,10 @@ async function handleChart(params: URLSearchParams): Promise<Response> {
   try {
     const { from, to } = range.value;
     const data = await getChart(user.value, type.value, from, to, limit.value);
-    // Intervalo encerrado não muda: CDN 1 dia, navegador 1 hora. Intervalo aberto: 10 min.
+    // Intervalo encerrado não muda: CDN 1 dia, navegador 1 hora. Intervalo aberto: CDN 10 min, navegador 5 min.
     return isClosedRange(to, Date.now() / 1000)
       ? jsonOk(data, CACHE_SECONDS.day, 3600)
-      : jsonOk(data, CACHE_SECONDS.short);
+      : jsonOk(data, CACHE_SECONDS.short, CACHE_SECONDS.browserShort);
   } catch (err) {
     return handleRouteError(err);
   }
@@ -124,7 +195,7 @@ async function handleTag(params: URLSearchParams): Promise<Response> {
   return jsonOk({ tag: tag.value, genre: await isGenreTag(tag.value) }, CACHE_SECONDS.month, CACHE_SECONDS.week);
 }
 
-// GET /api/lastfm/album?artist=NOME&album=NOME -> { artist, album, imageUrl, trackCount }
+// GET /api/lastfm/album?artist=NOME&album=NOME[&source=deezer] -> { artist, album, imageUrl, trackCount }
 async function handleAlbum(params: URLSearchParams): Promise<Response> {
   const artist = validateArtistName(params.get("artist"));
   if (!artist.ok) return jsonError("BAD_REQUEST", artist.message);
@@ -132,13 +203,8 @@ async function handleAlbum(params: URLSearchParams): Promise<Response> {
   if (!album.ok) return jsonError("BAD_REQUEST", album.message);
 
   try {
-    const { imageUrl, trackCount } = await getAlbumInfo(artist.value, album.value);
-    const finalImageUrl = imageUrl ?? (await getDeezerAlbumCover(artist.value, album.value));
-    return jsonOk(
-      { artist: artist.value, album: album.value, imageUrl: finalImageUrl, trackCount },
-      finalImageUrl ? CACHE_SECONDS.month : CACHE_SECONDS.day,
-      CACHE_SECONDS.day,
-    );
+    const payload = await fetchAlbumPayload(artist.value, album.value, params.get("source") === "deezer");
+    return jsonOk(payload, payload.imageUrl ? CACHE_SECONDS.month : CACHE_SECONDS.day, CACHE_SECONDS.day);
   } catch (err) {
     return handleRouteError(err);
   }
@@ -150,12 +216,8 @@ async function handleArtist(params: URLSearchParams): Promise<Response> {
   if (!artist.ok) return jsonError("BAD_REQUEST", artist.message);
 
   try {
-    const imageUrl = (await getDeezerArtistPicture(artist.value)) ?? (await getArtistCover(artist.value));
-    return jsonOk(
-      { artist: artist.value, imageUrl },
-      imageUrl ? CACHE_SECONDS.month : CACHE_SECONDS.day,
-      CACHE_SECONDS.day,
-    );
+    const payload = await fetchArtistPayload(artist.value);
+    return jsonOk(payload, payload.imageUrl ? CACHE_SECONDS.month : CACHE_SECONDS.day, CACHE_SECONDS.day);
   } catch (err) {
     return handleRouteError(err);
   }
@@ -167,18 +229,13 @@ async function handleArtistStats(params: URLSearchParams): Promise<Response> {
   if (!artist.ok) return jsonError("BAD_REQUEST", artist.message);
 
   try {
-    const { listeners, playcount } = await getArtistStats(artist.value);
-    return jsonOk(
-      { artist: artist.value, listeners, playcount },
-      CACHE_SECONDS.month,
-      CACHE_SECONDS.day,
-    );
+    return jsonOk(await fetchArtistStatsPayload(artist.value), CACHE_SECONDS.month, CACHE_SECONDS.day);
   } catch (err) {
     return handleRouteError(err);
   }
 }
 
-// GET /api/lastfm/track?artist=NOME&track=NOME -> { artist, track, imageUrl, durationSec, album }
+// GET /api/lastfm/track?artist=NOME&track=NOME[&source=deezer] -> { artist, track, imageUrl, durationSec, album }
 async function handleTrack(params: URLSearchParams): Promise<Response> {
   const artist = validateArtistName(params.get("artist"));
   if (!artist.ok) return jsonError("BAD_REQUEST", artist.message);
@@ -186,22 +243,161 @@ async function handleTrack(params: URLSearchParams): Promise<Response> {
   if (!track.ok) return jsonError("BAD_REQUEST", track.message);
 
   try {
-    const { imageUrl, durationSec, album } = await getTrackInfo(artist.value, track.value);
-    const finalImageUrl = imageUrl ?? (await getDeezerTrackCover(artist.value, track.value));
-    return jsonOk(
-      {
-        artist: artist.value,
-        track: track.value,
-        imageUrl: finalImageUrl,
-        durationSec,
-        album: album?.title ?? null,
-      },
-      finalImageUrl ? CACHE_SECONDS.month : CACHE_SECONDS.day,
-      CACHE_SECONDS.day,
-    );
+    const payload = await fetchTrackPayload(artist.value, track.value, params.get("source") === "deezer");
+    return jsonOk(payload, payload.imageUrl ? CACHE_SECONDS.month : CACHE_SECONDS.day, CACHE_SECONDS.day);
   } catch (err) {
     return handleRouteError(err);
   }
+}
+
+/** Resolve em memória os mesmos pedidos internos que loadBeatback faz no navegador (reusando "use cache"). */
+const serverBeatbackFetcher: JsonFetcher = async <T>(rawUrl: string, signal: AbortSignal): Promise<T> => {
+  if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+  const parsed = new URL(rawUrl, "http://internal");
+  const p = parsed.searchParams;
+
+  try {
+    switch (parsed.pathname) {
+      case "/api/lastfm/user": {
+        const user = validateUsername(p.get("user"));
+        if (!user.ok) throw new BeatbackLoadError("BAD_REQUEST");
+        return (await getUserInfo(user.value)) as T;
+      }
+      case "/api/lastfm/chart": {
+        const user = validateUsername(p.get("user"));
+        const type = validateTopType(p.get("type"));
+        const range = validateRange(p.get("from"), p.get("to"), MAX_YEAR_RANGE_SECONDS);
+        const limit = validateChartLimit(p.get("limit"));
+        if (!user.ok || !type.ok || !range.ok || !limit.ok) throw new BeatbackLoadError("BAD_REQUEST");
+        return (await getChart(user.value, type.value, range.value.from, range.value.to, limit.value)) as T;
+      }
+      case "/api/lastfm/scrobbles": {
+        const user = validateUsername(p.get("user"));
+        const range = validateRange(p.get("from"), p.get("to"));
+        const page = validatePage(p.get("page"));
+        if (!user.ok || !range.ok || !page.ok) throw new BeatbackLoadError("BAD_REQUEST");
+        return (await getScrobblePage(user.value, range.value.from, range.value.to, page.value)) as T;
+      }
+      case "/api/lastfm/album": {
+        const artist = validateArtistName(p.get("artist"));
+        const album = validateAlbumName(p.get("album"));
+        if (!artist.ok || !album.ok) throw new BeatbackLoadError("BAD_REQUEST");
+        return (await fetchAlbumPayload(artist.value, album.value)) as T;
+      }
+      case "/api/lastfm/artist": {
+        const name = validateArtistName(p.get("name"));
+        if (!name.ok) throw new BeatbackLoadError("BAD_REQUEST");
+        return (await fetchArtistPayload(name.value)) as T;
+      }
+      case "/api/lastfm/artist-stats": {
+        const name = validateArtistName(p.get("name"));
+        if (!name.ok) throw new BeatbackLoadError("BAD_REQUEST");
+        return (await fetchArtistStatsPayload(name.value)) as T;
+      }
+      case "/api/lastfm/tags": {
+        const artist = validateArtistName(p.get("artist"));
+        if (!artist.ok) throw new BeatbackLoadError("BAD_REQUEST");
+        return (await getArtistTags(artist.value)) as T;
+      }
+      case "/api/lastfm/tag": {
+        const tag = validateArtistName(p.get("name"));
+        if (!tag.ok) throw new BeatbackLoadError("BAD_REQUEST");
+        return { tag: tag.value, genre: await isGenreTag(tag.value) } as T;
+      }
+      case "/api/lastfm/track": {
+        const artist = validateArtistName(p.get("artist"));
+        const track = validateTrackName(p.get("track"));
+        if (!artist.ok || !track.ok) throw new BeatbackLoadError("BAD_REQUEST");
+        return (await fetchTrackPayload(artist.value, track.value)) as T;
+      }
+      case "/api/preview": {
+        const artist = validateArtistName(p.get("artist"));
+        const track = validateTrackName(p.get("track"));
+        if (!artist.ok || !track.ok) throw new BeatbackLoadError("BAD_REQUEST");
+        const match = await fetchDeezerPreview(artist.value, track.value);
+        return (match ?? { previewUrl: null, link: null, title: null, artist: null }) as T;
+      }
+      default:
+        throw new BeatbackLoadError("BAD_REQUEST");
+    }
+  } catch (err) {
+    if (signal.aborted) throw err;
+    if (err instanceof BeatbackLoadError) throw err;
+    if (err instanceof LastfmError) throw new BeatbackLoadError(err.code);
+    throw new BeatbackLoadError("LASTFM_DOWN");
+  }
+};
+
+// GET /api/lastfm/beatback?user=USERNAME -> stream NDJSON com progresso contínuo e BeatbackData final.
+// Troca ~116 requisições HTTP separadas por 1 única chamada, mantendo fila de 4 e "use cache".
+async function handleBeatback(params: URLSearchParams, signal: AbortSignal): Promise<Response> {
+  const user = validateUsername(params.get("user"));
+  if (!user.ok) return jsonError("BAD_REQUEST", user.message);
+  if (process.env.NODE_ENV === "production" && !isBeatbackLiveNow()) {
+    return jsonError("BAD_REQUEST", "O Beatback ainda não estreou.");
+  }
+
+  const encoder = new TextEncoder();
+  const ac = new AbortController();
+  let closed = false;
+
+  const onAbort = () => ac.abort();
+  if (signal.aborted) ac.abort();
+  else signal.addEventListener("abort", onAbort, { once: true });
+
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const send = (event: BeatbackStreamEvent) => {
+        if (closed || ac.signal.aborted) return;
+        try {
+          controller.enqueue(encoder.encode(encodeStreamEvent(event)));
+        } catch {
+          closed = true;
+        }
+      };
+
+      void (async () => {
+        try {
+          const data = await loadBeatback(
+            user.value,
+            (p) => send({ type: "progress", step: p.step, pct: p.pct }),
+            ac.signal,
+            undefined,
+            serverBeatbackFetcher,
+          );
+          send({ type: "done", data });
+        } catch (err) {
+          if (!ac.signal.aborted) {
+            const code =
+              err instanceof BeatbackLoadError || err instanceof LastfmError ? err.code : "LASTFM_DOWN";
+            send({ type: "error", code });
+          }
+        } finally {
+          signal.removeEventListener("abort", onAbort);
+          if (!closed) {
+            closed = true;
+            try {
+              controller.close();
+            } catch {
+              // Cliente já fechou a conexão.
+            }
+          }
+        }
+      })();
+    },
+    cancel() {
+      closed = true;
+      ac.abort();
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "private, no-store, no-transform",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 
 /** Lista fechada de endpoints aceitos em `/api/lastfm/[endpoint]`. */
@@ -216,12 +412,13 @@ const HANDLERS: Record<string, EndpointHandler> = {
   artist: handleArtist,
   "artist-stats": handleArtistStats,
   track: handleTrack,
+  beatback: handleBeatback,
 };
 
 /**
  * Rota única para todos os endpoints de leitura `/api/lastfm/*`.
  * Mantém exatamente as mesmas URLs, validações e tempos de cache, reduzindo
- * de 10 para 1 função de servidor (Vercel Function) por deploy.
+ * de 11 para 1 função de servidor (Vercel Function) por deploy.
  */
 export async function GET(
   request: NextRequest,
@@ -234,5 +431,5 @@ export async function GET(
       headers: { "Cache-Control": "no-store" },
     });
   }
-  return HANDLERS[endpoint](request.nextUrl.searchParams);
+  return HANDLERS[endpoint](request.nextUrl.searchParams, request.signal);
 }

@@ -513,12 +513,54 @@ export function usePreviewAudio(previews: readonly TrackPreview[], known: Readon
     [engine, previews, resolve, play, pickNext],
   );
 
-  /** Busca antes as prévias da trilha, em ordem e uma por vez, para as trocas não esperarem. */
+  /** Busca antes as prévias da trilha num único lote (POST /api/preview), para as trocas não esperarem. */
   const prefetch = useCallback(
     (texts: readonly string[]) => {
-      for (const t of new Set(texts)) void resolve(t);
+      const missing: { text: string; track: NowPlayingTrack }[] = [];
+      for (const text of new Set(texts)) {
+        if (cache.current.has(text)) continue;
+        const track = known.get(text);
+        if (!track) continue;
+        missing.push({ text, track });
+      }
+      if (missing.length === 0) return;
+
+      const MAX_BATCH = 20;
+      for (let i = 0; i < missing.length; i += MAX_BATCH) {
+        const chunk = missing.slice(i, i + MAX_BATCH);
+        const batchPromise = fetch("/api/preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tracks: chunk.map((c) => ({ artist: c.track.artist, track: c.track.title })),
+          }),
+        })
+          .then(async (res) => {
+            if (!res.ok) return null;
+            const body = (await res.json()) as { results?: (PreviewResponse | null)[] };
+            return Array.isArray(body.results) ? body.results : null;
+          })
+          .catch(() => null);
+
+        chunk.forEach(({ text }, idx) => {
+          const itemPromise = batchPromise.then((list) => {
+            if (list === null) {
+              if (cache.current.get(text) === itemPromise) cache.current.delete(text);
+              return null;
+            }
+            const raw = list[idx];
+            const preview =
+              raw && raw.previewUrl && raw.title && raw.artist
+                ? { previewUrl: raw.previewUrl, link: raw.link, title: raw.title, artist: raw.artist }
+                : null;
+            ready.current.set(text, preview);
+            return preview;
+          });
+          cache.current.set(text, itemPromise);
+        });
+      }
     },
-    [resolve],
+    [known],
   );
 
   /** A cena trocou o "tocando agora": crossfade para a prévia dela (sem prévia, segue a atual). */
