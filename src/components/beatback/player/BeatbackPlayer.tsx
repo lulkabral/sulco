@@ -117,13 +117,14 @@ type LayerProps = {
   role: "pre" | "old" | "cur";
   api: PlayerApi;
   register: (index: number, el: HTMLElement | null) => void;
+  registerTap: (index: number, fn: (() => boolean) | null) => void;
 };
 
 /**
  * Uma cena montada no palco. Fica memorizada: o topo, a pílula e o fim da transição mudam o
  * estado do player sem redesenhar as cenas (é o que segurava quadros nas trocas).
  */
-const SceneLayer = memo(function SceneLayer({ index, scene, beat, role, api, register }: LayerProps) {
+const SceneLayer = memo(function SceneLayer({ index, scene, beat, role, api, register, registerTap }: LayerProps) {
   const th = themeOf(scene);
   const style = {
     background: th.bg,
@@ -135,6 +136,10 @@ const SceneLayer = memo(function SceneLayer({ index, scene, beat, role, api, reg
     ...(role === "pre" ? { visibility: "hidden", pointerEvents: "none" } : {}),
   } as CSSProperties;
   const ref = useCallback((el: HTMLElement | null) => register(index, el), [register, index]);
+  const sceneApi = useMemo<PlayerApi>(
+    () => ({ ...api, setTapHandler: (fn) => registerTap(index, fn) }),
+    [api, registerTap, index],
+  );
   const content = useMemo(() => scene.render(beat), [scene, beat]);
   return (
     <section
@@ -145,7 +150,7 @@ const SceneLayer = memo(function SceneLayer({ index, scene, beat, role, api, reg
       aria-hidden={role === "cur" ? undefined : true}
       inert={role !== "cur"}
     >
-      <PlayerApiContext value={api}>{content}</PlayerApiContext>
+      <PlayerApiContext value={sceneApi}>{content}</PlayerApiContext>
     </section>
   );
 });
@@ -185,7 +190,7 @@ export function BeatbackPlayer({ scenes, onToggleSound, muted = true, onNowPlayi
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const tap = useRef({ x: 50, y: 50 });
   const press = useRef<{ timer: ReturnType<typeof setTimeout> | null } | null>(null);
-  const tapHandler = useRef<(() => boolean) | null>(null);
+  const tapHandlers = useRef(new Map<number, () => boolean>());
   const audioRef = useRef({ onNowPlaying, onStartAudio });
   useEffect(() => {
     audioRef.current = { onNowPlaying, onStartAudio };
@@ -215,7 +220,6 @@ export function BeatbackPlayer({ scenes, onToggleSound, muted = true, onNowPlayi
     c.beat = -1;
     c.cur = i;
     spin.current.target = all[i].spin ?? 1;
-    tapHandler.current = null;
     setCur(i);
     setBeat(-1);
     setPre((p0) => (p0 === i ? p0 : null));
@@ -235,9 +239,14 @@ export function BeatbackPlayer({ scenes, onToggleSound, muted = true, onNowPlayi
     spin.current.target = v;
   }, []);
 
-  const setTapHandler = useCallback((fn: (() => boolean) | null) => {
-    tapHandler.current = fn;
+  const registerTap = useCallback((index: number, fn: (() => boolean) | null) => {
+    if (fn) tapHandlers.current.set(index, fn);
+    else tapHandlers.current.delete(index);
   }, []);
+
+  const setTapHandler = useCallback((fn: (() => boolean) | null) => {
+    registerTap(clock.current.cur, fn);
+  }, [registerTap]);
 
   const startAudio = useCallback(() => audioRef.current.onStartAudio?.(), []);
 
@@ -262,7 +271,7 @@ export function BeatbackPlayer({ scenes, onToggleSound, muted = true, onNowPlayi
       const c = clock.current;
       if (c.beat < 0) return;
       const scene = scenesRef.current[c.cur];
-      if (tapHandler.current?.()) return;
+      if (tapHandlers.current.get(c.cur)?.()) return;
       if (scene.onNext?.(c.beat, api)) return;
       advance();
     },
@@ -528,6 +537,7 @@ export function BeatbackPlayer({ scenes, onToggleSound, muted = true, onNowPlayi
               role={role}
               api={api}
               register={registerSection}
+              registerTap={registerTap}
             />
           ))}
         </div>

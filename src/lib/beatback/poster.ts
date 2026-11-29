@@ -109,12 +109,15 @@ function cover(ctx: C, c: PosterCover, x: number, y: number, w: number, deg: num
   ctx.save();
   ctx.translate(x * U + s / 2, y * U + s / 2);
   ctx.rotate((deg * Math.PI) / 180);
-  ctx.shadowColor = "rgba(0,0,0,.4)";
-  ctx.shadowBlur = 6 * U;
-  ctx.shadowOffsetY = 2.4 * U;
+  ctx.shadowColor = "rgba(0,0,0,.48)";
+  ctx.shadowBlur = 5.5 * U;
+  ctx.shadowOffsetX = 1.2 * U;
+  ctx.shadowOffsetY = 2.2 * U;
   ctx.fillStyle = c.bg;
   ctx.fillRect(-s / 2, -s / 2, s, s);
   ctx.shadowColor = "transparent";
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
   ctx.beginPath();
   ctx.rect(-s / 2, -s / 2, s, s);
   ctx.clip();
@@ -135,9 +138,56 @@ function cover(ctx: C, c: PosterCover, x: number, y: number, w: number, deg: num
   ctx.restore();
 }
 
-/** Adesivo redondo "meu gênero / rock". */
-function sticker(ctx: C, label: string, genre: string, x: number, y: number, w: number, fs: number, deg: number, bg: string, ink: string, f: PosterInput["fonts"]) {
+export type GenreStickerLayout = {
+  lines: string[];
+  /** Tamanho da fonte do gênero em unidades do pôster (cqw / U). */
+  fontSize: number;
+  /** Tamanho fixo do rótulo "MEU GÊNERO" em unidades do pôster. */
+  labelSize: number;
+};
+
+/** Divide e dimensiona o nome do gênero para caber inteiro no adesivo redondo, sem reticências. */
+export function genreStickerLayout(genre: string, diameter: number): GenreStickerLayout {
+  const clean = genre.trim();
+  const labelSize = Number((diameter * 0.082).toFixed(2));
+
+  let lines: string[] = [clean];
+  if (clean.length > 9) {
+    const words = clean.split(/\s+/).filter(Boolean);
+    if (words.length >= 2) {
+      let best = 1;
+      let bestDiff = Infinity;
+      for (let i = 1; i < words.length; i++) {
+        const a = words.slice(0, i).join(" ").length;
+        const b = words.slice(i).join(" ").length;
+        const diff = Math.abs(a - b);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          best = i;
+        }
+      }
+      lines = [words.slice(0, best).join(" "), words.slice(best).join(" ")];
+    } else if (clean.includes("-")) {
+      const idx = clean.indexOf("-");
+      if (idx > 1 && idx < clean.length - 2) {
+        lines = [clean.slice(0, idx + 1), clean.slice(idx + 1)];
+      }
+    }
+  }
+
+  const longest = Math.max(1, ...lines.map((l) => [...l].length));
+  const inner = diameter * (lines.length > 1 ? 0.74 : 0.82);
+  const maxFs = diameter * (lines.length > 1 ? 0.21 : 0.32);
+  const minFs = diameter * 0.115;
+  const byWidth = inner / (longest * 0.56);
+  const fontSize = Number(Math.max(minFs, Math.min(maxFs, byWidth)).toFixed(2));
+  return { lines, fontSize, labelSize };
+}
+
+/** Adesivo redondo "meu gênero / rock" com tamanho adaptável para nunca recortar. */
+function sticker(ctx: C, label: string, genre: string, x: number, y: number, w: number, deg: number, bg: string, ink: string, f: PosterInput["fonts"]) {
   const r = (w * U) / 2;
+  const layout = genreStickerLayout(genre, w);
   ctx.save();
   ctx.translate(x * U + r, y * U + r);
   ctx.rotate((deg * Math.PI) / 180);
@@ -147,14 +197,31 @@ function sticker(ctx: C, label: string, genre: string, x: number, y: number, w: 
   ctx.fill();
   ctx.fillStyle = ink;
   ctx.textAlign = "center";
-  ctx.font = `500 ${fs * 0.2 * U}px ${f.mono}`;
-  ctx.letterSpacing = `${fs * 0.2 * U * 0.12}px`;
-  ctx.fillText(label.toUpperCase(), 0, -fs * 0.3 * U);
-  ctx.letterSpacing = `${-fs * U * 0.05}px`;
-  ctx.font = `800 ${fs * U}px ${f.sans}`;
-  let g = genre;
-  while (g.length > 1 && ctx.measureText(g).width > r * 1.7) g = g.slice(0, -1);
-  ctx.fillText(g === genre ? g : `${g}…`, 0, fs * 0.55 * U);
+
+  const labelPx = layout.labelSize * U;
+  ctx.font = `500 ${labelPx}px ${f.mono}`;
+  ctx.letterSpacing = `${labelPx * 0.1}px`;
+  const labelY = layout.lines.length > 1 ? -r * 0.34 : -r * 0.24;
+  ctx.fillText(label.toUpperCase(), 0, labelY);
+
+  let fsPx = layout.fontSize * U;
+  const maxWidth = r * (layout.lines.length > 1 ? 1.56 : 1.72);
+  const minPx = w * 0.1 * U;
+  while (fsPx > minPx) {
+    ctx.font = `800 ${fsPx}px ${f.sans}`;
+    ctx.letterSpacing = `${-fsPx * 0.04}px`;
+    const widest = Math.max(...layout.lines.map((line) => ctx.measureText(line).width));
+    if (widest <= maxWidth) break;
+    fsPx *= 0.94;
+  }
+
+  if (layout.lines.length === 1) {
+    ctx.fillText(layout.lines[0], 0, fsPx * 0.52 + r * 0.08);
+  } else {
+    const lh = fsPx * 1.04;
+    ctx.fillText(layout.lines[0], 0, r * 0.06);
+    ctx.fillText(layout.lines[1], 0, r * 0.06 + lh);
+  }
   ctx.letterSpacing = "0px";
   ctx.restore();
 }
@@ -326,8 +393,8 @@ export function drawPoster(ctx: C, input: PosterInput) {
     // estroboscópio em volta do vinil
     (
       [
-        [34, 84, 0.42, t.acc, 1],
-        [36.6, 92, 0.42, t.ink, 0.55],
+        [31.4, 84, 0.42, t.acc, 1],
+        [33.8, 92, 0.42, t.ink, 0.55],
       ] as const
     ).forEach(([r, n, w, c, a]) => {
       ctx.fillStyle = c;
@@ -335,21 +402,21 @@ export function drawPoster(ctx: C, input: PosterInput) {
       for (let i = 0; i < n; i++) {
         const ang = (i / n) * Math.PI * 2;
         ctx.beginPath();
-        ctx.arc((63.5 + r * Math.cos(ang)) * U, (68.5 + r * Math.sin(ang)) * U, w * U, 0, Math.PI * 2);
+        ctx.arc((64.5 + r * Math.cos(ang)) * U, (67.5 + r * Math.sin(ang)) * U, w * U, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
     });
-    cover(ctx, input.cover, 7, 42, 55, -4, fonts.sans);
-    vinylWithSeal(ctx, input, 32, 37, 63);
-    if (input.genre) sticker(ctx, texts.genreSticker, input.genre, 3, 38, 18, 6.4, -12, t.acc, t.bg, fonts);
+    vinylWithSeal(ctx, input, 35.5, 38.5, 58);
+    cover(ctx, input.cover, 5.5, 43, 48, -3, fonts.sans);
+    if (input.genre) sticker(ctx, texts.genreSticker, input.genre, 2, 36.5, 18, -12, t.acc, t.bg, fonts);
     caption(ctx, input, 106, t.acc, false);
     lists(ctx, input, 119);
   } else {
     // Centro do disco no meio do pôster: (100 − 114) / 2 = −7.
     vinylWithSeal(ctx, input, -7, -26, 114);
     cover(ctx, input.cover, 7, 57, 33, -6, fonts.sans);
-    if (input.genre) sticker(ctx, texts.genreSticker, input.genre, 31, 81, 15, 5.2, 10, t.ink, t.bg, fonts);
+    if (input.genre) sticker(ctx, texts.genreSticker, input.genre, 30.5, 80.5, 16.5, 10, t.ink, t.bg, fonts);
     caption(ctx, input, 98, t.ink, true);
     logo(ctx, 6, 105, 20.5, t.ink, t.dot, fonts.sans);
     lists(ctx, input, 128);

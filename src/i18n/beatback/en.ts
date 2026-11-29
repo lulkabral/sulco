@@ -254,6 +254,8 @@ export const beatbackEn: BeatbackDict = {
       line2Before: "has",
       line2After: "stamps.",
       body: (pct: string, country: string) => `**${pct}%** is from Brazil. The most unexpected stamp: **${country}**.`,
+      bodyGlobal: (topCountry: string, pct: string, surprise: string) =>
+        `Your biggest stamp: **${topCountry}** (${pct}%). The most unexpected: **${surprise}**.`,
       pageTitle: "musical passport",
       pageNumber: (n: string) => `republic of sulco · no. ${n}`,
       you: "YOU",

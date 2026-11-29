@@ -53,24 +53,72 @@ const TAG_TO_COUNTRY: Record<string, CountryCode> = {
   brazil: "BR",
   brasil: "BR",
   brazilian: "BR",
+  brasileiro: "BR",
+  brasileira: "BR",
+  "brazilian pop": "BR",
+  "pop brasileiro": "BR",
+  "pop nacional": "BR",
+  "musica brasileira": "BR",
   mpb: "BR",
+  "nova mpb": "BR",
+  "mpb moderna": "BR",
   "bossa nova": "BR",
+  samba: "BR",
+  "samba rock": "BR",
+  choro: "BR",
+  axe: "BR",
+  tropicalia: "BR",
+  manguebeat: "BR",
+  maracatu: "BR",
+  frevo: "BR",
+  carimbo: "BR",
   sertanejo: "BR",
+  "sertanejo universitario": "BR",
   pagode: "BR",
+  pagodao: "BR",
   forro: "BR",
+  piseiro: "BR",
+  pisadinha: "BR",
+  arrocha: "BR",
+  brega: "BR",
+  "brega funk": "BR",
+  lambada: "BR",
   "funk carioca": "BR",
+  "funk brasileiro": "BR",
+  "brazilian funk": "BR",
+  "funk ostentacao": "BR",
+  "funk paulista": "BR",
+  "funk melody": "BR",
   "baile funk": "BR",
   "pagode baiano": "BR",
   tecnobrega: "BR",
+  "rap nacional": "BR",
+  "rap brasileiro": "BR",
+  "hip hop brasileiro": "BR",
+  "brazilian hip hop": "BR",
+  "trap nacional": "BR",
+  "trap brasileiro": "BR",
+  "rock brasileiro": "BR",
+  "rock nacional": "BR",
+  "brazilian rock": "BR",
+  "indie brasileiro": "BR",
+  "indie nacional": "BR",
+  "brazilian indie": "BR",
   "rio de janeiro": "BR",
   "sao paulo": "BR",
-  "são paulo": "BR",
   bahia: "BR",
   pernambuco: "BR",
   "minas gerais": "BR",
   recife: "BR",
   salvador: "BR",
   "belo horizonte": "BR",
+  curitiba: "BR",
+  "porto alegre": "BR",
+  fortaleza: "BR",
+  belem: "BR",
+  goiania: "BR",
+  brasilia: "BR",
+  florianopolis: "BR",
   // EUA
   usa: "US",
   us: "US",
@@ -226,15 +274,22 @@ export type MusicalPassport = {
   totalWeight?: number;
 };
 
+/** Normaliza a tag sem acentos e sem hífen para bater na tabela de países (ex.: "forró" -> "forro"). */
+function countryTagKey(value: string): string {
+  return genreKey(value)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
 /** Descobre o país mais provável de um artista a partir das suas tags do Last.fm, ou null. */
 export function detectArtistCountry(artistName: string, tags: ArtistTag[]): CountryCode | null {
-  const ignored = new Set(IGNORED_COUNTRY_BY_ARTIST[genreKey(artistName)] ?? []);
+  const ignored = new Set(IGNORED_COUNTRY_BY_ARTIST[countryTagKey(artistName)] ?? []);
   // Soma força por país caso venham duas tags do mesmo lugar (ex.: "brazilian" + "mpb").
   const scores = new Map<CountryCode, number>();
 
   for (const tag of tags) {
     if (tag.count < MIN_TAG_COUNT) continue;
-    const code = TAG_TO_COUNTRY[genreKey(tag.name)];
+    const code = TAG_TO_COUNTRY[countryTagKey(tag.name)];
     if (!code || ignored.has(code)) continue;
     scores.set(code, (scores.get(code) ?? 0) + tag.count);
   }

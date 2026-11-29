@@ -254,6 +254,8 @@ export const beatbackEs: BeatbackDict = {
       line2Before: "tiene",
       line2After: "sellos.",
       body: (pct: string, country: string) => `**${pct}%** es de Brasil. El sello más inesperado: **${country}**.`,
+      bodyGlobal: (topCountry: string, pct: string, surprise: string) =>
+        `Tu mayor sello: **${topCountry}** (${pct}%). El más inesperado: **${surprise}**.`,
       pageTitle: "pasaporte musical",
       pageNumber: (n: string) => `república de sulco · n.º ${n}`,
       you: "TÚ",

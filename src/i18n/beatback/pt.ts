@@ -255,6 +255,8 @@ export const beatbackPt = {
       line2Before: "tem",
       line2After: "carimbos.",
       body: (pct: string, country: string) => `**${pct}%** é daqui. O carimbo mais inesperado: **${country}**.`,
+      bodyGlobal: (topCountry: string, pct: string, surprise: string) =>
+        `Seu maior carimbo: **${topCountry}** (${pct}%). O mais inesperado: **${surprise}**.`,
       pageTitle: "passaporte musical",
       pageNumber: (n: string) => `república do sulco · nº ${n}`,
       you: "VOCÊ",

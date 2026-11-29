@@ -397,8 +397,8 @@
     align-items: center;
     justify-content: center;
     text-align: center;
-    gap: 0.8cqw;
-    padding: 1cqw;
+    gap: 0.45cqw;
+    padding: 1.5cqw 1.8cqw;
     border: 0.6cqw solid var(--c);
     color: var(--c);
     border-radius: 1.6cqw;
@@ -413,32 +413,39 @@
   }
   & .stamp.round {
     border-radius: 50%;
+    gap: 0.6cqw;
+    padding: 1.6cqw;
   }
   & .stamp.on {
     opacity: 0.92;
     transform: rotate(var(--r));
   }
   & .stamp b {
-    font: 800 3.1cqw/1 var(--bb-sans);
+    font: 800 2.65cqw/0.98 var(--bb-sans);
     letter-spacing: -0.03em;
     text-transform: uppercase;
   }
+  & .stamp.round b {
+    font-size: 2.9cqw;
+  }
   & .stamp span {
-    font: 500 2.2cqw/1.2 var(--bb-mono);
-    letter-spacing: 0.06em;
+    font: 500 2cqw/1.1 var(--bb-mono);
+    letter-spacing: 0.05em;
   }
   & .stamp .flag {
+    flex: none;
     display: block;
-    width: 40%;
-    max-width: 10cqw;
-    aspect-ratio: 3/2;
-    border-radius: 0.5cqw;
+    width: 6.3cqw;
+    height: 4.2cqw;
+    border-radius: 0.45cqw;
     overflow: hidden;
     box-shadow: 0 0 0 0.35cqw var(--c);
-    margin-bottom: 0.4cqw;
+    margin-bottom: 0.25cqw;
   }
   & .stamp.round .flag {
-    width: 38%;
+    width: 7.5cqw;
+    height: 5cqw;
+    margin-bottom: 0.35cqw;
   }
   & .stamp .flag svg {
     display: block;
@@ -457,20 +464,28 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
+    contain: layout style;
   }
-  & .rows div {
+  & .rows .row {
+    display: flex;
+    width: max-content;
     font: 800 13cqw/1.02 var(--bb-sans);
     letter-spacing: -0.05em;
     white-space: nowrap;
-    animation: bb-row 26s linear infinite;
+    will-change: transform;
+    animation: bb-row 12s linear infinite;
   }
-  & .rows div:nth-child(even) {
+  & .rows .row span {
+    flex: none;
+  }
+  & .rows .row:nth-child(even) {
     animation-direction: reverse;
+    animation-duration: 14s;
     color: transparent;
     -webkit-text-stroke: 0.35cqw #0d0d12;
   }
-  & .rows div:nth-child(3n) {
-    animation-duration: 38s;
+  & .rows .row:nth-child(3n) {
+    animation-duration: 16s;
   }
   & .rows.gone {
     transform: scale(1.08);
@@ -478,8 +493,8 @@
       opacity 0.45s ease-out,
       transform 0.6s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
-  & .gone div,
-  & .phone.paused .rows div {
+  & .gone .row,
+  & .phone.paused .rows .row {
     animation-play-state: paused !important;
   }
   & .gdv {
@@ -563,10 +578,10 @@
 
 @keyframes bb-row {
   from {
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
   to {
-    transform: translateX(-50%);
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
@@ -698,8 +713,8 @@
     align-items: center;
     gap: 4cqw;
     width: 100%;
-    margin-bottom: 2cqh;
-    padding: 2.4cqw;
+    margin-bottom: 1.5cqh;
+    padding: 2.1cqw;
     border-radius: 99px;
     background: color-mix(in srgb, currentColor 7%, transparent);
     color: inherit;
@@ -1305,7 +1320,7 @@
   }
   & .pcard .pcov .cover {
     border-radius: 0.6cqw;
-    box-shadow: 0 2.4cqw 6cqw rgba(0, 0, 0, 0.4);
+    box-shadow: 1.2cqw 2.2cqw 5.5cqw rgba(0, 0, 0, 0.48);
   }
   & .phype {
     position: absolute;
@@ -1315,21 +1330,30 @@
     align-items: center;
     justify-content: center;
     text-align: center;
+    padding: 0 6%;
     font: 800 1em/1 var(--bb-sans);
-    letter-spacing: -0.05em;
-    z-index: 2;
+    letter-spacing: -0.04em;
+    z-index: 3;
     overflow: hidden;
   }
   & .phype small {
-    font: 500 0.2em/1.2 var(--bb-mono);
-    letter-spacing: 0.12em;
+    font-family: var(--bb-mono);
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
-    margin-bottom: 0.2em;
+    margin-bottom: 0.45cqw;
+    white-space: nowrap;
   }
   & .phype span {
-    max-width: 86%;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.02;
+    max-width: 100%;
+  }
+  & .phype span b {
+    font-weight: 800;
     white-space: nowrap;
   }
   & .ptl {

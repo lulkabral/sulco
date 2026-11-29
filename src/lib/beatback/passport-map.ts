@@ -143,9 +143,9 @@ export const FLAG_SVG: Record<CountryCode, string> = {
 /** Posição e forma dos 6 carimbos na página do passaporte: [w, h em cqw; x cqw; y cqh; giro; retangular]. */
 export const STAMP_SLOTS: readonly (readonly [number, number, number, number, number, boolean])[] = [
   [23, 23, 1, 0, -8, false],
-  [26, 15, 28, 0.4, 5, true],
-  [28, 15, 58, 1, -4, true],
-  [23, 23, 3, 13.6, 9, false],
-  [25, 14, 30, 10.2, 3, true],
-  [16, 16, 63, 10.8, -12, false],
+  [27, 17, 27, 0.2, 5, true],
+  [28, 17, 57, 0.8, -4, true],
+  [23, 23, 3, 13.4, 9, false],
+  [27, 17, 29, 10.8, 3, true],
+  [19, 19, 61, 11.2, -12, false],
 ];

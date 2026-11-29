@@ -5,7 +5,7 @@ import { useBeatbackI18n } from "@/i18n/beatback/client";
 import { cleanTitle, guessOptions, LINEUP_MAX, lineupFit, oneInEvery } from "@/lib/beatback/side-b";
 import { splitTitleAccent } from "@/lib/beatback/title";
 import { BB, type SceneTheme } from "@/lib/beatback/story-themes";
-import { pressRng, YEAR_VINYL_RECIPE, type PressedVinylRecipe } from "@/lib/beatback/vinyl-splatter";
+import { pressRng, yearVinylRecipe } from "@/lib/beatback/vinyl-splatter";
 import { usePlayerApi } from "../player/BeatbackPlayer";
 import {
   Corner,
@@ -37,13 +37,11 @@ const { cobalto, rosa, ambar, tomate, turquesa, lilas, creme, preto } = BB;
 const ARTIST_DISC = [cobalto, rosa, turquesa, lilas, ambar];
 /** Capas desenhadas quando falta a imagem: cores do protótipo. */
 const FALLBACK_COVERS = ["#2a6fb0", "#e9e2d0", "#2b2b2b", "#3a3a2a", "#d83a2a", "#cfd6de"];
-/** Paleta de tinta quando ainda não há cores das capas. */
-const PAINT_FALLBACK = ["#2a6fb0", "#e8c23a", "#d83a2a", "#d9c94a", "#cfd6de", rosa, turquesa, "#e9e2d0"];
 
 /** Capa de uma música ou álbum: a imagem ou a capa desenhada com as iniciais. */
-function art(image: string | null | undefined, name: string, i: number, colors: string[]): CoverArt {
+function art(image: string | null | undefined, name: string, i: number, colors: string[], fallback?: CoverArt["fallback"]): CoverArt {
   const bg = colors[i % Math.max(1, colors.length)] ?? FALLBACK_COVERS[i % FALLBACK_COVERS.length];
-  return { image, bg, accent: ambar, mark: initials(name), ink: creme };
+  return { image, bg, accent: ambar, mark: initials(name), ink: creme, fallback };
 }
 
 /** Data curta no estilo do protótipo ("27 de maio"). */
@@ -77,7 +75,7 @@ export function TopScene({ beat, d }: SceneProps) {
       />
       <div className={`hero1${beat >= 5 ? " on" : ""}`}>
         <div className="hc">
-          <Cover {...art(first.image, first.title, 0, d.coverColors)} share="k1" />
+          <Cover {...art(first.image, first.title, 0, d.coverColors, { type: "track", artist: first.artist, name: first.title })} share="k1" />
         </div>
         <div>
           <span className="rk big">1</span>
@@ -92,7 +90,7 @@ export function TopScene({ beat, d }: SceneProps) {
           return (
             <div key={rank} className={f(beat, 6 - rank, "srow f")}>
               <span className="rk">{rank}</span>
-              <Cover {...art(tr.image, tr.title, rank - 1, d.coverColors)} />
+              <Cover {...art(tr.image, tr.title, rank - 1, d.coverColors, { type: "track", artist: tr.artist, name: tr.title })} />
               <div>
                 <p className="nm">{cleanTitle(tr.title)}</p>
                 <p className="ar">
@@ -157,7 +155,7 @@ export function MusicaScene({ beat, d, theme }: SceneProps & { theme: SceneTheme
         host
         share="k1"
         style={{ top: "44cqh" }}
-        cover={art(tr.image, tr.title, 0, d.coverColors)}
+        cover={art(tr.image, tr.title, 0, d.coverColors, { type: "track", artist: tr.artist, name: tr.title })}
         disc={
           <>
             <Halo kind="ecos" size={150} on={beat >= 1} c1={`${dark}8C`} c2={tomate} />
@@ -189,25 +187,27 @@ export function PalpiteScene({ beat, d }: SceneProps) {
   const winner = d.artists[0]?.name;
   const right = opts.indexOf(winner ?? "");
 
+  const active = beat >= 0;
   const pickedRef = useRef<number | null>(null);
   const pick = useRef<(i: number) => void>(() => {});
   useEffect(() => {
     pick.current = (i: number) => {
-      if (pickedRef.current != null) return;
+      if (!active || pickedRef.current != null) return;
       pickedRef.current = i;
       setPicked(i);
       api.applyBeat(1);
     };
-  }, [api]);
-  // Tocar fora das opções antes de escolher: "Vamos descobrir."
+  }, [api, active]);
+  // Tocar fora das opções antes de escolher: "Vamos descobrir." (só quando a cena está ativa na tela).
   useEffect(() => {
+    if (!active) return;
     api.setTapHandler(() => {
       if (pickedRef.current != null) return false;
       pick.current(-1);
       return true;
     });
     return () => api.setTapHandler(null);
-  }, [api]);
+  }, [api, active]);
 
   const res = picked == null ? "" : picked === right ? t.right : picked < 0 ? t.none : t.wrong(opts[picked]);
   const [resBody, resMark] = splitTitleAccent(res);
@@ -232,7 +232,7 @@ export function PalpiteScene({ beat, d }: SceneProps) {
           {t.line3}
         </Title>
       </div>
-      <div className={`abs opts${picked != null ? " done" : ""}`} style={{ top: "47cqh" }}>
+      <div className={`abs opts${picked != null ? " done" : ""}`} style={{ top: "41cqh" }}>
         {opts.map((name, i) => {
           const idx = d.artists.findIndex((a) => a.name === name);
           const a = d.artists[idx];
@@ -263,7 +263,7 @@ export function PalpiteScene({ beat, d }: SceneProps) {
           );
         })}
       </div>
-      <p className={f(beat, 1, "abs t2 f")} style={{ bottom: "9cqh" }} aria-live="polite">
+      <p className={f(beat, 1, "abs t2 f")} style={{ bottom: "6.5cqh", fontSize: "7.8cqw", lineHeight: 1.08 }} aria-live="polite">
         {resBody}
         {resMark && <span className="acc">{resMark}</span>}
       </p>
@@ -295,7 +295,6 @@ export function ArtistaScene({ beat, d, theme }: SceneProps & { theme: SceneThem
       <div className={`stagebg${beat >= 0 ? " on" : ""}`} style={{ "--fade": theme.flat ?? preto } as CSSProperties}>
         <DuotonePhoto image={a.image} dark={preto} light={light} accent={theme.vin} align="max" />
       </div>
-      {a.image && <p className={f(beat, 0, "phcap f")}>{t.credit}</p>}
       <div className={`hero${beat >= 0 ? " on" : ""}`} data-host="">
         <Disc vinyl={theme.vin} label={light} labelR={48} target="label">
           {a.image ? (
@@ -387,7 +386,6 @@ export function EscalacaoScene({ beat, d }: SceneProps) {
             {head.name}
           </p>
           <p className="pl">{[t.plays(n(head.plays)), since ? t.since(since) : ""].filter(Boolean).join(" · ")}</p>
-          {head.image && <p className="pcred">{t.photoCredit}</p>}
         </div>
       </div>
       <div className="abs" style={{ top: "57cqh" }}>
@@ -450,16 +448,16 @@ export function EstanteScene({ beat, d }: SceneProps) {
           <div className={`peek${beat >= 2 ? " on" : ""}`}>
             <Disc vinyl={rosa} label={ambar} target="label" />
           </div>
-          <Cover {...art(al[0].image, al[0].name, 0, d.coverColors)} />
+          <Cover {...art(al[0].image, al[0].name, 0, d.coverColors, { type: "album", artist: al[0].artist, name: al[0].name })} />
           {tag(0, 500)}
         </div>
         <div className={f(beat, 1, "alb big f")} style={{ left: "45cqw", top: 0, width: "41cqw", ...delay(120) }}>
-          <Cover {...art(al[1].image, al[1].name, 1, d.coverColors)} />
+          <Cover {...art(al[1].image, al[1].name, 1, d.coverColors, { type: "album", artist: al[1].artist, name: al[1].name })} />
           {tag(1, 620)}
         </div>
         {[2, 3, 4].map((i, k) => (
           <div key={i} className={f(beat, 1, "alb sm3 f")} style={{ left: `${k * 30}cqw`, top: "25cqh", width: "26cqw", ...delay(240 + k * 110) }}>
-            <Cover {...art(al[i].image, al[i].name, i, d.coverColors)} />
+            <Cover {...art(al[i].image, al[i].name, i, d.coverColors, { type: "album", artist: al[i].artist, name: al[i].name })} />
             {tag(i, 740 + k * 110)}
           </div>
         ))}
@@ -539,16 +537,16 @@ export function CoresScene({ beat, d }: SceneProps) {
   const t = b.story.cores;
   const clip = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const seal = useSealText(d);
-  const cols = d.coverColors.length >= 4 ? d.coverColors : PAINT_FALLBACK;
-  const paint = useMemo(() => paintFor(cols, d.pressing), [cols, d.pressing]);
-  const recipe = useMemo<PressedVinylRecipe>(
-    () => ({ ...YEAR_VINYL_RECIPE, colors: cols.slice(0, 6), seed: d.pressing }),
-    [cols, d.pressing],
-  );
+  const recipe = useMemo(() => yearVinylRecipe(d.coverColors, d.pressing), [d.coverColors, d.pressing]);
+  const dropColors = useMemo(() => {
+    const [c0, c1, c2] = recipe.colors;
+    return [c0, c2 ?? c0, c1 ?? c0, c0, c1 ?? c0, c2 ?? c0];
+  }, [recipe.colors]);
+  const paint = useMemo(() => paintFor(dropColors, d.pressing), [dropColors, d.pressing]);
   const f1 = (v: number) => v.toFixed(1);
   return (
     <>
-      <SceneBg kind="aura" on={beat >= 1} colors={cols} spots={CORES_SPOTS} />
+      <SceneBg kind="aura" on={beat >= 1} colors={dropColors} spots={CORES_SPOTS} />
       <SceneBg kind="brilho" on={beat >= 0} />
       <div className="abs" style={{ top: "16cqh" }}>
         <Title on={beat >= 0}>{t.line1}</Title>

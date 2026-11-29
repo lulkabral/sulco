@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PlayIcon } from "@/components/Icons";
 import { useBeatbackI18n } from "@/i18n/beatback/client";
 import { INTL_LOCALE } from "@/i18n/config";
@@ -10,6 +10,7 @@ import { formatHeight, pilhaData, pilhaScale } from "@/lib/beatback/pilha";
 import { pressRng } from "@/lib/beatback/vinyl-splatter";
 import type { StoryData } from "@/lib/beatback/story-data";
 import { BB } from "@/lib/beatback/story-themes";
+import { giantFit } from "@/lib/beatback/title";
 import { CountUp } from "../CountUp";
 import { usePlayerApi } from "../player/BeatbackPlayer";
 import { openingTrack } from "@/lib/beatback/soundtrack";
@@ -189,7 +190,14 @@ export function PrimeiraScene({ beat, d }: SceneProps) {
       <Sleeve
         on={beat >= 1}
         style={{ top: "38cqh", left: "7cqw", width: "48cqw" }}
-        cover={{ image: fp.track.image, bg: "#7a1f2b", accent: ambar, mark: initials(fp.track.title), ink: creme }}
+        cover={{
+          image: fp.track.image,
+          bg: "#7a1f2b",
+          accent: ambar,
+          mark: initials(fp.track.title),
+          ink: creme,
+          fallback: { type: "track", artist: fp.track.artist, name: fp.track.title },
+        }}
         disc={
           <>
             <Halo kind="pontos" size={150} on={beat >= 1} k={0.12} c1={ambar} c2={turquesa} />
@@ -249,7 +257,7 @@ export function TotalScene({ beat, d }: SceneProps) {
         <Title on={beat >= 0} delay={140}>
           {t.line2}
         </Title>
-        <div className={f(beat, 1, "giant f")}>
+        <div className={f(beat, 1, "giant f")} style={{ fontSize: `${giantFit(n(d.total.plays), 31)}cqw` }}>
           <Count value={d.total.plays} on={beat >= 1} />
         </div>
         <p className={f(beat, 1, "t3 f")} style={delay(300)}>
@@ -320,7 +328,7 @@ export function PilhaScene({ beat, d }: SceneProps) {
         </Title>
       </div>
       <div className="abs" style={{ top: "32cqh" }}>
-        <p className={f(beat, 1, "giant f")} style={{ fontSize: "20cqw", margin: 0 }}>
+        <p className={f(beat, 1, "giant f")} style={{ fontSize: `${giantFit(alt, 20)}cqw`, margin: 0 }}>
           {p.cm < 100 ? (
             <>
               <Count value={p.cm} on={on1} /> cm
@@ -392,9 +400,11 @@ export function LoopScene({ beat, d }: SceneProps) {
   const { b } = useBeatbackI18n();
   const { intl, n } = useFormat();
   const t = b.story.loop;
+  const clip = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const lp = d.loop;
   if (!lp) return null;
   const day = new Date(lp.day * 1000).toLocaleDateString(intl, { day: "numeric", month: "long" });
+  const hasCover = Boolean(lp.track.image);
   return (
     <>
       <SceneBg kind="disco" on={beat >= 0} />
@@ -410,10 +420,30 @@ export function LoopScene({ beat, d }: SceneProps) {
       <div className="tt" style={{ top: "36cqh", width: "54cqw", left: "57%" }}>
         <div>
           <Halo kind="pontos" size={128} on={beat >= 0} k={0.3} c1={ambar} c2={creme} radii={[83, 93]} />
-          <Disc vinyl={turquesa} label={ambar} target="label">
-            <DiscText size={26} fill={preto} dy={9}>
-              {initials(lp.track.artist)}
-            </DiscText>
+          <Disc vinyl={turquesa} label={ambar} labelR={hasCover ? 42 : 34} target="label">
+            {hasCover && lp.track.image ? (
+              <>
+                <defs>
+                  <clipPath id={`lp${clip}`}>
+                    <circle r="41" />
+                  </clipPath>
+                </defs>
+                <image
+                  href={lp.track.image}
+                  x="-41"
+                  y="-41"
+                  width="82"
+                  height="82"
+                  preserveAspectRatio="xMidYMid slice"
+                  clipPath={`url(#lp${clip})`}
+                />
+                <circle r="41.5" fill="none" stroke={ambar} strokeWidth="2.4" />
+              </>
+            ) : (
+              <DiscText size={26} fill={preto} dy={9}>
+                {initials(lp.track.artist)}
+              </DiscText>
+            )}
             <path d="M-20 -70 A73 73 0 0 1 52 -52" stroke={creme} strokeWidth="1.6" fill="none" strokeLinecap="round" opacity=".85" />
           </Disc>
         </div>
@@ -421,7 +451,7 @@ export function LoopScene({ beat, d }: SceneProps) {
       </div>
       <div className="abs" style={{ bottom: "8cqh" }}>
         <p className={f(beat, 1, "mono f")}>{day}</p>
-        <p className={f(beat, 1, "giant f")} style={{ fontSize: "24cqw", margin: 0 }}>
+        <p className={f(beat, 1, "giant f")} style={{ fontSize: `${giantFit(`${n(lp.times)}×`, 24)}cqw`, margin: 0 }}>
           <Count value={lp.times} on={beat >= 1} />×
         </p>
         <p className={f(beat, 2, "body f")}>{rich(t.body(lp.track.title, n(lp.times)))}</p>
@@ -494,7 +524,15 @@ export function PassaporteScene({ beat, d }: SceneProps) {
         </svg>
       </div>
       <p className={f(beat, 1, "abs body f")} style={{ top: "56.5cqh", margin: 0, ...delay(1300) }}>
-        {rich(t.body(String(pp.homePct), pp.surprise ? name(pp.surprise) : name(pp.home)))}
+        {rich(
+          pp.homePct > 0
+            ? t.body(String(pp.homePct), pp.surprise ? name(pp.surprise) : name(pp.home))
+            : t.bodyGlobal(
+                name(pp.countries[0].code),
+                String(pp.countries[0].pct),
+                pp.surprise ? name(pp.surprise) : name(pp.countries[0].code),
+              ),
+        )}
       </p>
       <div className={`ppage${beat >= 2 ? " on" : ""}`}>
         <p className="pph">
@@ -524,7 +562,7 @@ export function PassaporteScene({ beat, d }: SceneProps) {
               >
                 {flag && (
                   <i className="flag">
-                    <svg viewBox="0 0 30 20" preserveAspectRatio="none" aria-hidden="true" dangerouslySetInnerHTML={{ __html: flag }} />
+                    <svg viewBox="0 0 30 20" preserveAspectRatio="xMidYMid meet" aria-hidden="true" dangerouslySetInnerHTML={{ __html: flag }} />
                   </i>
                 )}
                 <b>{name(c.code)}</b>
@@ -555,12 +593,16 @@ export function GenerosScene({ beat, d }: SceneProps) {
   const { b } = useBeatbackI18n();
   const t = b.story.generos;
   const top = d.genres[0]?.name ?? "";
-  const row = `${top} · `.repeat(10);
+  const reps = Math.max(4, Math.ceil(28 / Math.max(2, top.length + 3)));
+  const half = `${top} · `.repeat(reps);
   return (
     <>
       <div className={f(beat, 0, "rows f", 1)} aria-hidden="true">
         {Array.from({ length: 9 }, (_, i) => (
-          <div key={i}>{row}</div>
+          <div key={i} className="row">
+            <span>{half}</span>
+            <span>{half}</span>
+          </div>
         ))}
       </div>
       <div className={`abs${beat >= 2 ? " gone" : ""}`} style={{ top: "30cqh" }}>
@@ -637,6 +679,7 @@ const CULT_SPOTS: readonly AuraSpot[] = [
 
 export function CultScene({ beat, d }: SceneProps) {
   const { b } = useBeatbackI18n();
+  const { n } = useFormat();
   const { name: sealName, data: sealData } = useSealText(d);
   const t = b.story.cult;
   const c = d.cult;
@@ -662,7 +705,7 @@ export function CultScene({ beat, d }: SceneProps) {
         <SealLabel seal={d.seal.id} data={sealData} target />
       </div>
       <div className="abs" style={{ top: "46cqh" }}>
-        <p className={f(beat, 1, "giant f")} style={{ fontSize: "22cqw", margin: 0 }}>
+        <p className={f(beat, 1, "giant f")} style={{ fontSize: `${giantFit(n(c.listeners), 22)}cqw`, margin: 0 }}>
           <Count value={c.listeners} on={beat >= 1} />
         </p>
         <p className={f(beat, 1, "t3 f")} style={delay(300)}>

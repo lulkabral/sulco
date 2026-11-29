@@ -262,6 +262,7 @@
     font: 800 31cqw/0.86 var(--bb-sans);
     letter-spacing: -0.065em;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
     margin-top: 2cqh;
   }
   & .acc {

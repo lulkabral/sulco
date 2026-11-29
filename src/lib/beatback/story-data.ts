@@ -149,26 +149,75 @@ export function storyDataFrom(
   const gem = data.recordShelf?.hiddenGem ?? null;
   const gemImage = gem ? (data.topArtists.find((a) => a.name === gem.name)?.imageUrl ?? null) : null;
 
+  const staticUrl = (u?: string | null): string | null => (u && !/\.gif(?:$|\?)/i.test(u) ? u : null);
+  const albumCoverByArtist = new Map<string, string>();
+  for (const al of data.topAlbums) {
+    const key = al.artist.toLowerCase();
+    const img = staticUrl(al.imageUrl);
+    if (img && !albumCoverByArtist.has(key)) albumCoverByArtist.set(key, img);
+  }
+  const artistImg = (artist: string): string | null =>
+    albumCoverByArtist.get(artist.toLowerCase()) ??
+    (m ? staticUrl(m.artistPhotos[artist]) : null) ??
+    staticUrl(data.topArtists.find((a) => a.name.toLowerCase() === artist.toLowerCase())?.imageUrl) ??
+    null;
+
+  const resolvedTracks = data.topTracks.slice(0, 5).map((t, i) => ({
+    title: t.name,
+    artist: t.artist,
+    plays: t.playcount,
+    image:
+      staticUrl(t.imageUrl) ??
+      staticUrl(m?.trackCovers?.[i]) ??
+      (i === 0 ? staticUrl(m?.trackCover) : null) ??
+      albumCoverByArtist.get(t.artist.toLowerCase()) ??
+      t.imageUrl ??
+      m?.trackCovers?.[i] ??
+      null,
+  }));
+  const trackCoverOf = (title: string, artist: string): string | null => {
+    const tLow = title.toLowerCase();
+    const aLow = artist.toLowerCase();
+    return (
+      staticUrl(resolvedTracks.find((tr) => tr.title.toLowerCase() === tLow && tr.artist.toLowerCase() === aLow)?.image) ??
+      artistImg(artist)
+    );
+  };
+
   const story: Omit<StoryData, "soundtrack"> = {
     username: data.user.username,
     pressing: extra.pressing,
     firstPlay: m?.firstPlay
       ? {
           at: m.firstPlay.at,
-          track: { title: m.firstPlay.title, artist: m.firstPlay.artist, image: m.firstPlay.image },
+          track: {
+            title: m.firstPlay.title,
+            artist: m.firstPlay.artist,
+            image: staticUrl(m.firstPlay.image) ?? trackCoverOf(m.firstPlay.title, m.firstPlay.artist) ?? m.firstPlay.image,
+          },
           // Sem certeza de quantas vezes, 0: a frase das repetições não aparece.
           replays: m.firstPlay.replays ?? 0,
         }
       : null,
     total: { plays: data.totals.plays, minutes: data.minutes },
-    loop: m?.loop ? { day: m.loop.day, track: { title: m.loop.title, artist: m.loop.artist, image: m.loop.image }, times: m.loop.times } : null,
+    loop: m?.loop
+      ? {
+          day: m.loop.day,
+          track: {
+            title: m.loop.title,
+            artist: m.loop.artist,
+            image: staticUrl(m.loop.image) ?? trackCoverOf(m.loop.title, m.loop.artist) ?? m.loop.image,
+          },
+          times: m.loop.times,
+        }
+      : null,
     passport:
       shown.length > 0
         ? {
             total: passport.totalCountries,
-            countries: shown.map((c) => ({ code: c.code, pct: pct(c.weight, base), topArtist: c.topArtist })),
+            countries: shown.map((c) => ({ code: c.code, pct: Math.max(1, pct(c.weight, base)), topArtist: c.topArtist })),
             home: HOME_COUNTRY,
-            homePct: homeEntry ? pct(homeEntry.weight, base) : 0,
+            homePct: homeEntry ? Math.max(1, pct(homeEntry.weight, base)) : 0,
             surprise: others.length ? others[others.length - 1].code : null,
           }
         : null,
@@ -177,19 +226,16 @@ export function storyDataFrom(
     seal: sealFor(data),
     coverColors: extra.coverColors,
     nowPlaying: data.previews.map((p) => `${p.title} · ${p.artist}`),
-    tracks: data.topTracks.slice(0, 5).map((t, i) => ({
-      title: t.name,
-      artist: t.artist,
-      plays: t.playcount,
-      image: t.imageUrl ?? m?.trackCovers?.[i] ?? (i === 0 ? (m?.trackCover ?? null) : null),
-    })),
+    tracks: resolvedTracks,
     trackPeak: m?.trackPeak ?? null,
     // Foto do artista: a do Deezer (busca de artista); sem ela, nenhuma (capa de álbum não é foto).
     artists: data.topArtists.slice(0, 5).map((a) => ({ name: a.name, plays: a.playcount, image: m ? (m.artistPhotos[a.name] ?? null) : a.imageUrl })),
     artistSince: m?.artistSince ?? null,
-    albums: data.topAlbums.slice(0, 5).map((a) => ({ name: a.name, artist: a.artist, image: a.imageUrl })),
+    albums: data.topAlbums.slice(0, 5).map((a) => ({ name: a.name, artist: a.artist, image: a.imageUrl ?? artistImg(a.artist) })),
     colors: extra.colors ?? { track: null, artist: null },
-    hidden: m?.hidden ? { track: { title: m.hidden.title, artist: m.hidden.artist, image: m.hidden.image } } : null,
+    hidden: m?.hidden
+      ? { track: { title: m.hidden.title, artist: m.hidden.artist, image: m.hidden.image ?? artistImg(m.hidden.artist) } }
+      : null,
   };
   return { ...story, soundtrack: soundtrackInput(story, data, extra.rand) };
 }

@@ -7,6 +7,7 @@ import { canShareFiles, canvasToShareFile, downloadBlob, shareOrDownload } from 
 import { loadImage, waitForFonts } from "@/lib/canvas/image";
 import {
   drawPoster,
+  genreStickerLayout,
   initialPosterTheme,
   POSTER_H,
   POSTER_THEMES,
@@ -20,23 +21,28 @@ import { sealNumber, sealStyle } from "@/lib/beatback/seals";
 import { cleanTitle } from "@/lib/beatback/side-b";
 import type { StoryData } from "@/lib/beatback/story-data";
 import { BB } from "@/lib/beatback/story-themes";
-import { YEAR_VINYL_RECIPE, type PressedVinylRecipe } from "@/lib/beatback/vinyl-splatter";
+import { yearVinylRecipe, type PressedVinylRecipe } from "@/lib/beatback/vinyl-splatter";
 import { usePlayerApi } from "../player/BeatbackPlayer";
 import { Arm, Cover, Disc, DiscText, Halo, PressedVinyl, Title, vinylBitmap, type CoverArt } from "../pieces";
 import { delay, f, initials, rich, useSealText, type SceneProps } from "./SideA";
 
 const { cobalto, ambar, creme } = BB;
-const PAINT_FALLBACK = ["#2a6fb0", "#e8c23a", "#d83a2a", "#d9c94a", "#cfd6de", "#FF4FA3"];
 
-/** O vinil do ano da pessoa: o mesmo das cores (receita "Clássico" com as cores das capas). */
+/** O vinil do ano da pessoa: paleta curada (2–3 tons harmônicos) + 1 dos 6 padrões colecionadores. */
 export function useYearVinyl(d: StoryData): PressedVinylRecipe {
-  const cols = d.coverColors.length >= 4 ? d.coverColors : PAINT_FALLBACK;
-  return useMemo(() => ({ ...YEAR_VINYL_RECIPE, colors: cols.slice(0, 6), seed: d.pressing }), [cols, d.pressing]);
+  return useMemo(() => yearVinylRecipe(d.coverColors, d.pressing), [d.coverColors, d.pressing]);
 }
 
 const albumArt = (d: StoryData): CoverArt => {
   const a = d.albums[0];
-  return { image: a?.image ?? null, bg: d.coverColors[0] ?? "#2a6fb0", accent: d.coverColors[1] ?? "#e8c23a", mark: initials(a?.name ?? ""), ink: creme };
+  return {
+    image: a?.image ?? null,
+    bg: d.coverColors[0] ?? "#2a6fb0",
+    accent: d.coverColors[1] ?? "#e8c23a",
+    mark: initials(a?.name ?? ""),
+    ink: creme,
+    fallback: a ? { type: "album", artist: a.artist, name: a.name } : undefined,
+  };
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -105,24 +111,31 @@ function Poster({ kind, theme, d, on, recipe, target }: PosterProps) {
       </span>
     </div>
   );
-  const sticker = (st: CSSProperties) =>
-    genre && (
-      <div className="phype" style={st}>
-        <small>{p.genreSticker}</small>
-        <span>{genre}</span>
+  const sticker = (diameter: number, st: CSSProperties) => {
+    if (!genre) return null;
+    const layout = genreStickerLayout(genre, diameter);
+    return (
+      <div className="phype" style={{ width: `${diameter}cqw`, height: `${diameter}cqw`, ...st }}>
+        <small style={{ fontSize: `${layout.labelSize}cqw` }}>{p.genreSticker}</small>
+        <span style={{ fontSize: `${layout.fontSize}cqw` }}>
+          {layout.lines.map((line, i) => (
+            <b key={i}>{line}</b>
+          ))}
+        </span>
       </div>
     );
+  };
 
   if (kind === "press") {
     const dots = (
       [
-        [34, 84, "var(--acc)", 1],
-        [36.6, 92, "var(--ink)", 0.55],
+        [31.4, 84, "var(--acc)", 1],
+        [33.8, 92, "var(--ink)", 0.55],
       ] as const
     ).flatMap(([r, n, c, o]) =>
       Array.from({ length: n }, (_, i) => {
         const a = (i / n) * Math.PI * 2;
-        return <circle key={`${r}-${i}`} cx={(63.5 + r * Math.cos(a)).toFixed(2)} cy={(68.5 + r * Math.sin(a)).toFixed(2)} r=".42" style={{ fill: c }} opacity={o} />;
+        return <circle key={`${r}-${i}`} cx={(64.5 + r * Math.cos(a)).toFixed(2)} cy={(67.5 + r * Math.sin(a)).toFixed(2)} r=".42" style={{ fill: c }} opacity={o} />;
       }),
     );
     return (
@@ -139,13 +152,13 @@ function Poster({ kind, theme, d, on, recipe, target }: PosterProps) {
         <svg className="a" style={{ left: 0, top: 0, width: "100cqw", height: "177.8cqw" }} viewBox="0 0 100 177.8" aria-hidden="true">
           {dots}
         </svg>
-        <div className="a pcov" style={{ left: "7cqw", top: "42cqw", width: "55cqw", transform: "rotate(-4deg)", fontSize: "16cqw" }}>
-          <Cover {...albumArt(d)} />
-        </div>
-        <div className="a" style={{ left: "32cqw", top: "37cqw", width: "63cqw" }}>
+        <div className="a" style={{ left: "35.5cqw", top: "38.5cqw", width: "58cqw", zIndex: 1 }}>
           {vinyl}
         </div>
-        {sticker({ left: "3cqw", top: "38cqw", width: "18cqw", height: "18cqw", fontSize: "6.4cqw", transform: "rotate(-12deg)", background: "var(--acc)", color: "var(--bg)" })}
+        <div className="a pcov" style={{ left: "5.5cqw", top: "43cqw", width: "48cqw", transform: "rotate(-3deg)", fontSize: "15cqw", zIndex: 2 }}>
+          <Cover {...albumArt(d)} />
+        </div>
+        {sticker(18, { left: "2cqw", top: "36.5cqw", transform: "rotate(-12deg)", background: "var(--acc)", color: "var(--bg)" })}
         <div className="a pmono pcapt" style={{ left: "7cqw", right: "7cqw", top: "106cqw", color: "var(--acc)" }}>
           <span>
             {p.albumOfYear} · <b style={{ color: "var(--ink)" }}>{album}</b>
@@ -166,7 +179,7 @@ function Poster({ kind, theme, d, on, recipe, target }: PosterProps) {
       <div className="a pcov" style={{ left: "7cqw", top: "57cqw", width: "33cqw", transform: "rotate(-6deg)", fontSize: "10cqw" }}>
         <Cover {...albumArt(d)} />
       </div>
-      {sticker({ left: "31cqw", top: "81cqw", width: "15cqw", height: "15cqw", fontSize: "5.2cqw", transform: "rotate(10deg)", background: "var(--ink)", color: "var(--bg)" })}
+      {sticker(16.5, { left: "30.5cqw", top: "80.5cqw", transform: "rotate(10deg)", background: "var(--ink)", color: "var(--bg)" })}
       <div className="a pmono pcapt" style={{ left: "7cqw", right: "7cqw", top: "98cqw" }}>
         <span>
           {p.albumOfYear} · <b>{album}</b>
@@ -232,10 +245,27 @@ async function exportPoster(kind: PosterKind, theme: PosterTheme, d: StoryData, 
   await waitForFonts(fonts.sans, fonts.mono);
   const style = sealStyle(d.seal.id);
   const album = d.albums[0];
-  const [coverImg, iconImg] = await Promise.all([
-    album?.image ? loadImage(album.image, 10_000) : Promise.resolve(null),
+  const isGif = Boolean(album?.image && /\.gif(?:$|\?)/i.test(album.image));
+  const [initialCover, iconImg] = await Promise.all([
+    album?.image && !isGif ? loadImage(album.image, 10_000) : Promise.resolve(null),
     loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(sealIconSvg(style))}`, 5000),
   ]);
+  let coverImg = initialCover;
+  if (!coverImg && album) {
+    try {
+      const params = new URLSearchParams({ artist: album.artist, album: album.name, source: "deezer" });
+      const res = await fetch(`/api/lastfm/album?${params}`);
+      const body = res.ok ? ((await res.json()) as { imageUrl?: string | null }) : null;
+      if (body?.imageUrl && body.imageUrl !== album.image) {
+        coverImg = await loadImage(body.imageUrl, 10_000);
+      }
+    } catch {
+      // Sem capa complementar: tenta a original se era GIF.
+    }
+    if (!coverImg && isGif && album.image) {
+      coverImg = await loadImage(album.image, 10_000);
+    }
+  }
   const canvas = document.createElement("canvas");
   canvas.width = POSTER_W;
   canvas.height = POSTER_H;

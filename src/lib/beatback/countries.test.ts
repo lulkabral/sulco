@@ -4,6 +4,9 @@ import { computePassport, countryName, detectArtistCountry } from "./countries";
 describe("beatback/countries", () => {
   it("identifica o país pelas tags de nacionalidade ou gênero nacional", () => {
     expect(detectArtistCountry("Gal Costa", [{ name: "mpb", count: 100 }, { name: "brazilian", count: 90 }])).toBe("BR");
+    expect(detectArtistCountry("Anitta", [{ name: "pop brasileiro", count: 80 }, { name: "funk brasileiro", count: 60 }])).toBe("BR");
+    expect(detectArtistCountry("Caetano Veloso", [{ name: "tropicália", count: 90 }])).toBe("BR");
+    expect(detectArtistCountry("João Gomes", [{ name: "forró", count: 70 }, { name: "piseiro", count: 90 }])).toBe("BR");
     expect(detectArtistCountry("ROSALÍA", [{ name: "spanish", count: 80 }, { name: "pop", count: 100 }])).toBe("ES");
     expect(detectArtistCountry("Milo J", [{ name: "argentina", count: 70 }])).toBe("AR");
     expect(detectArtistCountry("NewJeans", [{ name: "k-pop", count: 100 }])).toBe("KR");

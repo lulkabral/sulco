@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contrastRatio } from "@/lib/recap/palettes";
-import { drawPoster, initialPosterTheme, POSTER_THEMES, sealIconSvg, type PosterInput } from "./poster";
+import { drawPoster, genreStickerLayout, initialPosterTheme, POSTER_THEMES, sealIconSvg, type PosterInput } from "./poster";
 import { sealStyle } from "./seals";
 
 /** Contexto falso que registra todo texto desenhado. */
@@ -72,6 +72,53 @@ describe("pôster", () => {
       expect(all).toMatch(/0417/);
       expect(all).not.toContain("@");
     }
+  });
+
+  it("adapta o adesivo de gênero para nomes longos sem cortar com reticências", () => {
+    const short = genreStickerLayout("pop", 20);
+    const elec = genreStickerLayout("electronic", 20);
+    const comp = genreStickerLayout("alternative rock", 20);
+    const hyph = genreStickerLayout("singer-songwriter", 20);
+
+    expect(short.lines).toEqual(["pop"]);
+    expect(elec.lines).toEqual(["electronic"]);
+    expect(elec.fontSize).toBeLessThan(short.fontSize);
+    expect(comp.lines).toEqual(["alternative", "rock"]);
+    expect(hyph.lines).toEqual(["singer-", "songwriter"]);
+
+    const { ctx, texts } = fakeCtx();
+    drawPoster(ctx, { ...input("press"), genre: "electronic" });
+    expect(texts).toContain("electronic");
+    expect(texts.some((t) => t.startsWith("ele…"))).toBe(false);
+  });
+
+  it("na Prensagem, desenha o vinil antes da capa para a capa aparecer inteira na frente", () => {
+    const order: string[] = [];
+    const vinylImg = { tag: "vinyl" } as unknown as CanvasImageSource;
+    const coverImg = { tag: "cover" } as unknown as CanvasImageSource;
+    const ctx = new Proxy(
+      {},
+      {
+        get: (_t, k) => {
+          if (k === "measureText") return (s: string) => ({ width: s.length * 10 });
+          if (k === "drawImage") {
+            return (img: unknown) => {
+              if (img === vinylImg) order.push("vinyl");
+              else if (img === coverImg) order.push("cover");
+            };
+          }
+          return typeof k === "string" && /^[a-z]/.test(k) ? () => {} : undefined;
+        },
+        set: () => true,
+      },
+    ) as unknown as CanvasRenderingContext2D;
+
+    drawPoster(ctx, {
+      ...input("press"),
+      vinyl: vinylImg,
+      cover: { ...input("press").cover, image: coverImg },
+    });
+    expect(order).toEqual(["vinyl", "cover"]);
   });
 
   it("o ícone do selo vira SVG avulso", () => {

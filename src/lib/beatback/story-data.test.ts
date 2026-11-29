@@ -140,8 +140,9 @@ describe("storyDataFrom", () => {
       },
     } as BeatbackData;
     const d = storyDataFrom(withMoments, { pressing: "0001", coverColors: [] });
-    expect(d.firstPlay).toEqual({ at: 100, track: { title: "Song", artist: "A", image: null }, replays: 39 });
+    expect(d.firstPlay).toEqual({ at: 100, track: { title: "Song", artist: "A", image: "https://x/song.jpg" }, replays: 39 });
     expect(d.loop?.times).toBe(23);
+    expect(d.loop?.track.image).toBe("https://x/song.jpg");
     expect(d.trackPeak).toEqual({ day: 300, plays: 9 });
     expect(d.artistSince).toBe(400);
     expect(d.hidden?.track.title).toBe("Velha");
@@ -168,5 +169,38 @@ describe("storyDataFrom", () => {
     expect(story.tracks.map((track) => track.image)).toEqual([
       "https://x/known.jpg", "https://x/second.jpg", null,
     ]);
+  });
+
+  it("não arredonda para 0% quando há país brasileiro (ou qualquer carimbo) com poucos plays", () => {
+    const tinyBr = {
+      ...data,
+      passport: {
+        countries: [
+          { code: "KR", weight: 995, artistCount: 4, topArtist: "aespa" },
+          { code: "GB", weight: 3, artistCount: 1, topArtist: "Charli" },
+          { code: "BR", weight: 2, artistCount: 1, topArtist: "Anitta" },
+        ],
+        totalCountries: 3,
+        totalWeight: 1000,
+      },
+    } as BeatbackData;
+    const story = storyDataFrom(tinyBr, { pressing: "0001", coverColors: [] });
+    expect(story.passport?.homePct).toBe(1);
+    expect(story.passport?.countries.every((c) => c.pct >= 1)).toBe(true);
+  });
+
+  it("prefere capa estática no lugar de GIF animado vindo do Last.fm", () => {
+    const withGif = {
+      ...data,
+      topTracks: [{ name: "Fame is a Gun", artist: "Addison Rae", playcount: 90, imageUrl: "https://lastfm.freetls.fastly.net/i/u/300x300/anim.gif" }],
+      moments: {
+        firstPlay: null, loop: null, trackPeak: null, artistSince: null, hidden: null,
+        night: { pct: 0, sample: 0 }, perDay: 1, artistPhotos: {},
+        trackCover: "https://cdn-images.dzcdn.net/images/cover/abc/500x500.jpg",
+        trackCovers: ["https://cdn-images.dzcdn.net/images/cover/abc/500x500.jpg"],
+      },
+    } as BeatbackData;
+    const story = storyDataFrom(withGif, { pressing: "0001", coverColors: [] });
+    expect(story.tracks[0].image).toBe("https://cdn-images.dzcdn.net/images/cover/abc/500x500.jpg");
   });
 });

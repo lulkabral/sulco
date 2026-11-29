@@ -249,3 +249,20 @@ Com a bancada em `npm run dev` na porta 3000, rode `node scripts/beatback-e2e.mj
 ## Horário de estreia do Beatback (28/11/2026)
 
 - [x] Ajustar a contagem e a liberação para 30/11/2026 às 9h de Brasília, conforme pedido do dono.
+
+## Otimização de requisições e cache na Vercel (29/11/2026)
+
+- [x] Agrupar o carregamento do Beatback em 1 única chamada NDJSON com progresso ao vivo (`/api/lastfm/beatback`).
+- [x] Adicionar cache curto de sessão (`sessionStorage`, 10 min) para recarregamento instantâneo do Beatback.
+- [x] Agrupar o pré-carregamento das prévias de áudio em lote (`POST /api/preview`).
+- [x] Desligar prefetch automático nos links secundários do perfil (`PeriodSelector`, `MonthYearPicker`, `CardShortcut`), mantendo as 3 abas principais com prefetch.
+- [x] Ativar cache curto de navegador (`max-age=300`) nas rotas curtas do Last.fm e adicionar `public/robots.txt`.
+
+## Ajustes visuais e de capas do Beatback (29/11/2026)
+
+- [x] Remover o rótulo "foto do artista · Deezer" / "foto · deezer" das cenas de artista e top artistas, mantendo as fotos.
+- [x] Exibir a capa da música no centro do disco na cena de disco riscado (`LoopScene`), com busca complementar da capa.
+- [x] Tornar o adesivo "MEU GÊNERO" nos pôsteres adaptável (fonte e até 2 linhas) para nunca recortar gêneros longos (`ele...`).
+- [x] Reforçar a busca de capas de músicas e álbuns (título simplificado sem travessão/feat./+, álbum conhecido na Deezer, capa do artista e recuperação automática em `Cover`).
+- [x] Redesenhar o disco prensado colorido com curadoria editorial de 3 tons harmônicos e 6 padrões reais de vinil colecionador (`splatter`, `starburst`, `colorInColor`, `rimBurst`, `halfAndHalf`, `galaxy`).
+- [x] Tornar a rolagem de gêneros (`GenerosScene`) fluida em 60 fps com duas cópias contínuas e `translate3d`.
