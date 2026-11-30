@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorState } from "@/components/ErrorState";
 import { BeatbackLoading } from "./BeatbackLoading";
 import { useBeatbackI18n } from "@/i18n/beatback/client";
@@ -24,6 +24,9 @@ type Props = {
 /** Sem cena de reserva: todas as cenas do roteiro já existem (a montagem nunca chama isto). */
 const noPlaceholder = () => () => null;
 
+/** Esperas das tentativas automáticas quando o Last.fm pede calma (mais um sorteio de até 3 s). */
+const AUTO_RETRY_WAITS_MS = [6000, 12000];
+
 /**
  * Beatback 2026 (versão aprovada v20): carrega os dados via stream único (/api/lastfm/beatback)
  * com cache curto na sessão e abre os Stories em tela cheia. A primeira cena é o convite:
@@ -36,10 +39,13 @@ export function BeatbackExperience({ username }: Props) {
   const [data, setData] = useState<BeatbackData | null>(null);
   const [story, setStory] = useState<StoryData | null>(null);
   const [error, setError] = useState<ErrorCode | null>(null);
+  // Quando o Last.fm pede calma, tenta de novo sozinho (com a tela de carregamento) antes de mostrar o erro.
+  const autoRetries = useRef(0);
 
   // Carrega os dados do Beatback em 1 única chamada streaming (ou direto do cache da sessão).
   useEffect(() => {
     const controller = new AbortController();
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     const cached = attempt === 0 ? readBeatbackCache(username) : null;
     const source = cached
       ? Promise.resolve(cached)
@@ -59,10 +65,20 @@ export function BeatbackExperience({ username }: Props) {
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
-        setError(err instanceof BeatbackLoadError ? err.code : "LASTFM_DOWN");
+        const code: ErrorCode = err instanceof BeatbackLoadError ? err.code : "LASTFM_DOWN";
+        if (code === "RATE_LIMITED" && autoRetries.current < AUTO_RETRY_WAITS_MS.length) {
+          const wait = AUTO_RETRY_WAITS_MS[autoRetries.current++];
+          // O que já veio fica no cache do servidor: a nova tentativa só busca o que faltou.
+          retryTimer = setTimeout(() => setAttempt((n) => n + 1), wait + Math.random() * 3000);
+          return;
+        }
+        setError(code);
         setData(null);
       });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      if (retryTimer) clearTimeout(retryTimer);
+    };
   }, [username, attempt]);
 
   const scenes = useMemo(() => (story ? buildStoryScenes(story, noPlaceholder) : []), [story]);
@@ -82,6 +98,7 @@ export function BeatbackExperience({ username }: Props) {
   const startAudio = useCallback(() => startPreview(opening), [startPreview, opening]);
 
   const retry = useCallback(() => {
+    autoRetries.current = 0;
     clearBeatbackCache(username);
     setData(null);
     setStory(null);

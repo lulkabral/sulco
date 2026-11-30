@@ -86,9 +86,56 @@ const CACHE_PROFILES = {
 type CacheProfile = keyof typeof CACHE_PROFILES;
 
 /**
- * Faz a chamada e guarda o resultado em cache (por método + parâmetros).
+ * Métodos que não dependem de quem pede (artista, álbum, música, tag): o mesmo resultado serve a
+ * todo mundo. Ficam no cache compartilhado entre os servidores ("use cache: remote"), para o 2º
+ * visitante com a Madonna no top não buscar de novo no Last.fm. Onde não houver cache remoto,
+ * o Next usa o cache em memória, como os outros.
+ */
+const SHARED_METHODS: ReadonlySet<Method> = new Set<Method>([
+  "artist.getInfo",
+  "artist.getTopTags",
+  "artist.getTopAlbums",
+  "tag.getInfo",
+  "album.getInfo",
+  "track.getInfo",
+  "chart.getTopTracks",
+]);
+
+/** Esperas antes de tentar de novo quando o Last.fm pede calma (erro 29), com um pouco de sorteio. */
+const RATE_LIMIT_WAITS_MS = [1200, 2800];
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Faz a chamada, com nova tentativa para erros passageiros e para "muitas consultas" (erro 29),
+ * espaçando os pedidos em vez de desistir na primeira.
+ */
+async function fetchLastfmWithRetry(method: Method, params: Record<string, string>): Promise<RawResult> {
+  let result = await fetchLastfm(method, params);
+  if (!result.ok && result.retry) {
+    // Erros temporários (ex.: 8 "operation failed") costumam passar na segunda tentativa.
+    await sleep(RETRY_DELAY_MS);
+    result = await fetchLastfm(method, params);
+  }
+  for (const wait of RATE_LIMIT_WAITS_MS) {
+    if (result.ok || result.code !== "RATE_LIMITED") break;
+    await sleep(wait + Math.random() * wait * 0.5);
+    result = await fetchLastfm(method, params);
+  }
+  return result;
+}
+
+/**
  * Sucesso fica em cache pelo perfil escolhido. Erro fica só alguns segundos:
  * o bastante para não martelar o Last.fm, curto para o botão "Tentar de novo" funcionar.
+ */
+function applyCacheLife(result: RawResult, cache: CacheProfile) {
+  if (result.ok) cacheLife(CACHE_PROFILES[cache]);
+  else cacheLife({ revalidate: 5, expire: 15 });
+}
+
+/**
+ * Faz a chamada e guarda o resultado em cache (por método + parâmetros), em memória.
  * Erros viram valor de retorno (e não exceção) para atravessar o cache sem perder o código.
  */
 async function fetchLastfmCached(
@@ -98,17 +145,21 @@ async function fetchLastfmCached(
 ): Promise<RawResult> {
   "use cache";
 
-  let result = await fetchLastfm(method, params);
-  if (!result.ok && result.retry) {
-    // Erros temporários (ex.: 8 "operation failed") costumam passar na segunda tentativa.
-    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-    result = await fetchLastfm(method, params);
-  }
-  if (result.ok) {
-    cacheLife(CACHE_PROFILES[cache]);
-  } else {
-    cacheLife({ revalidate: 5, expire: 15 });
-  }
+  const result = await fetchLastfmWithRetry(method, params);
+  applyCacheLife(result, cache);
+  return result;
+}
+
+/** Igual a `fetchLastfmCached`, no cache compartilhado entre servidores (métodos de SHARED_METHODS). */
+async function fetchLastfmShared(
+  method: Method,
+  params: Record<string, string>,
+  cache: CacheProfile,
+): Promise<RawResult> {
+  "use cache: remote";
+
+  const result = await fetchLastfmWithRetry(method, params);
+  applyCacheLife(result, cache);
   return result;
 }
 
@@ -173,7 +224,9 @@ async function callLastfm(
   if (!(ALLOWED_METHODS as readonly string[]).includes(method)) {
     throw new LastfmError("BAD_REQUEST", "Método não permitido.");
   }
-  const result = await fetchLastfmCached(method, params, cache);
+  const result = SHARED_METHODS.has(method)
+    ? await fetchLastfmShared(method, params, cache)
+    : await fetchLastfmCached(method, params, cache);
   if (!result.ok) throw new LastfmError(result.code);
   return result.body;
 }
