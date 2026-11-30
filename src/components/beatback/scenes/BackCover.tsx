@@ -10,6 +10,7 @@ import {
   drawPoster,
   genreStickerLayout,
   initialPosterTheme,
+  POSTER_EXPORT_SCALE,
   POSTER_H,
   POSTER_THEMES,
   POSTER_W,
@@ -246,7 +247,7 @@ async function loadSharp(url: string) {
   return (big !== url ? await loadImage(big, 10_000) : null) ?? loadImage(url, 10_000);
 }
 
-/** Desenha o pôster em 1080 × 1920 e baixa no aparelho. */
+/** Desenha o pôster em 2160 × 3840 (layout de 1080 × 1920 ampliado 2x) e baixa no aparelho. */
 async function exportPoster(kind: PosterKind, theme: PosterTheme, d: StoryData, recipe: PressedVinylRecipe, texts: ReturnType<typeof posterTexts>) {
   const fonts = { sans: fontOf("--bb-sans"), mono: fontOf("--bb-mono") };
   await waitForFonts(fonts.sans, fonts.mono);
@@ -274,10 +275,12 @@ async function exportPoster(kind: PosterKind, theme: PosterTheme, d: StoryData, 
     }
   }
   const canvas = document.createElement("canvas");
-  canvas.width = POSTER_W;
-  canvas.height = POSTER_H;
+  canvas.width = POSTER_W * POSTER_EXPORT_SCALE;
+  canvas.height = POSTER_H * POSTER_EXPORT_SCALE;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
+  ctx.imageSmoothingQuality = "high";
+  ctx.scale(POSTER_EXPORT_SCALE, POSTER_EXPORT_SCALE);
   const art = albumArt(d);
   drawPoster(ctx, {
     kind,
@@ -289,7 +292,8 @@ async function exportPoster(kind: PosterKind, theme: PosterTheme, d: StoryData, 
     artists: d.artists.slice(0, 5).map((a) => a.name),
     tracks: d.tracks.slice(0, 5).map((t) => cleanTitle(t.title)),
     seal: { style, text: texts.seal, icon: iconImg },
-    vinyl: vinylBitmap(recipe),
+    // O maior vinil do pôster (Selo) ocupa 114% da largura: desenhado nesse tamanho para não esticar.
+    vinyl: vinylBitmap(recipe, Math.ceil(POSTER_W * 1.14 * POSTER_EXPORT_SCALE)),
     fonts,
   });
   const file = await canvasToShareFile(canvas, texts.filename);

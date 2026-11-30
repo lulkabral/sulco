@@ -10,15 +10,24 @@ import type { TransitionTarget } from "./Disc";
 const BITMAP_PX = 1200;
 const bitmaps = new Map<string, HTMLCanvasElement>();
 
-/** O vinil prensado em 1200 px, desenhado uma vez por receita (seção 8 do plano). */
-export function vinylBitmap(recipe: PressedVinylRecipe): HTMLCanvasElement {
+function drawVinylCanvas(recipe: PressedVinylRecipe, px: number): HTMLCanvasElement {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = px;
+  const ctx = cv.getContext("2d");
+  if (ctx) drawPressedVinyl(ctx, px / 2, px / 2, px / 2 - 1, recipe);
+  return cv;
+}
+
+/**
+ * O vinil prensado em 1200 px, desenhado uma vez por receita (seção 8 do plano).
+ * Com `px` diferente (pôster em 2x), desenha na hora nesse tamanho, sem guardar.
+ */
+export function vinylBitmap(recipe: PressedVinylRecipe, px = BITMAP_PX): HTMLCanvasElement {
+  if (px !== BITMAP_PX) return drawVinylCanvas(recipe, px);
   const key = JSON.stringify(recipe);
   let cv = bitmaps.get(key);
   if (!cv) {
-    cv = document.createElement("canvas");
-    cv.width = cv.height = BITMAP_PX;
-    const ctx = cv.getContext("2d");
-    if (ctx) drawPressedVinyl(ctx, BITMAP_PX / 2, BITMAP_PX / 2, BITMAP_PX / 2 - 1, recipe);
+    cv = drawVinylCanvas(recipe, BITMAP_PX);
     bitmaps.set(key, cv);
   }
   return cv;

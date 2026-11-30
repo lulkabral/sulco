@@ -9,6 +9,8 @@ import { BB } from "./story-themes";
 
 export const POSTER_W = 1080;
 export const POSTER_H = 1920;
+/** O pôster baixado sai ampliado (2160 × 3840), como os cards de Tops: nítido com zoom e em telas grandes. */
+export const POSTER_EXPORT_SCALE = 2;
 const U = POSTER_W / 100;
 
 export type PosterKind = "press" | "seal";
@@ -109,10 +111,13 @@ function cover(ctx: C, c: PosterCover, x: number, y: number, w: number, deg: num
   ctx.save();
   ctx.translate(x * U + s / 2, y * U + s / 2);
   ctx.rotate((deg * Math.PI) / 180);
+  // A sombra não acompanha a escala do canvas (exportação em 2x): multiplica pela escala atual.
+  const m = typeof ctx.getTransform === "function" ? ctx.getTransform() : null;
+  const k = m ? Math.hypot(m.a, m.b) || 1 : 1;
   ctx.shadowColor = "rgba(0,0,0,.48)";
-  ctx.shadowBlur = 5.5 * U;
-  ctx.shadowOffsetX = 1.2 * U;
-  ctx.shadowOffsetY = 2.2 * U;
+  ctx.shadowBlur = 5.5 * U * k;
+  ctx.shadowOffsetX = 1.2 * U * k;
+  ctx.shadowOffsetY = 2.2 * U * k;
   ctx.fillStyle = c.bg;
   ctx.fillRect(-s / 2, -s / 2, s, s);
   ctx.shadowColor = "transparent";
@@ -289,7 +294,7 @@ export function drawSealLabel(ctx: C, cx: number, cy: number, d: number, seal: P
 /** O ícone do selo como SVG avulso (para virar imagem e ir para o canvas). */
 export function sealIconSvg(style: SealStyle): string {
   const body = SEAL_ICONS[style.icon](style.ik ?? style.k, style.ia ?? style.a, "ic");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 80 80" width="160" height="160">${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 80 80" width="512" height="512">${body}</svg>`;
 }
 
 /** Vinil com o selo no rótulo (33,5% do diâmetro). */
