@@ -124,6 +124,38 @@ describe("storyDataFrom", () => {
     expect(d.nowPlaying).toEqual(["Song · A"]);
   });
 
+  it("selo de país usa todos os plays do top, não só os de país detectado", () => {
+    // Caso real (luaulp, 30/11/2026): só 3 artistas com país; ROSALÍA passou de 30% dos detectados,
+    // mas 10% do top. Não pode virar hispânico; o loop de 25 vezes manda (disco riscado).
+    const real = {
+      ...data,
+      totals: { plays: 16_637, uniqueArtists: 583, uniqueAlbums: 1000, uniqueTracks: 1000 },
+      passport: {
+        countries: [
+          { code: "BR", weight: 1275, artistCount: 2, topArtist: "Gal Costa" },
+          { code: "ES", weight: 1000, artistCount: 1, topArtist: "ROSALÍA" },
+          { code: "IS", weight: 969, artistCount: 1, topArtist: "Björk" },
+        ],
+        totalCountries: 3,
+        totalWeight: 3244,
+      },
+      genres: [
+        { name: "pop", weight: 4342, artists: [] },
+        { name: "electronic", weight: 2051, artists: [] },
+        { name: "rock", weight: 1142, artists: [] },
+      ],
+      artistListeners: [
+        { name: "Madonna", plays: 1266, rank: 1, listeners: 5_936_582 },
+        { name: "Gal Costa", plays: 1013, rank: 2, listeners: 954_503 },
+        { name: "ROSALÍA", plays: 1000, rank: 3, listeners: 1_967_385 },
+        { name: "Björk", plays: 969, rank: 4, listeners: 3_568_695 },
+        { name: "Outros", plays: 5113, rank: 5, listeners: 3_000_000 },
+      ],
+      moments: { loop: { day: 0, title: "Índia", artist: "Gal Costa", times: 25, image: null }, night: { pct: 1, sample: 1200 }, perDay: 50, artistPhotos: {} },
+    } as unknown as BeatbackData;
+    expect(storyDataFrom(real, { pressing: "0001", coverColors: [] }).seal.id).toBe("riscado");
+  });
+
   it("com os momentos do ano: primeiro play, loop, auge, desde, escondida e fotos do Deezer", () => {
     const withMoments = {
       ...data,

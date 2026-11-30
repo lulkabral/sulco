@@ -64,8 +64,8 @@ async function fetchArtistPayload(name: string) {
 }
 
 async function fetchArtistStatsPayload(name: string) {
-  const { listeners, playcount } = await getArtistStats(name);
-  return { artist: name, listeners, playcount };
+  const { listeners, playcount, country } = await getArtistStats(name);
+  return { artist: name, listeners, playcount, country };
 }
 
 async function fetchTrackPayload(artist: string, track: string, preferDeezer = false) {

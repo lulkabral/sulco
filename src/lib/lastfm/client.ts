@@ -395,13 +395,13 @@ export async function getAlbumCover(artist: string, album: string): Promise<stri
  */
 export async function getArtistStats(
   artist: string,
-): Promise<{ listeners: number | null; playcount: number | null }> {
+): Promise<ReturnType<typeof normalizeArtistStats>> {
   try {
     const raw = await callLastfm("artist.getInfo", { artist, autocorrect: "1" }, "month");
     return normalizeArtistStats(raw);
   } catch (err) {
     if (err instanceof LastfmError && err.code === "USER_NOT_FOUND") {
-      return { listeners: null, playcount: null };
+      return { listeners: null, playcount: null, country: null };
     }
     throw err;
   }

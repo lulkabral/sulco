@@ -404,15 +404,27 @@ describe("normalizeAlbumTrackCount", () => {
 describe("normalizeArtistStats", () => {
   it("extrai listeners e playcount numéricos mesmo vindos como texto", () => {
     const raw = { artist: { name: "ROSALÍA", stats: { listeners: "1963711", playcount: "204000000" } } };
-    expect(normalizeArtistStats(raw)).toEqual({ listeners: 1963711, playcount: 204000000 });
+    expect(normalizeArtistStats(raw)).toEqual({ listeners: 1963711, playcount: 204000000, country: null });
+  });
+
+  it("lê o país na primeira frase da biografia", () => {
+    const raw = {
+      artist: {
+        name: "ROSALÍA",
+        stats: { listeners: "1963711", playcount: "204000000" },
+        bio: { summary: 'Rosalia Vila Tobella, known as ROSALÍA is a Spanish singer. <a href="https://www.last.fm/music/ROSAL%C3%8DA">Read more on Last.fm</a>' },
+      },
+    };
+    expect(normalizeArtistStats(raw).country).toBe("ES");
   });
 
   it("zera para null quando ausente ou zero", () => {
     expect(normalizeArtistStats({ artist: { stats: { listeners: "0", playcount: "" } } })).toEqual({
       listeners: null,
       playcount: null,
+      country: null,
     });
-    expect(normalizeArtistStats(null)).toEqual({ listeners: null, playcount: null });
+    expect(normalizeArtistStats(null)).toEqual({ listeners: null, playcount: null, country: null });
   });
 });
 

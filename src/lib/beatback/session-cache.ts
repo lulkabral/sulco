@@ -4,7 +4,7 @@
 import { BEATBACK_YEAR } from "./dates";
 import type { BeatbackData } from "./loader";
 
-const PREFIX = "sulco:beatback:v5:";
+const PREFIX = "sulco:beatback:v6:";
 /** 10 minutos: abaixo dos 15 min de assinatura das prévias da Deezer, mantendo áudio válido. */
 export const BEATBACK_SESSION_TTL_MS = 10 * 60 * 1000;
 /** Máximo de perfis mantidos na sessão para não estourar a cota do sessionStorage. */

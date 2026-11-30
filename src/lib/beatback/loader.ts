@@ -19,7 +19,9 @@ import {
 import { estimateMinutes } from "@/lib/minutes";
 import { yearRange } from "@/lib/months";
 import type { TrackPreview } from "@/lib/preview/deezer";
-import { computePassport, type MusicalPassport } from "./countries";
+import { computePassport, isCountryCode, type CountryCode, type MusicalPassport } from "./countries";
+
+const knownCountry = (code: string | null | undefined): CountryCode | null => (code && isCountryCode(code) ? code : null);
 import { loadYearMoments, type YearMoments } from "./year-details";
 import { albumKey, type SoundTrack } from "./soundtrack";
 import { BEATBACK_YEAR } from "./dates";
@@ -353,7 +355,10 @@ export async function loadBeatback(
     playcount: a.playcount,
     tags: tagsList[i] ?? [],
   }));
-  const passport = computePassport(artistsWithTags);
+  // Sem tag forte de país, vale o país da biografia (veio na mesma chamada dos ouvintes).
+  const passport = computePassport(
+    artistsWithTags.map((a, i) => ({ ...a, bioCountry: knownCountry(statsList[i]?.country) })),
+  );
 
   // Gêneros conferidos, a música do álbum nº 1 e a foto do artista do cult, juntos.
   const gem = recordShelf?.hiddenGem ?? null;

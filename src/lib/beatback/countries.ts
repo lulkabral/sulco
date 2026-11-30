@@ -270,8 +270,10 @@ export type PassportCountry = {
 export type MusicalPassport = {
   countries: PassportCountry[];
   totalCountries: number;
-  /** Soma dos plays de todos os artistas com país detectado (base dos percentuais). */
+  /** Soma dos plays de todos os artistas com país detectado. */
   totalWeight?: number;
+  /** Soma dos plays de todos os artistas olhados, com ou sem país (base dos percentuais). */
+  allWeight?: number;
 };
 
 /** Normaliza a tag sem acentos e sem hífen para bater na tabela de países (ex.: "forró" -> "forro"). */
@@ -279,6 +281,97 @@ function countryTagKey(value: string): string {
   return genreKey(value)
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
+}
+
+// ---------- país pela biografia (bio.summary do artist.getInfo, que já buscamos para os ouvintes) ----------
+// As tags só dão país para 20–35% dos plays (ex.: Madonna tem "american" com força 4). A primeira frase
+// da biografia em inglês quase sempre diz: "is an American singer", "are a Scottish duo", "from Vantaa, Finland".
+
+/** Gentílicos e nomes de país em inglês (minúsculas, sem acento) -> código. */
+const BIO_WORDS: [string, CountryCode][] = [
+  ["american", "US"], ["united states", "US"], ["usa", "US"], ["floridian", "US"], ["californian", "US"], ["texan", "US"],
+  ["british", "GB"], ["english", "GB"], ["scottish", "GB"], ["welsh", "GB"], ["england", "GB"],
+  ["scotland", "GB"], ["wales", "GB"], ["united kingdom", "GB"], ["uk", "GB"],
+  ["brazilian", "BR"], ["brazil", "BR"],
+  ["spanish", "ES"], ["spain", "ES"], ["catalan", "ES"],
+  ["argentine", "AR"], ["argentinian", "AR"], ["argentina", "AR"],
+  ["south korean", "KR"], ["korean", "KR"], ["south korea", "KR"], ["korea", "KR"],
+  ["japanese", "JP"], ["japan", "JP"],
+  ["french", "FR"], ["france", "FR"],
+  ["swedish", "SE"], ["sweden", "SE"],
+  ["canadian", "CA"], ["canada", "CA"],
+  ["australian", "AU"], ["australia", "AU"],
+  ["colombian", "CO"], ["colombia", "CO"],
+  ["mexican", "MX"], ["mexico", "MX"],
+  ["portuguese", "PT"], ["portugal", "PT"],
+  ["german", "DE"], ["germany", "DE"],
+  ["italian", "IT"], ["italy", "IT"],
+  ["irish", "IE"], ["ireland", "IE"],
+  ["puerto rican", "PR"], ["puerto rico", "PR"],
+  ["belgian", "BE"], ["belgium", "BE"],
+  ["chilean", "CL"], ["chile", "CL"],
+  ["peruvian", "PE"], ["peru", "PE"],
+  ["uruguayan", "UY"], ["uruguay", "UY"],
+  ["venezuelan", "VE"], ["venezuela", "VE"],
+  ["cuban", "CU"], ["cuba", "CU"],
+  ["icelandic", "IS"], ["iceland", "IS"],
+  ["dutch", "NL"], ["netherlands", "NL"],
+  ["norwegian", "NO"], ["norway", "NO"],
+  ["finnish", "FI"], ["finland", "FI"],
+  ["danish", "DK"], ["denmark", "DK"],
+  ["nigerian", "NG"], ["nigeria", "NG"],
+  ["south african", "ZA"], ["south africa", "ZA"],
+  ["jamaican", "JM"], ["jamaica", "JM"],
+  ["greek", "GR"], ["greece", "GR"],
+  ["polish", "PL"], ["poland", "PL"],
+  ["russian", "RU"], ["russia", "RU"],
+  ["ukrainian", "UA"], ["ukraine", "UA"],
+  ["taiwanese", "TW"], ["taiwan", "TW"],
+  ["chinese", "CN"], ["china", "CN"],
+  ["new zealand", "NZ"],
+  ["turkish", "TR"], ["turkey", "TR"],
+  ["indian", "IN"], ["india", "IN"],
+];
+const BIO_MAP = new Map(BIO_WORDS);
+// Mais longos primeiro: "south korean" antes de "korean", "puerto rican" antes de "rican".
+const BIO_RE = new RegExp(
+  `(?<![a-z])(${[...BIO_MAP.keys()].sort((x, y) => y.length - x.length).join("|")})(?![a-z])`,
+  "g",
+);
+/** Expressões que contêm um gentílico mas não são o país do artista. */
+const BIO_NOISE = /\b(latin american|native american|african american|north american|south american|central american|anglo american)\b/g;
+/** O artista "é/foi um(a) ...": a frase que diz de onde ele é. */
+const BIO_CLAUSE = /\b(?:is|are|was|were)\s+(?:an?|the|one of the)\s+([^.;]{0,200})/;
+
+const plainText = (value: string) =>
+  value
+    .replace(/<[^>]*>/g, " ")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+/**
+ * País do artista pela primeira frase da biografia do Last.fm, ou null.
+ * Só olha a frase "X is a(n) ..." (o nome do artista é tirado, para "Boards of Canada" não virar Canadá);
+ * na frase, vale o primeiro gentílico ou nome de país. Sem essa frase, não arrisca.
+ */
+export function countryFromBio(summary: string | null | undefined, artistName: string): CountryCode | null {
+  if (!summary) return null;
+  const name = plainText(artistName).trim();
+  let text = plainText(summary).slice(0, 600);
+  if (name) text = text.split(name).join(" ");
+  const clause = BIO_CLAUSE.exec(text)?.[1];
+  if (!clause) return null;
+  BIO_RE.lastIndex = 0;
+  const match = BIO_RE.exec(clause.replace(BIO_NOISE, " "));
+  return match ? (BIO_MAP.get(match[1]) ?? null) : null;
+}
+
+const KNOWN_CODES: ReadonlySet<string> = new Set([...Object.values(TAG_TO_COUNTRY), ...BIO_MAP.values()]);
+
+/** O código é um dos países do passaporte? (o país da biografia chega como texto pela rota) */
+export function isCountryCode(code: string): code is CountryCode {
+  return KNOWN_CODES.has(code);
 }
 
 /** Descobre o país mais provável de um artista a partir das suas tags do Last.fm, ou null. */
@@ -306,14 +399,15 @@ export function detectArtistCountry(artistName: string, tags: ArtistTag[]): Coun
  * Cada artista contribui para no máximo 1 país (o mais forte nas tags), evitando duplicação.
  */
 export function computePassport(
-  artists: { name: string; playcount: number; tags: ArtistTag[] }[],
+  artists: { name: string; playcount: number; tags: ArtistTag[]; bioCountry?: CountryCode | null }[],
   limit = 6,
 ): MusicalPassport {
   const buckets = new Map<CountryCode, { weight: number; artistCount: number; topArtist: string; topPlays: number }>();
 
   for (const artist of artists) {
     if (artist.playcount <= 0) continue;
-    const code = detectArtistCountry(artist.name, artist.tags);
+    // Tag forte primeiro (é o que a comunidade marcou); sem ela, a biografia.
+    const code = detectArtistCountry(artist.name, artist.tags) ?? artist.bioCountry ?? null;
     if (!code) continue;
     const cur = buckets.get(code);
     if (!cur) {
@@ -346,6 +440,7 @@ export function computePassport(
     countries: all.slice(0, limit),
     totalCountries: all.length,
     totalWeight: all.reduce((sum, c) => sum + c.weight, 0),
+    allWeight: artists.reduce((sum, a) => sum + Math.max(0, a.playcount), 0),
   };
 }
 

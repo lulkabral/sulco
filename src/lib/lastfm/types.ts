@@ -119,6 +119,8 @@ export type ArtistStatsResponse = {
   artist: string;
   listeners: number | null;
   playcount: number | null;
+  /** País pela biografia (código ISO, para o passaporte do Beatback), ou null. */
+  country?: string | null;
 };
 
 /** Capa e total de faixas de um álbum (`album.getInfo`). */

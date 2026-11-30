@@ -1,6 +1,7 @@
 // Funções puras que transformam o JSON cru do Last.fm nos nossos tipos.
 // Recebem `unknown` de propósito: a resposta vem de fora e não confiamos no formato.
 
+import { countryFromBio, type CountryCode } from "@/lib/beatback/countries";
 import type {
   ArtistTagsResponse,
   Scrobble,
@@ -239,14 +240,20 @@ export function normalizeAlbumTrackCount(raw: unknown): number | null {
   return tracks.length > 0 ? tracks.length : null;
 }
 
-/** Estatísticas globais de um artista (`artist.getInfo`: ouvintes e total de reproduções). */
-export function normalizeArtistStats(raw: unknown): { listeners: number | null; playcount: number | null } {
-  const stats = obj(obj(obj(raw).artist).stats);
+/**
+ * Estatísticas globais de um artista (`artist.getInfo`: ouvintes e total de reproduções) e o país
+ * lido na primeira frase da biografia (para o passaporte do Beatback; null se não der para saber).
+ */
+export function normalizeArtistStats(raw: unknown): { listeners: number | null; playcount: number | null; country: CountryCode | null } {
+  const artist = obj(obj(raw).artist);
+  const stats = obj(artist.stats);
   const listeners = num(stats.listeners);
   const playcount = num(stats.playcount);
+  const summary = obj(artist.bio).summary;
   return {
     listeners: listeners > 0 ? listeners : null,
     playcount: playcount > 0 ? playcount : null,
+    country: typeof summary === "string" ? countryFromBio(summary, typeof artist.name === "string" ? artist.name : "") : null,
   };
 }
 

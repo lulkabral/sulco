@@ -28,7 +28,7 @@ GET https://ws.audioscrobbler.com/2.0/?method=user.gettopalbums&user=USERNAME&pe
 | `artist.getTopTags` | tags do artista (gêneros) | `artist` |
 | `user.getWeeklyArtistChart`, `user.getWeeklyAlbumChart`, `user.getWeeklyTrackChart` | tops de um ano inteiro (com `from`/`to` livres) | `user`, `from`, `to` |
 | `album.getInfo` | capa e número de faixas dos álbuns do ano (o gráfico não traz imagem nem faixas) | `artist`, `album` |
-| `artist.getInfo` | ouvintes e reproduções globais do artista (usado no Beatback para medir popularidade/garimpo) | `artist`, `autocorrect=1` |
+| `artist.getInfo` | ouvintes e reproduções globais do artista (usado no Beatback para medir popularidade/garimpo) e o país pela primeira frase da biografia (passaporte) | `artist`, `autocorrect=1` |
 | `chart.getTopTracks` | top músicas global, para montar os álbuns em alta da página inicial (só nome e artista; as imagens são a estrela) | `limit=50` |
 | `artist.getTopAlbums` | capa do álbum mais popular do artista, para a bolinha da lista quando o período não deu capa dele | `artist`, `limit=5`, `autocorrect=1` |
 | `tag.getInfo` | conferir se uma tag é gênero (tem descrição ou é muito usada) | `tag` |
@@ -158,3 +158,12 @@ A busca complementar de `loadYearMoments` consulta `/api/lastfm/track` para cada
 
 - **Música do álbum nº 1:** o `track.getInfo` (rota `/api/lastfm/track`) devolve o nome do álbum da faixa. O loader confere as mais ouvidas do artista do álbum nº 1 (as do top 8 já vêm da busca de durações; no máximo 3 chamadas a mais) e compara o nome sem edição, remaster ou deluxe (`albumKey`). No perfil de teste, o álbum da The Offspring achou "Staring at the Sun".
 - **Prévias:** a trilha usa cerca de 8 músicas por visita, buscadas uma por vez em `/api/preview` logo que as cenas são montadas. A assinatura da URL da Deezer vence em 15 min; o player descarta links vencidos (inclusive os que vêm do cache da sessão) e pede de novo.
+
+### País do artista no passaporte do Beatback (30/11/2026)
+
+- **Tags não bastam:** as tags de nacionalidade só davam país para 20–35% dos plays do top 15 (perfis luaulp, rj e ana). Artistas grandes quase não têm a tag forte: Madonna tem `american` com força 4, Janet Jackson com 1, Red Hot Chili Peppers com 3.
+- **Biografia:** o `artist.getInfo` (que já chamamos para os ouvintes, sem chamada extra) traz `bio.summary`, em inglês, cuja primeira frase quase sempre diz o país: "is an American singer", "are a Scottish electronic music duo", "is a rapper and producer from Vantaa, Finland". `countryFromBio` (em `src/lib/beatback/countries.ts`) tira o nome do artista do texto (Boards of Canada não vira Canadá), ignora "Latin American"/"African American" e só olha a frase "X is/are/was a(n) ...". Biografia em outra língua ou de homônimos ("There are many bands...") fica sem país.
+- **Ordem:** tag forte (força ≥ 15) primeiro; sem ela, a biografia.
+- **Resultado:** no perfil luaulp, a parte dos plays do top 15 com país passou de 34% para 97% (5 países em vez de 3). Milo j (biografia em espanhol, tag `argentina` com força 5) continua sem país.
+- **Porcentagens:** passaporte e selos de país usam como base todos os plays do top 15, com e sem país.
+

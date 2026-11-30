@@ -26,7 +26,7 @@ export type StoryData = {
   passport: {
     /** Quantos países no ano (todos, não só os 6 do carimbo). */
     total: number;
-    /** Até 6 países, a casa primeiro; `pct` é a parte dos plays com país conhecido. */
+    /** Até 6 países, a casa primeiro; `pct` é a parte dos plays do top 15 (com e sem país). */
     countries: { code: CountryCode; pct: number; topArtist: string }[];
     /** O país de casa (o pino "VOCÊ"). */
     home: CountryCode;
@@ -116,12 +116,16 @@ const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / who
 /** O selo pelas regras da seção 9 (seal-rules.ts), com os dados que o loader tem. */
 function sealFor(data: BeatbackData): StoryData["seal"] {
   const m = data.moments;
+  // Base dos selos de país (ufanista, gringo, hispânico): todos os plays do top 15, não só os de
+  // artistas com país detectado. As tags dão país para só 20–35% desses plays; com a base menor,
+  // um único artista espanhol virava "30% hispânico" (luaulp, 30/11/2026).
+  const topPlays = data.artistListeners.reduce((s, a) => s + a.plays, 0);
   return chooseSeal({
     totalPlays: data.totals.plays,
     artists: data.artistListeners,
     countries: data.passport.countries,
     totalCountries: data.passport.totalCountries,
-    countryWeightTotal: data.passport.totalWeight,
+    countryWeightTotal: Math.max(topPlays, data.passport.allWeight ?? 0, data.passport.totalWeight ?? 0),
     genres: (data.genres ?? []).map((g) => ({ name: g.name, weight: g.weight })),
     loopTimes: m?.loop?.times ?? null,
     night: m?.night ?? null,
@@ -137,7 +141,13 @@ export function storyDataFrom(
   extra: { pressing: string; coverColors: string[]; colors?: StoryData["colors"]; rand?: () => number },
 ): StoryData {
   const passport = data.passport;
-  const base = passport.totalWeight ?? passport.countries.reduce((s, c) => s + c.weight, 0);
+  // Base: todos os plays do top 15 (com e sem país), a mesma dos selos. Só dos detectados, um único
+  // artista virava "40% é daqui" (luaulp, 30/11/2026).
+  const base = Math.max(
+    passport.allWeight ?? 0,
+    data.artistListeners.reduce((s, a) => s + a.plays, 0),
+    passport.totalWeight ?? passport.countries.reduce((s, c) => s + c.weight, 0),
+  );
   const homeEntry = passport.countries.find((c) => c.code === HOME_COUNTRY);
   const others = passport.countries.filter((c) => c.code !== HOME_COUNTRY).slice(0, homeEntry ? 5 : 6);
   const shown = [...(homeEntry ? [homeEntry] : []), ...others];
