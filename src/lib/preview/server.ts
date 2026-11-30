@@ -8,8 +8,13 @@ const DEEZER_SEARCH_URL = "https://api.deezer.com/search/track";
 const USER_AGENT = "sulco/0.1 (projeto não comercial)";
 const TIMEOUT_MS = 6000;
 
-/** Links de prévia da Deezer têm assinatura com prazo curto: cache de 15 min é seguro e protege contra picos. */
-export const PREVIEW_CACHE_SECONDS = 900;
+/**
+ * Links de prévia da Deezer vencem 15 min depois de gerados (depois disso, 403 e nenhum som).
+ * O cache fica bem abaixo disso: no servidor, 2 min frescos e no máximo 4 min; somando a CDN
+ * da rota GET (até 6 min), o link chega ao navegador com pelo menos 5 min de vida. O navegador
+ * ainda confere o prazo antes de tocar (`isPreviewFresh`) e busca de novo se estiver vencendo.
+ */
+export const PREVIEW_CACHE_SECONDS = 120;
 
 /** Busca a melhor prévia de 30 s na Deezer para `(artist, track)`, com cache compartilhado entre rotas. */
 export async function fetchDeezerPreview(artist: string, track: string): Promise<TrackPreview | null> {

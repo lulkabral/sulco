@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { TrackPreview } from "@/lib/preview/deezer";
+import { isPreviewFresh, type TrackPreview } from "@/lib/preview/deezer";
 
 const TARGET_GAIN = 0.88;
 const INITIAL_FADE_SEC = 0.65;
@@ -393,6 +393,9 @@ export const nowPlayingText = (t: NowPlayingTrack) => `${t.title} · ${t.artist}
 
 type PreviewResponse = { previewUrl: string | null; link: string | null; title: string | null; artist: string | null };
 
+/** O link da prévia ainda vai tocar (a Deezer recusa links vencidos, e aí não sai som). */
+const isLive = (p: TrackPreview | null | undefined): boolean => Boolean(p) && isPreviewFresh(p!.previewUrl, Date.now());
+
 /**
  * Prévias de 30 s do Beatback v20, com crossfade conforme o "tocando agora" de cada tempo.
  * As prévias que o loader já achou tocam na hora; as outras músicas das cenas (primeiro play,
@@ -416,23 +419,38 @@ export function usePreviewAudio(previews: readonly TrackPreview[], known: Readon
     return engineRef.current;
   }, []);
 
-  // As prévias já achadas pelo loader respondem na hora.
+  // As prévias já achadas pelo loader respondem na hora, se o link ainda não venceu
+  // (os dados podem vir do cache da sessão, com links de vários minutos atrás).
   useEffect(() => {
     for (const p of previews) {
+      if (!isLive(p)) continue;
       cache.current.set(nowPlayingText(p), Promise.resolve(p));
       ready.current.set(nowPlayingText(p), p);
     }
   }, [previews]);
 
+  /** Esquece uma prévia que venceu ou não abriu, para a próxima busca trazer um link novo. */
+  const forget = useCallback((url: string) => {
+    for (const [text, p] of ready.current) {
+      if (p?.previewUrl !== url) continue;
+      ready.current.delete(text);
+      cache.current.delete(text);
+    }
+  }, []);
+
   const resolve = useCallback(
     (text: string): Promise<TrackPreview | null> => {
+      const had = ready.current.get(text);
+      if (had && !isLive(had)) forget(had.previewUrl);
       const hit = cache.current.get(text);
       if (hit) return hit;
       const track = known.get(text);
       if (!track) return Promise.resolve(null);
       const job = queue.current.then(async () => {
         try {
-          const res = await fetch(`/api/preview?${new URLSearchParams({ artist: track.artist, track: track.title })}`);
+          const res = await fetch(`/api/preview?${new URLSearchParams({ artist: track.artist, track: track.title })}`, {
+            cache: "no-store",
+          });
           const body = (await res.json()) as PreviewResponse;
           return body.previewUrl && body.title && body.artist
             ? { previewUrl: body.previewUrl, link: body.link, title: body.title, artist: body.artist }
@@ -446,7 +464,7 @@ export function usePreviewAudio(previews: readonly TrackPreview[], known: Readon
       void job.then((p) => ready.current.set(text, p));
       return job;
     },
-    [known],
+    [known, forget],
   );
 
   /** O que já tocou nesta visita (para a próxima música ser uma que ainda não tocou). */
@@ -462,7 +480,7 @@ export function usePreviewAudio(previews: readonly TrackPreview[], known: Readon
   const pickNext = useCallback((): TrackPreview | null => {
     const now = last.current?.previewUrl;
     const all = [...ready.current.values()].filter(
-      (p): p is TrackPreview => Boolean(p) && p!.previewUrl !== now && !broken.current.has(p!.previewUrl),
+      (p): p is TrackPreview => isLive(p) && p!.previewUrl !== now && !broken.current.has(p!.previewUrl),
     );
     const unique = [...new Map(all.map((p) => [p.previewUrl, p])).values()];
     const fresh = unique.find((p) => !history.current.includes(p.previewUrl));
@@ -473,7 +491,7 @@ export function usePreviewAudio(previews: readonly TrackPreview[], known: Readon
   const play = useCallback(
     (p: TrackPreview | null) => {
       // A música do capítulo não tem prévia: entra outra que ainda não tocou (não repete a atual).
-      const pick = p ?? pickNext();
+      const pick = (p && !broken.current.has(p.previewUrl) ? p : null) ?? pickNext();
       if (!pick) return;
       remember(pick);
       engineRef.current?.syncPreview(pick, true);
@@ -487,11 +505,17 @@ export function usePreviewAudio(previews: readonly TrackPreview[], known: Readon
       started.current = true;
       setMuted(false);
       current.current = text;
-      const known = text ? ready.current.get(text) : undefined;
+      let known = text ? ready.current.get(text) : undefined;
+      // Link vencido (a pessoa ficou um tempo na abertura): busca um novo enquanto outra toca.
+      if (known && !isLive(known)) {
+        forget(known.previewUrl);
+        known = undefined;
+      }
       // O play precisa acontecer já, dentro do toque (senão o celular bloqueia o som). Se a prévia
       // da abertura ainda não chegou (ou não existe), toca outra da trilha que já está pronta e
       // troca para a certa quando ela chegar.
-      const fallback = [...ready.current.values()].find((p): p is TrackPreview => Boolean(p)) ?? previews[0] ?? null;
+      const fallback =
+        [...ready.current.values()].find((p): p is TrackPreview => isLive(p)) ?? previews.find((p) => isLive(p)) ?? null;
       const first = known ?? fallback;
       if (first) remember(first);
       const e = engine();
@@ -503,14 +527,21 @@ export function usePreviewAudio(previews: readonly TrackPreview[], known: Readon
       e.setFailProvider((failed) => {
         broken.current.add(failed.previewUrl);
         history.current = history.current.filter((u) => u !== failed.previewUrl);
+        forget(failed.previewUrl);
         const next = pickNext();
-        if (next) remember(next);
-        return next;
+        if (next) {
+          remember(next);
+          return next;
+        }
+        // Nenhuma outra pronta: busca de novo a música da cena atual (link novo) e toca.
+        const now = current.current;
+        if (now) void resolve(now).then((p) => current.current === now && play(p));
+        return null;
       });
       e.start(first);
       if (text && known === undefined) void resolve(text).then((p) => current.current === text && play(p));
     },
-    [engine, previews, resolve, play, pickNext],
+    [engine, previews, resolve, play, pickNext, forget],
   );
 
   /** Busca antes as prévias da trilha num único lote (POST /api/preview), para as trocas não esperarem. */
@@ -518,6 +549,8 @@ export function usePreviewAudio(previews: readonly TrackPreview[], known: Readon
     (texts: readonly string[]) => {
       const missing: { text: string; track: NowPlayingTrack }[] = [];
       for (const text of new Set(texts)) {
+        const had = ready.current.get(text);
+        if (had && !isLive(had)) forget(had.previewUrl);
         if (cache.current.has(text)) continue;
         const track = known.get(text);
         if (!track) continue;
@@ -560,7 +593,7 @@ export function usePreviewAudio(previews: readonly TrackPreview[], known: Readon
         });
       }
     },
-    [known],
+    [known, forget],
   );
 
   /** A cena trocou o "tocando agora": crossfade para a prévia dela (sem prévia, segue a atual). */

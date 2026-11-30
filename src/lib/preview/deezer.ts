@@ -33,6 +33,21 @@ export function isAllowedPreviewUrl(raw: unknown): raw is string {
   }
 }
 
+/**
+ * Quando o link da prévia vence (em ms). A Deezer assina cada link com `exp=<segundos>` e,
+ * depois disso, o arquivo responde 403 (sem som). `null` se o link não traz prazo.
+ */
+export function previewExpiresAt(url: string): number | null {
+  const m = /[?&~]?exp=(\d{9,})/.exec(url);
+  return m ? Number(m[1]) * 1000 : null;
+}
+
+/** O link ainda vai tocar por pelo menos `marginMs` (sem prazo no link, conta como válido). */
+export function isPreviewFresh(url: string, nowMs: number, marginMs = 90_000): boolean {
+  const exp = previewExpiresAt(url);
+  return exp === null || exp - nowMs > marginMs;
+}
+
 /** Confere se o link de crédito aponta para a Deezer. */
 export function isAllowedDeezerLink(raw: unknown): raw is string {
   if (typeof raw !== "string" || !raw) return false;

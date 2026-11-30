@@ -23,7 +23,8 @@ export async function GET(request: NextRequest) {
   if (!match) {
     return jsonOk(EMPTY_PREVIEW, 300, 120);
   }
-  return jsonOk(match, PREVIEW_CACHE_SECONDS, 300);
+  // Na CDN, s-maxage + stale-while-revalidate (o dobro) somam no máximo 6 min; no navegador, 1 min.
+  return jsonOk(match, PREVIEW_CACHE_SECONDS, 60);
 }
 
 type BatchItem = { artist?: unknown; track?: unknown };

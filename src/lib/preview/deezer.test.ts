@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { isAllowedDeezerLink, isAllowedPreviewUrl, normalizeMatchText, pickDeezerPreview } from "./deezer";
+import {
+  isAllowedDeezerLink,
+  isAllowedPreviewUrl,
+  isPreviewFresh,
+  normalizeMatchText,
+  pickDeezerPreview,
+  previewExpiresAt,
+} from "./deezer";
 
 describe("preview/deezer", () => {
   it("normaliza acentos, maiúsculas e sufixos entre parênteses", () => {
@@ -59,5 +66,15 @@ describe("preview/deezer", () => {
       ],
     };
     expect(pickDeezerPreview(raw, "Gal Costa", "Baby")).toBeNull();
+  });
+
+  it("lê o prazo do link assinado e diz se ainda vai tocar", () => {
+    const url = "https://cdnt-preview.dzcdn.net/api/1/1/a/b/c/0/abc.mp3?hdnea=exp=1795997917~acl=/api/1/1/a/b/c/0/abc.mp3*~data=user_id=0~hmac=ff";
+    expect(previewExpiresAt(url)).toBe(1795997917000);
+    expect(isPreviewFresh(url, 1795997917000 - 10 * 60_000)).toBe(true);
+    expect(isPreviewFresh(url, 1795997917000 - 60_000)).toBe(false);
+    expect(isPreviewFresh(url, 1795997917000 + 1)).toBe(false);
+    expect(previewExpiresAt("https://cdns-preview-1.dzcdn.net/stream/abc.mp3")).toBeNull();
+    expect(isPreviewFresh("https://cdns-preview-1.dzcdn.net/stream/abc.mp3", Date.now())).toBe(true);
   });
 });
