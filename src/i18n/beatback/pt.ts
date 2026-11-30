@@ -119,6 +119,10 @@ export const beatbackPt = {
       posterAria: (kind: string) => `Pôster ${kind}`,
       filename: (kind: string, n: string) => `beatback-2026-${kind}-${n}.png`,
       shareTitle: "Meu Beatback 2026 · sulco",
+      fullOpen: "Ver pôster em tela cheia",
+      fullTitle: "Pôster em tela cheia",
+      close: "Fechar",
+      holdToSave: "Toque e segure a imagem para salvar",
     },
     poster: {
       kicker: "beatback 2026",

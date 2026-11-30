@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { PlayIcon } from "@/components/Icons";
 import { useBeatbackI18n } from "@/i18n/beatback/client";
 import { canvasToShareFile, downloadBlob } from "@/lib/canvas/export";
 import { loadImage, waitForFonts } from "@/lib/canvas/image";
+import { isInAppBrowser } from "@/lib/in-app-browser";
 import { sharpImage } from "@/lib/beatback/sharp-image";
 import {
   drawPoster,
@@ -247,8 +249,8 @@ async function loadSharp(url: string) {
   return (big !== url ? await loadImage(big, 10_000) : null) ?? loadImage(url, 10_000);
 }
 
-/** Desenha o pôster em 2160 × 3840 (layout de 1080 × 1920 ampliado 2x) e baixa no aparelho. */
-async function exportPoster(kind: PosterKind, theme: PosterTheme, d: StoryData, recipe: PressedVinylRecipe, texts: ReturnType<typeof posterTexts>) {
+/** Desenha o pôster em 2160 × 3840 (layout de 1080 × 1920 ampliado 2x) e devolve o arquivo. */
+async function renderPosterFile(kind: PosterKind, theme: PosterTheme, d: StoryData, recipe: PressedVinylRecipe, texts: ReturnType<typeof posterTexts>) {
   const fonts = { sans: fontOf("--bb-sans"), mono: fontOf("--bb-mono") };
   await waitForFonts(fonts.sans, fonts.mono);
   const style = sealStyle(d.seal.id);
@@ -278,7 +280,7 @@ async function exportPoster(kind: PosterKind, theme: PosterTheme, d: StoryData, 
   canvas.width = POSTER_W * POSTER_EXPORT_SCALE;
   canvas.height = POSTER_H * POSTER_EXPORT_SCALE;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return null;
   ctx.imageSmoothingQuality = "high";
   ctx.scale(POSTER_EXPORT_SCALE, POSTER_EXPORT_SCALE);
   const art = albumArt(d);
@@ -296,9 +298,37 @@ async function exportPoster(kind: PosterKind, theme: PosterTheme, d: StoryData, 
     vinyl: vinylBitmap(recipe, Math.ceil(POSTER_W * 1.14 * POSTER_EXPORT_SCALE)),
     fonts,
   });
-  const file = await canvasToShareFile(canvas, texts.filename);
-  // "Baixar" salva direto no aparelho, como no resto do site (sem abrir o menu de compartilhar).
-  downloadBlob(file.blob, file.name);
+  return canvasToShareFile(canvas, texts.filename);
+}
+
+/** O pôster pronto em tela cheia: o print sai com a resolução toda do celular, e segurar a imagem salva. */
+function PosterFullView({ url, onClose }: { url: string; onClose: () => void }) {
+  const { b } = useBeatbackI18n();
+  const t = b.story.fim;
+
+  // Esc fecha; as outras teclas não chegam ao player enquanto a imagem está aberta.
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      e.stopPropagation();
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+
+  // Toques aqui não podem avançar nem pausar o player (o React leva os eventos do portal até ele).
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+  return createPortal(
+    <div className="bb-full" role="dialog" aria-modal="true" aria-label={t.fullTitle} onPointerDown={stop} onPointerUp={stop} onClick={stop}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- imagem gerada no aparelho (blob), sem otimização do Next */}
+      <img src={url} alt={t.fullTitle} />
+      <button type="button" className="bb-full-close" onClick={onClose} autoFocus>
+        {t.close}
+      </button>
+      <p className="bb-full-hint">{t.holdToSave}</p>
+    </div>,
+    document.body,
+  );
 }
 
 function posterTexts(b: ReturnType<typeof useBeatbackI18n>["b"], d: StoryData, kind: PosterKind, seal: { name: string; data: string }) {
@@ -344,17 +374,31 @@ export function FimScene({ beat, d }: SceneProps) {
     seal: initialPosterTheme("seal", sealStyle(d.seal.id).l),
   }));
   const [busy, setBusy] = useState(false);
+  const [full, setFull] = useState<string | null>(null);
+
+  // Libera a imagem da memória quando a tela cheia fecha.
+  useEffect(() => {
+    if (!full) return;
+    return () => URL.revokeObjectURL(full);
+  }, [full]);
 
   // O braço levanta e o disco desacelera até parar.
   useEffect(() => {
     if (beat >= 1) api.setSpin(0);
   }, [beat, api]);
 
-  const download = async () => {
+  /** Gera o pôster; `view` abre em tela cheia, senão baixa. */
+  const run = async (view: boolean) => {
     if (busy) return;
     setBusy(true);
     try {
-      await exportPoster(kind, POSTER_THEMES[themes[kind]], d, recipe, posterTexts(b, d, kind, seal));
+      const file = await renderPosterFile(kind, POSTER_THEMES[themes[kind]], d, recipe, posterTexts(b, d, kind, seal));
+      if (!file) return;
+      // No navegador de dentro de app (Instagram, TikTok...) o download falha sem aviso:
+      // abre a imagem para a pessoa segurar e salvar.
+      if (view || isInAppBrowser(navigator.userAgent)) setFull(URL.createObjectURL(file.blob));
+      // "Baixar" salva direto no aparelho, como no resto do site (sem abrir o menu de compartilhar).
+      else downloadBlob(file.blob, file.name);
     } finally {
       setBusy(false);
     }
@@ -402,10 +446,15 @@ export function FimScene({ beat, d }: SceneProps) {
           {(["press", "seal"] as const).map((k) => (
             <Poster key={k} kind={k} theme={POSTER_THEMES[themes[k]]} d={d} on={kind === k} recipe={recipe} target={Boolean(d.hidden)} />
           ))}
+          <button type="button" className="pfull" onClick={() => run(true)} disabled={busy} aria-label={t.fullOpen}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            </svg>
+          </button>
         </div>
         <PosterColors value={themes[kind]} onChange={(i) => setThemes((s) => ({ ...s, [kind]: i }))} />
         <div className="bk-btns">
-          <button type="button" className="cta" onClick={download} disabled={busy} aria-busy={busy}>
+          <button type="button" className="cta" onClick={() => run(false)} disabled={busy} aria-busy={busy}>
             {busy ? t.preparing : t.download}
           </button>
           <button type="button" className="ghost" onClick={() => api.go(0)}>
@@ -414,6 +463,7 @@ export function FimScene({ beat, d }: SceneProps) {
           {d.hidden && <span className="more">{t.more}</span>}
         </div>
       </div>
+      {full && <PosterFullView url={full} onClose={() => setFull(null)} />}
     </>
   );
 }

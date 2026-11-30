@@ -118,6 +118,10 @@ export const beatbackEn: BeatbackDict = {
       posterAria: (kind: string) => `${kind} poster`,
       filename: (kind: string, n: string) => `beatback-2026-${kind === "prensagem" ? "pressing" : "label"}-${n}.png`,
       shareTitle: "My Beatback 2026 · sulco",
+      fullOpen: "View poster full screen",
+      fullTitle: "Poster in full screen",
+      close: "Close",
+      holdToSave: "Tap and hold the image to save it",
     },
     poster: {
       kicker: "beatback 2026",
