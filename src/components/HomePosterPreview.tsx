@@ -165,7 +165,7 @@ export function HomePosterPreview({ covers, images, offset, vinylColor = null, o
         genres: EXAMPLE_GENRES,
         siteHost: window.location.host,
       },
-      { layout: tab, palette, showNumbers: false, vinylColor: coloredVinyl ? vinylColor : null, font, lang, scale: 1 },
+      { layout: tab, palette, numbers: "none", vinylColor: coloredVinyl ? vinylColor : null, font, lang, scale: 1 },
     );
   }, [font, images, order, covers, stage.active, tab, palette, coloredVinyl, vinylColor, lang, t]);
 

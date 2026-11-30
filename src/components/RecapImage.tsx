@@ -26,6 +26,7 @@ import {
   type RecapListItem,
 } from "@/lib/recap/draw";
 import { COVER_PALETTE_ID, PALETTES, paletteById, type Palette } from "@/lib/recap/palettes";
+import { NUMBERS_MODES, wantsMinutes } from "@/lib/recap/numbers";
 import { parsePrefs, readPrefsRaw, savePrefs, subscribePrefs, type RecapPrefs } from "@/lib/recap/prefs";
 import { pickVinylFinish, sampleCoverRgb } from "@/lib/vinyl-color";
 
@@ -94,11 +95,11 @@ export function RecapImage(props: Props) {
     choose({ layout });
   };
 
-  // Minutos estimados: só calcula quando a pessoa liga "mostrar scrobbles" (poupa pedidos).
+  // Minutos estimados: só calcula quando a pessoa escolhe minutos (poupa pedidos).
   const [minutes, setMinutes] = useState<{ key: string; value: number } | null>(null);
   const minutesKey = `${period}-${total}`;
   useEffect(() => {
-    if (!prefs.showNumbers || minutes?.key === minutesKey) return;
+    if (!wantsMinutes(prefs.numbers) || minutes?.key === minutesKey) return;
     let alive = true;
     Promise.all(minuteSample.map((t) => trackInfo(t.artist, t.name, "high"))).then((infos) => {
       if (!alive) return;
@@ -111,7 +112,7 @@ export function RecapImage(props: Props) {
     return () => {
       alive = false;
     };
-  }, [prefs.showNumbers, minutesKey, minutes?.key, minuteSample, total]);
+  }, [prefs.numbers, minutesKey, minutes?.key, minuteSample, total]);
   const minutesValue = minutes?.key === minutesKey ? minutes.value : null;
 
   const palette =
@@ -220,7 +221,7 @@ export function RecapImage(props: Props) {
       {
         layout: prefs.layout,
         palette,
-        showNumbers: prefs.showNumbers,
+        numbers: prefs.numbers,
         showUsername: prefs.showUsername,
         vinylColor,
         font,
@@ -374,23 +375,29 @@ export function RecapImage(props: Props) {
               />
             )}
 
-            <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-stage-line py-3">
-              <span>
-                <span className="block text-sm font-bold text-stage-ink">{t.recap.showNumbers}</span>
-                <span className="block text-xs text-stage-soft">{t.recap.showNumbersHint}</span>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                checked={prefs.showNumbers}
-                onChange={(e) => choose({ showNumbers: e.target.checked })}
-                className="peer sr-only"
-              />
-              <span
-                aria-hidden
-                className="relative h-6 w-11 shrink-0 rounded-full bg-white/20 ring-1 ring-white/15 transition-colors duration-200 ease-smooth peer-checked:bg-amber peer-checked:ring-amber peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-amber after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-stage-ink after:transition-[transform,background-color] after:duration-200 after:ease-smooth peer-checked:after:translate-x-5 peer-checked:after:bg-amber-ink"
-              />
-            </label>
+            <fieldset className="border-t border-stage-line pt-3">
+              <legend className="sr-only">{t.recap.numbers}</legend>
+              <p aria-hidden className="text-sm font-bold text-stage-ink">
+                {t.recap.numbers}
+              </p>
+              <p className="mb-2.5 text-xs text-stage-soft">{t.recap.numbersHint[prefs.numbers]}</p>
+              <div className="grid grid-cols-2 gap-1 rounded-2xl border border-stage-line bg-stage p-1 lg:grid-cols-4 lg:rounded-full">
+                {NUMBERS_MODES.map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={prefs.numbers === mode}
+                    onClick={() => choose({ numbers: mode })}
+                    className={
+                      "min-w-0 truncate rounded-xl px-1 py-2 text-center text-sm font-bold transition-colors duration-200 ease-smooth lg:rounded-full " +
+                      (prefs.numbers === mode ? "bg-amber text-amber-ink" : "text-stage-soft hover:text-stage-ink")
+                    }
+                  >
+                    {t.recap.numbersModes[mode]}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
 
             <label className="mt-3 flex cursor-pointer items-center justify-between gap-3 border-t border-stage-line py-3">
               <span>

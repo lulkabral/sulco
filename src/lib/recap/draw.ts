@@ -7,6 +7,7 @@ import { drawLineup } from "./layouts/lineup";
 import { drawMosaic } from "./layouts/mosaic";
 import { drawTurntable } from "./layouts/turntable";
 import { H, W } from "./helpers";
+import type { NumbersMode } from "./numbers";
 import type { Palette } from "./palettes";
 
 /**
@@ -68,8 +69,8 @@ export type RecapData = {
 export type RecapOptions = {
   layout: RecapLayoutId;
   palette: Palette;
-  /** Mostrar total de scrobbles, minutos e reproduções (desligado por padrão: lembrar, não medir). */
-  showNumbers: boolean;
+  /** Números na imagem (src/lib/recap/numbers.ts). Padrão "none": lembrar, não medir. */
+  numbers: NumbersMode;
   /** Cor opcional do vinil no formato Toca-discos (null/ausente = vinil preto clássico). */
   vinylColor?: string | null;
   /** Família da fonte (DM Sans), já carregada. */

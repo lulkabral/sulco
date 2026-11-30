@@ -6,15 +6,15 @@ describe("parsePrefs", () => {
     expect(parsePrefs(null)).toEqual({
       layout: "toca-discos",
       paletteId: "ambar",
-      showNumbers: false,
+      numbers: "none",
       vinylChoice: "classic",
       showUsername: true,
     });
   });
 
   it("lê escolhas válidas", () => {
-    const raw = JSON.stringify({ layout: "lineup", paletteId: "capa", showNumbers: true, coloredVinyl: true, showUsername: false });
-    expect(parsePrefs(raw)).toEqual({ layout: "lineup", paletteId: "capa", showNumbers: true, vinylChoice: "auto", showUsername: false });
+    const raw = JSON.stringify({ layout: "lineup", paletteId: "capa", numbers: "minutes", coloredVinyl: true, showUsername: false });
+    expect(parsePrefs(raw)).toEqual({ layout: "lineup", paletteId: "capa", numbers: "minutes", vinylChoice: "auto", showUsername: false });
   });
 
   it("guarda a cor personalizada e ignora cores inválidas", () => {
@@ -23,7 +23,7 @@ describe("parsePrefs", () => {
   });
 
   it("campo inválido volta ao padrão só naquele campo", () => {
-    const raw = JSON.stringify({ layout: "xyz", paletteId: "vinho", showNumbers: "sim", coloredVinyl: 1 });
+    const raw = JSON.stringify({ layout: "xyz", paletteId: "vinho", numbers: "sim", coloredVinyl: 1 });
     expect(parsePrefs(raw)).toEqual({ ...DEFAULT_PREFS, paletteId: "vinho" });
   });
 
@@ -37,5 +37,16 @@ describe("showUsername", () => {
     expect(parsePrefs(null).showUsername).toBe(true);
     expect(parsePrefs(JSON.stringify({ showUsername: false })).showUsername).toBe(false);
     expect(parsePrefs(JSON.stringify({ showUsername: "não" })).showUsername).toBe(true);
+  });
+});
+
+describe("numbers", () => {
+  it("a chave antiga continua valendo: ligada vira os dois, desligada vira nenhum", () => {
+    expect(parsePrefs(JSON.stringify({ showNumbers: true })).numbers).toBe("both");
+    expect(parsePrefs(JSON.stringify({ showNumbers: false })).numbers).toBe("none");
+  });
+
+  it("o modo novo vale mais que a chave antiga", () => {
+    expect(parsePrefs(JSON.stringify({ numbers: "scrobbles", showNumbers: true })).numbers).toBe("scrobbles");
   });
 });

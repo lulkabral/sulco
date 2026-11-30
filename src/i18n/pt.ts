@@ -268,8 +268,14 @@ export const pt = {
     },
     showUsername: "Mostrar meu @ na imagem",
     showUsernameHint: "Seu nome de usuário do Last.fm aparece no topo da imagem e no nome do arquivo",
-    showNumbers: "Mostrar scrobbles e minutos",
-    showNumbersHint: "Na imagem: total de scrobbles, minutos ouvidos e quantas vezes você ouviu cada item",
+    numbers: "Números na imagem",
+    numbersModes: { none: "Nenhum", scrobbles: "Scrobbles", minutes: "Minutos", both: "Os dois" },
+    numbersHint: {
+      none: "A imagem sai só com nomes e capas",
+      scrobbles: "Total de scrobbles e quantas vezes você ouviu cada item",
+      minutes: "Só os minutos ouvidos no período, sem contagem de plays",
+      both: "Scrobbles, minutos ouvidos e quantas vezes você ouviu cada item",
+    },
     alt: (user: string, label: string, layout: string) =>
       `Recap de ${user}: ${label.toLowerCase()}, formato ${layout}. Os tops em texto estão abaixo.`,
     shareTitle: (label: string) => `Meu recap: ${label.toLowerCase()}`,

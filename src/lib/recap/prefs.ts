@@ -3,12 +3,14 @@
 
 import { parseVinylChoice, type VinylChoice } from "@/lib/vinyl-choice";
 import { DEFAULT_LAYOUT, isLayoutId, type RecapLayoutId } from "./draw";
+import { isNumbersMode, type NumbersMode } from "./numbers";
 import { COVER_PALETTE_ID, DEFAULT_PALETTE_ID, PALETTES } from "./palettes";
 
 export type RecapPrefs = {
   layout: RecapLayoutId;
   paletteId: string;
-  showNumbers: boolean;
+  /** Números na imagem: nenhum, scrobbles, minutos ou os dois. */
+  numbers: NumbersMode;
   /** Cor do disco no formato Toca-discos. */
   vinylChoice: VinylChoice;
   /** Mostrar o @ do Last.fm na imagem e no nome do arquivo (ligado por padrão). */
@@ -18,7 +20,7 @@ export type RecapPrefs = {
 export const DEFAULT_PREFS: RecapPrefs = {
   layout: DEFAULT_LAYOUT,
   paletteId: DEFAULT_PALETTE_ID,
-  showNumbers: false,
+  numbers: "none",
   vinylChoice: "classic",
   showUsername: true,
 };
@@ -33,19 +35,29 @@ const EVENT = "recap-prefs-change";
 export function parsePrefs(raw: string | null): RecapPrefs {
   if (!raw) return DEFAULT_PREFS;
   try {
-    const data = JSON.parse(raw) as Partial<Record<keyof RecapPrefs, unknown>> & { coloredVinyl?: unknown };
+    const data = JSON.parse(raw) as Partial<Record<keyof RecapPrefs, unknown>> & {
+      coloredVinyl?: unknown;
+      showNumbers?: unknown;
+    };
     const validPalette =
       data.paletteId === COVER_PALETTE_ID || PALETTES.some((p) => p.id === data.paletteId);
     return {
       layout: isLayoutId(data.layout) ? data.layout : DEFAULT_PREFS.layout,
       paletteId: validPalette ? (data.paletteId as string) : DEFAULT_PREFS.paletteId,
-      showNumbers: typeof data.showNumbers === "boolean" ? data.showNumbers : DEFAULT_PREFS.showNumbers,
+      numbers: parseNumbers(data.numbers, data.showNumbers),
       vinylChoice: parseVinylChoice(data.vinylChoice, data.coloredVinyl),
       showUsername: typeof data.showUsername === "boolean" ? data.showUsername : DEFAULT_PREFS.showUsername,
     };
   } catch {
     return DEFAULT_PREFS;
   }
+}
+
+/** Modo dos números; a chave antiga (showNumbers: true/false) vira "os dois"/"nenhum". */
+function parseNumbers(numbers: unknown, legacy: unknown): NumbersMode {
+  if (isNumbersMode(numbers)) return numbers;
+  if (legacy === true) return "both";
+  return DEFAULT_PREFS.numbers;
 }
 
 /** Texto guardado (ou null). O navegador pode bloquear o acesso: aí, null. */

@@ -6,7 +6,8 @@ import { DICTS } from "@/i18n";
 import type { RecapData, RecapOptions } from "../draw";
 import { cover, eyebrow, fitFontSize, footer, hexAlpha, INNER, measureWith, text, W, type Ctx } from "../helpers";
 import { lineupTiers, packNames, TIER_SIZES } from "../tiers";
-import { ACCENT_ROOM, genresLine, totalsText } from "./shared";
+import { totalsText } from "../numbers";
+import { ACCENT_ROOM, genresLine } from "./shared";
 
 const CENTER = W / 2;
 /** Máximo de linhas por andar. */
@@ -65,8 +66,8 @@ export function drawLineup(ctx: Ctx, d: RecapData, o: RecapOptions) {
   });
 
   // Embaixo: o "ingresso" com o total (se pedir números) ou os gêneros.
-  if (o.showNumbers) {
-    const label = totalsText(d, o);
+  const label = totalsText(d, o.numbers, o.lang);
+  if (label) {
     // Letra menor se os minutos deixarem o ingresso largo demais.
     let size = 40;
     ctx.font = `800 ${size}px ${f}`;

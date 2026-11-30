@@ -5,6 +5,7 @@ import { DICTS } from "@/i18n";
 import { formatPlays } from "@/lib/format";
 import type { RecapData, RecapOptions } from "../draw";
 import { cover, eyebrow, fitFontSize, footer, INNER, lines, M, text, type Ctx } from "../helpers";
+import { showsItemPlays } from "../numbers";
 import { ACCENT_ROOM, dateLine, genresLine, nameColumn } from "./shared";
 
 const SLEEVE = 540; // lado das capas
@@ -48,7 +49,7 @@ export function drawTurntable(ctx: Ctx, d: RecapData, o: RecapOptions) {
   if (album) {
     eyebrow(ctx, f, d.albumHeading, M, 1070, p.inkSoft, INNER);
     const y = lines(ctx, album.name, M, 1134, { font: `800 56px ${f}`, color: p.ink, maxWidth: INNER, maxLines: 2, lineHeight: 62 });
-    const sub = [album.artist, o.showNumbers ? formatPlays(album.playcount, o.lang) : null].filter(Boolean).join(" · ");
+    const sub = [album.artist, showsItemPlays(o.numbers) ? formatPlays(album.playcount, o.lang) : null].filter(Boolean).join(" · ");
     if (sub) text(ctx, sub, M, y + 2, { font: `500 34px ${f}`, color: p.inkSoft, maxWidth: INNER });
   }
 

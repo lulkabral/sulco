@@ -5,6 +5,7 @@ import { DICTS } from "@/i18n";
 import { formatNumber, formatPlays } from "@/lib/format";
 import type { RecapData, RecapListItem, RecapOptions } from "../draw";
 import { card, cover, eyebrow, fadeToRoom, fitFontSize, footer, INNER, lines, M, roundRect, text, type Ctx } from "../helpers";
+import { showsItemPlays } from "../numbers";
 import { ACCENT_ROOM, dateLine } from "./shared";
 
 const GAP = 24;
@@ -38,7 +39,7 @@ export function drawClassic(ctx: Ctx, d: RecapData, o: RecapOptions) {
     eyebrow(ctx, f, d.albumHeading, x, top + 90, p.accent, w);
     let y = lines(ctx, album.name, x, top + 148, { font: `800 44px ${f}`, color: p.ink, maxWidth: w, maxLines: 3, lineHeight: 50 });
     if (album.artist) text(ctx, album.artist, x, y + 4, { font: `500 30px ${f}`, color: p.inkSoft, maxWidth: w });
-    if (o.showNumbers) {
+    if (showsItemPlays(o.numbers)) {
       y += 50;
       text(ctx, formatPlays(album.playcount, o.lang), x, y, { font: `700 26px ${f}`, color: p.accent, maxWidth: w });
     }
@@ -68,7 +69,7 @@ function listCard(ctx: Ctx, o: RecapOptions, x: number, top: number, title: stri
     text(ctx, String(i + 1), left, base, { font: `800 30px ${f}`, color: p.accent });
 
     let nameWidth = inner - rankW;
-    if (o.showNumbers && item.artist) {
+    if (showsItemPlays(o.numbers) && item.artist) {
       // Plays à direita do nome (músicas e álbuns).
       const plays = formatNumber(item.playcount, o.lang);
       ctx.font = `600 22px ${f}`;
@@ -77,7 +78,7 @@ function listCard(ctx: Ctx, o: RecapOptions, x: number, top: number, title: stri
     }
     text(ctx, item.name, left + rankW, base, { font: `700 28px ${f}`, color: p.ink, maxWidth: nameWidth });
 
-    const sub = item.artist ?? (o.showNumbers ? formatPlays(item.playcount, o.lang) : null);
+    const sub = item.artist ?? (showsItemPlays(o.numbers) ? formatPlays(item.playcount, o.lang) : null);
     if (sub) text(ctx, sub, left + rankW, base + 28, { font: `500 22px ${f}`, color: p.inkSoft, maxWidth: inner - rankW });
   });
 }

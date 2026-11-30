@@ -1,23 +1,17 @@
 // Blocos usados por mais de um formato.
 
 import { DICTS } from "@/i18n";
-import { formatNumber, formatPlays } from "@/lib/format";
+import { formatPlays } from "@/lib/format";
 import type { RecapData, RecapListItem, RecapOptions } from "../draw";
+import { showsItemPlays, totalsText } from "../numbers";
 import { eyebrow, INNER, measureWith, text, type Ctx } from "../helpers";
 
 /** Folga entre a linha de cima (@usuário) e o topo das letras do título, onde moram os acentos. */
 export const ACCENT_ROOM = 22;
 
-/** "564 scrobbles · 1.950 minutos" (os minutos só quando já foram estimados). */
-export function totalsText(d: RecapData, o: Pick<RecapOptions, "lang">): string {
-  const u = DICTS[o.lang].units;
-  const scrobbles = `${formatNumber(d.total, o.lang)} ${u.scrobbles}`;
-  return d.minutes ? `${scrobbles}  ·  ${formatNumber(d.minutes, o.lang)} ${u.minutes}` : scrobbles;
-}
-
 /**
- * Linha das datas. Com "mostrar scrobbles", ganha no fim, em destaque, o total de
- * scrobbles e os minutos do período (separado de qualquer álbum, para não parecer plays
+ * Linha das datas. Com números ligados, ganha no fim, em destaque, o total de
+ * scrobbles e/ou os minutos do período (separado de qualquer álbum, para não parecer plays
  * de um álbum). Se não couber em `maxWidth`, a letra diminui até caber.
  */
 export function dateLine(
@@ -31,12 +25,12 @@ export function dateLine(
 ) {
   const f = o.font;
   const p = o.palette;
-  if (!o.showNumbers) {
+  const total = totalsText(d, o.numbers, o.lang);
+  if (!total) {
     text(ctx, d.dateText, x, y, { font: `500 32px ${f}`, color: p.inkSoft, align });
     return;
   }
   const date = `${d.dateText}  ·  `;
-  const total = totalsText(d, o);
   let size = 32;
   let dateW = 0;
   let totalW = 0;
@@ -55,7 +49,7 @@ export function dateLine(
 
 /** Linha de baixo de um item: artista e/ou reproduções, conforme o caso. */
 function subLine(item: RecapListItem, o: RecapOptions): string | null {
-  const plays = o.showNumbers ? formatPlays(item.playcount, o.lang) : null;
+  const plays = showsItemPlays(o.numbers) ? formatPlays(item.playcount, o.lang) : null;
   if (item.artist) return plays ? `${item.artist} · ${plays}` : item.artist;
   return plays;
 }

@@ -268,8 +268,14 @@ export const es: Dict = {
     },
     showUsername: "Mostrar mi @ en la imagen",
     showUsernameHint: "Tu usuario de Last.fm aparece arriba en la imagen y en el nombre del archivo",
-    showNumbers: "Mostrar scrobbles y minutos",
-    showNumbersHint: "En la imagen: total de scrobbles, minutos escuchados y cuántas veces escuchaste cada cosa",
+    numbers: "Números en la imagen",
+    numbersModes: { none: "Ninguno", scrobbles: "Scrobbles", minutes: "Minutos", both: "Ambos" },
+    numbersHint: {
+      none: "La imagen sale solo con nombres y portadas",
+      scrobbles: "Total de scrobbles y cuántas veces escuchaste cada cosa",
+      minutes: "Solo los minutos escuchados en el período, sin conteo de reproducciones",
+      both: "Scrobbles, minutos escuchados y cuántas veces escuchaste cada cosa",
+    },
     alt: (user: string, label: string, layout: string) =>
       `Recap de ${user}: ${label.toLowerCase()}, formato ${layout}. Los tops en texto están abajo.`,
     shareTitle: (label: string) => `Mi recap: ${label.toLowerCase()}`,

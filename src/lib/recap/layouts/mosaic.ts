@@ -5,6 +5,7 @@ import { DICTS } from "@/i18n";
 import { formatPlays } from "@/lib/format";
 import type { RecapData, RecapOptions } from "../draw";
 import { cover, eyebrow, fadeToRoom, fitFontSize, footer, INNER, M, roundRect, text, W, type Ctx } from "../helpers";
+import { showsItemPlays } from "../numbers";
 import { ACCENT_ROOM, dateLine, genresLine, nameColumn } from "./shared";
 
 const EDGE = 24; // margem da colagem
@@ -74,7 +75,7 @@ export function drawMosaic(ctx: Ctx, d: RecapData, o: RecapOptions) {
   if (album) {
     eyebrow(ctx, f, d.albumHeading, M, bottom + 100, p.inkSoft, INNER);
     text(ctx, album.name, M, bottom + 156, { font: `800 46px ${f}`, color: p.ink, maxWidth: INNER });
-    const sub = [album.artist, o.showNumbers ? formatPlays(album.playcount, o.lang) : null].filter(Boolean).join(" · ");
+    const sub = [album.artist, showsItemPlays(o.numbers) ? formatPlays(album.playcount, o.lang) : null].filter(Boolean).join(" · ");
     if (sub) text(ctx, sub, M, bottom + 200, { font: `500 30px ${f}`, color: p.inkSoft, maxWidth: INNER });
   }
 
