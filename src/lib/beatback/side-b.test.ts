@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { artistThemeFrom, darkBandFrom, trackThemeFrom } from "./scene-color";
 import { contrastRatio } from "@/lib/recap/palettes";
-import { guessOptions, lineupFit, oneInEvery } from "./side-b";
+import { guessOptions, lineupFit, oneInEvery, topTitleFit } from "./side-b";
 import { SCENE_THEMES } from "./story-themes";
 
 describe("guessOptions", () => {
@@ -20,6 +20,13 @@ describe("guessOptions", () => {
   });
   it("menos de 3 artistas: sem palpite", () => {
     expect(guessOptions(top.slice(0, 2), "x")).toBeNull();
+  });
+});
+
+describe("topTitleFit", () => {
+  it("título curto grande em 2 linhas; longo menor em 3", () => {
+    expect(topTitleFit("Kryptonite")).toEqual({ size: 7, lines: 2 });
+    expect(topTitleFit("Do Velho ao Novo, para Sempre Airão (2026)")).toEqual({ size: 5, lines: 3 });
   });
 });
 

@@ -29,6 +29,15 @@ export function lineupFit(name: string, width: number, max: number): number {
   return Number(Math.min(max, width / (letters * 0.64)).toFixed(1));
 }
 
+/**
+ * Título da música nº 1 no top: curto fica grande (7 cqw, até 2 linhas); longo diminui
+ * (5 cqw, até 3 linhas). Assim o bloco nunca desce sobre a lista do nº 2 ao nº 5
+ * (ex.: "Do Velho ao Novo, para Sempre Airão (2026)", que ocupava 4 linhas).
+ */
+export function topTitleFit(title: string): { size: number; lines: number } {
+  return [...title].length <= 22 ? { size: 7, lines: 2 } : { size: 5, lines: 3 };
+}
+
 /** Tamanho máximo do nome do nº 2 ao nº 5 (o nome diminui a cada linha). */
 export const LINEUP_MAX = [7.6, 7.2, 6.8, 6.4] as const;
 

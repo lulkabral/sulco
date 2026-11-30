@@ -660,11 +660,19 @@
     letter-spacing: -0.05em;
     margin-top: 1cqw;
     overflow-wrap: anywhere;
+    /* até 2 ou 3 linhas (topTitleFit), com reticências: nunca desce sobre a lista */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
   }
   & .hero1 .ar {
     font: 500 3.8cqw/1.3 var(--bb-sans);
     opacity: 0.75;
     margin-top: 1cqw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   & .hero1 .pl {
     font: 500 2.6cqw/1 var(--bb-mono);

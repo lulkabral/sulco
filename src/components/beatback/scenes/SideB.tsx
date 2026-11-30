@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useBeatbackI18n } from "@/i18n/beatback/client";
-import { cleanTitle, guessOptions, LINEUP_MAX, lineupFit, oneInEvery } from "@/lib/beatback/side-b";
+import { cleanTitle, guessOptions, LINEUP_MAX, lineupFit, oneInEvery, topTitleFit } from "@/lib/beatback/side-b";
 import { splitTitleAccent } from "@/lib/beatback/title";
 import { BB, type SceneTheme } from "@/lib/beatback/story-themes";
 import { pressRng, yearVinylRecipe } from "@/lib/beatback/vinyl-splatter";
@@ -58,6 +58,8 @@ export function TopScene({ beat, d }: SceneProps) {
   const t = b.story.top;
   const [first, ...rest] = d.tracks;
   if (!first) return null;
+  const firstTitle = cleanTitle(first.title);
+  const fit = topTitleFit(firstTitle);
   return (
     <>
       <Corner cx={112} cy={40} w={52} on={beat >= 0} k={0.25}>
@@ -80,8 +82,12 @@ export function TopScene({ beat, d }: SceneProps) {
         </div>
         <div>
           <span className="rk big">1</span>
-          <p className="nm">{cleanTitle(first.title)}</p>
-          <p className="ar">{first.artist}</p>
+          <p className="nm" style={{ fontSize: `${fit.size}cqw`, WebkitLineClamp: fit.lines }} title={firstTitle}>
+            {firstTitle}
+          </p>
+          <p className="ar" title={first.artist}>
+            {first.artist}
+          </p>
           <p className="pl">{t.plays(n(first.plays))}</p>
         </div>
       </div>
