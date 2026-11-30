@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  isLastDayOfMonth,
   lastClosedMonths,
   monthLabel,
   monthRange,
@@ -37,6 +38,29 @@ describe("lastClosedMonths", () => {
 
   it("em janeiro, o primeiro é dezembro do ano anterior", () => {
     expect(lastClosedMonths(new Date(Date.UTC(2027, 0, 3)), 2)).toEqual(["2026-12", "2026-11"]);
+  });
+
+  it("no último dia do mês, o mês corrente já entra", () => {
+    expect(lastClosedMonths(new Date(Date.UTC(2026, 10, 30, 12)), 2)).toEqual(["2026-11", "2026-10"]);
+    expect(lastClosedMonths(new Date(Date.UTC(2026, 10, 29, 23, 59)), 1)).toEqual(["2026-10"]);
+  });
+
+  it("em 31 de dezembro, dezembro entra sem pular o ano", () => {
+    expect(lastClosedMonths(new Date(Date.UTC(2026, 11, 31)), 2)).toEqual(["2026-12", "2026-11"]);
+  });
+
+  it("fevereiro: último dia é 28 ou 29", () => {
+    expect(lastClosedMonths(new Date(Date.UTC(2027, 1, 28)), 1)).toEqual(["2027-02"]);
+    expect(lastClosedMonths(new Date(Date.UTC(2028, 1, 28)), 1)).toEqual(["2028-01"]);
+    expect(lastClosedMonths(new Date(Date.UTC(2028, 1, 29)), 1)).toEqual(["2028-02"]);
+  });
+});
+
+describe("isLastDayOfMonth", () => {
+  it("30/11 sim, 29/11 não, 31/12 sim", () => {
+    expect(isLastDayOfMonth(new Date(Date.UTC(2026, 10, 30)))).toBe(true);
+    expect(isLastDayOfMonth(new Date(Date.UTC(2026, 10, 29)))).toBe(false);
+    expect(isLastDayOfMonth(new Date(Date.UTC(2026, 11, 31, 23)))).toBe(true);
   });
 });
 
@@ -99,6 +123,12 @@ describe("monthsSince", () => {
 
   it("sem data de cadastro: últimos 12 meses", () => {
     expect(monthsSince(0, now)).toHaveLength(12);
+  });
+
+  it("no último dia, inclui o mês corrente (até para quem se cadastrou nele)", () => {
+    const lastDay = new Date(Date.UTC(2026, 10, 30, 15));
+    expect(monthsSince(Date.UTC(2026, 8, 10) / 1000, lastDay)).toEqual(["2026-11", "2026-10", "2026-09"]);
+    expect(monthsSince(Date.UTC(2026, 10, 2) / 1000, lastDay)).toEqual(["2026-11"]);
   });
 });
 

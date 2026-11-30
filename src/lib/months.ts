@@ -24,14 +24,29 @@ function toMonthId(year: number, month: number): MonthId {
 }
 
 /**
+ * Hoje é o último dia do mês (calendário UTC)? Nesse dia o mês corrente já entra
+ * no seletor, porque muita gente posta o recap do mês no último dia, não no dia 1.
+ */
+export function isLastDayOfMonth(now: Date): boolean {
+  const tomorrow = new Date(now.getTime() + 86_400_000);
+  return tomorrow.getUTCMonth() !== now.getUTCMonth();
+}
+
+/**
  * Os `count` últimos meses já encerrados, do mais recente para o mais antigo.
  * Em 15/11/2026: ["2026-10", "2026-09", ..., "2025-11"].
+ * No último dia do mês, o mês corrente já conta: em 30/11/2026, ["2026-11", "2026-10", ...].
  * Usa o calendário de `now` em UTC (o servidor não sabe o fuso de quem pede).
  */
 export function lastClosedMonths(now: Date, count = MONTH_OPTIONS): MonthId[] {
   const months: MonthId[] = [];
   let year = now.getUTCFullYear();
-  let month = now.getUTCMonth() + 1; // mês corrente (1 a 12), ainda aberto
+  // primeiro mês da lista + 1 (o laço já começa voltando um mês)
+  let month = now.getUTCMonth() + 1 + (isLastDayOfMonth(now) ? 1 : 0);
+  if (month === 13) {
+    month = 1;
+    year++;
+  }
   for (let i = 0; i < count; i++) {
     month--;
     if (month === 0) {
@@ -44,7 +59,7 @@ export function lastClosedMonths(now: Date, count = MONTH_OPTIONS): MonthId[] {
 }
 
 /**
- * Todos os meses já encerrados desde o mês de cadastro
+ * Todos os meses já encerrados (e, no último dia, o mês corrente) desde o mês de cadastro
  * (`registeredAt`, timestamp UNIX em segundos), do mais recente para o mais antigo.
  * Cadastro desconhecido (0) vira os últimos 12 meses. Calendário em UTC.
  */
@@ -52,7 +67,9 @@ export function monthsSince(registeredAt: number, now: Date): MonthId[] {
   if (!registeredAt || registeredAt <= 0) return lastClosedMonths(now);
   const start = new Date(registeredAt * 1000);
   const count =
-    (now.getUTCFullYear() - start.getUTCFullYear()) * 12 + (now.getUTCMonth() - start.getUTCMonth());
+    (now.getUTCFullYear() - start.getUTCFullYear()) * 12 +
+    (now.getUTCMonth() - start.getUTCMonth()) +
+    (isLastDayOfMonth(now) ? 1 : 0);
   return count > 0 ? lastClosedMonths(now, count) : [];
 }
 
