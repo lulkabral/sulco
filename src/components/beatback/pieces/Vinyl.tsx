@@ -88,7 +88,8 @@ export function PressedVinyl({ recipe, seal, sealData, target, spin = true, clas
     const paint = () => {
       const w = cv.clientWidth;
       if (!w) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      // Até 3x (iPhone): o bitmap tem 1200 px, então o vinil sai nítido também no print.
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
       const px = Math.round(w * dpr);
       if (cv.width === px) return;
       cv.width = cv.height = px;

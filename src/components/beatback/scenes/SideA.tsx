@@ -33,6 +33,7 @@ import {
   Sleeve,
   SpinGroup,
   Title,
+  SharpSvgImage,
 } from "../pieces";
 import "./scenes.css";
 
@@ -428,7 +429,7 @@ export function LoopScene({ beat, d }: SceneProps) {
                     <circle r="41" />
                   </clipPath>
                 </defs>
-                <image
+                <SharpSvgImage
                   href={lp.track.image}
                   x="-41"
                   y="-41"

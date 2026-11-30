@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, type CSSProperties, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode, type SVGProps } from "react";
+import { sharpImage } from "@/lib/beatback/sharp-image";
 
 /**
  * Grupo que gira com o relógio do player numa fração `k` da rotação dos discos
@@ -214,6 +215,17 @@ export function SceneBg(props: SceneBgProps) {
   return <div className={`bgx bloco${on}`} style={{ background: props.color, ...props.style }} aria-hidden="true" />;
 }
 
+/**
+ * `<image>` de SVG que pede a versão maior da capa/foto (print nítido) e, se ela falhar,
+ * volta para o tamanho de origem.
+ */
+export function SharpSvgImage({ href, ...rest }: { href: string } & Omit<SVGProps<SVGImageElement>, "href" | "onError">) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const big = sharpImage(href);
+  const src = big !== href && failed !== href ? big : href;
+  return <image key={src} {...rest} href={src} onError={src !== href ? () => setFailed(href) : undefined} />;
+}
+
 type DuotoneProps = {
   /** Foto (Deezer). Sem ela, a silhueta desenhada do protótipo. */
   image: string | null;
@@ -239,7 +251,7 @@ export function DuotonePhoto({ image, dark, light, accent, align = "mid", classN
       {image ? (
         <>
           <rect width="100" height="100" fill={dark} />
-          <image href={image} width="100" height="100" preserveAspectRatio={aspect} />
+          <SharpSvgImage href={image} width="100" height="100" preserveAspectRatio={aspect} />
         </>
       ) : (
         <>

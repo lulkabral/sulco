@@ -5,6 +5,7 @@ import { PlayIcon } from "@/components/Icons";
 import { useBeatbackI18n } from "@/i18n/beatback/client";
 import { canvasToShareFile, downloadBlob } from "@/lib/canvas/export";
 import { loadImage, waitForFonts } from "@/lib/canvas/image";
+import { sharpImage } from "@/lib/beatback/sharp-image";
 import {
   drawPoster,
   genreStickerLayout,
@@ -23,7 +24,7 @@ import type { StoryData } from "@/lib/beatback/story-data";
 import { BB } from "@/lib/beatback/story-themes";
 import { yearVinylRecipe, type PressedVinylRecipe } from "@/lib/beatback/vinyl-splatter";
 import { usePlayerApi } from "../player/BeatbackPlayer";
-import { Arm, Cover, Disc, DiscText, Halo, PressedVinyl, Title, vinylBitmap, type CoverArt } from "../pieces";
+import { Arm, Cover, Disc, DiscText, Halo, PressedVinyl, SharpSvgImage, Title, vinylBitmap, type CoverArt } from "../pieces";
 import { delay, f, initials, rich, useSealText, type SceneProps } from "./SideA";
 
 const { cobalto, ambar, creme } = BB;
@@ -239,7 +240,13 @@ function fontOf(varName: string): string {
   return v || "sans-serif";
 }
 
-/** Desenha o pôster em 1080 × 1920 e baixa (ou abre o menu de compartilhar no celular). */
+/** Carrega a capa maior (nítida no pôster); se falhar, a do tamanho de origem. */
+async function loadSharp(url: string) {
+  const big = sharpImage(url);
+  return (big !== url ? await loadImage(big, 10_000) : null) ?? loadImage(url, 10_000);
+}
+
+/** Desenha o pôster em 1080 × 1920 e baixa no aparelho. */
 async function exportPoster(kind: PosterKind, theme: PosterTheme, d: StoryData, recipe: PressedVinylRecipe, texts: ReturnType<typeof posterTexts>) {
   const fonts = { sans: fontOf("--bb-sans"), mono: fontOf("--bb-mono") };
   await waitForFonts(fonts.sans, fonts.mono);
@@ -247,7 +254,7 @@ async function exportPoster(kind: PosterKind, theme: PosterTheme, d: StoryData, 
   const album = d.albums[0];
   const isGif = Boolean(album?.image && /\.gif(?:$|\?)/i.test(album.image));
   const [initialCover, iconImg] = await Promise.all([
-    album?.image && !isGif ? loadImage(album.image, 10_000) : Promise.resolve(null),
+    album?.image && !isGif ? loadSharp(album.image) : Promise.resolve(null),
     loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(sealIconSvg(style))}`, 5000),
   ]);
   let coverImg = initialCover;
@@ -257,7 +264,7 @@ async function exportPoster(kind: PosterKind, theme: PosterTheme, d: StoryData, 
       const res = await fetch(`/api/lastfm/album?${params}`);
       const body = res.ok ? ((await res.json()) as { imageUrl?: string | null }) : null;
       if (body?.imageUrl && body.imageUrl !== album.image) {
-        coverImg = await loadImage(body.imageUrl, 10_000);
+        coverImg = await loadSharp(body.imageUrl);
       }
     } catch {
       // Sem capa complementar: tenta a original se era GIF.
@@ -466,7 +473,7 @@ export function EscondidaScene({ beat, d }: SceneProps) {
                   <circle r="34" />
                 </clipPath>
               </defs>
-              <image href={h.track.image} x="-34" y="-34" width="68" height="68" preserveAspectRatio="xMidYMid slice" clipPath={`url(#h${clip})`} />
+              <SharpSvgImage href={h.track.image} x="-34" y="-34" width="68" height="68" preserveAspectRatio="xMidYMid slice" clipPath={`url(#h${clip})`} />
             </>
           ) : (
             <>

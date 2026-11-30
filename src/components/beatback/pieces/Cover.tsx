@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { sharpImage } from "@/lib/beatback/sharp-image";
 
 export type CoverFallback = {
   type: "track" | "album";
@@ -46,7 +47,7 @@ function lastfm300(url: string): string | null {
 
 type Recovery = {
   key: string;
-  /** 0 = original c/ CORS, 1 = 300x300 c/ CORS, 2 = buscando Deezer, 3 = Deezer c/ CORS, 4 = sem CORS, 5 = desenhada. */
+  /** 0 = versão maior c/ CORS, 1 = tamanho de origem (ou 300x300 no Last.fm) c/ CORS, 2 = buscando Deezer, 3 = Deezer c/ CORS, 4 = sem CORS, 5 = desenhada. */
   stage: number;
   altSrc?: string | null;
 };
@@ -90,11 +91,11 @@ export function Cover({ image, bg, accent, mark, ink, fallback, share, className
   let activeSrc: string | null = null;
   let useCors = true;
   if (stage === 0 && image) {
-    activeSrc = image;
+    activeSrc = sharpImage(image);
   } else if (stage === 1 && image) {
     activeSrc = lastfm300(image) ?? image;
   } else if (stage === 3 && altSrc) {
-    activeSrc = altSrc;
+    activeSrc = sharpImage(altSrc);
   } else if (stage === 4) {
     activeSrc = altSrc ?? (image ? (lastfm300(image) ?? image) : null);
     useCors = false;
@@ -102,7 +103,8 @@ export function Cover({ image, bg, accent, mark, ink, fallback, share, className
 
   const onError = () => {
     if (stage === 0 && image) {
-      const has300 = Boolean(lastfm300(image));
+      // A versão maior falhou: tenta a menor (300x300 no Last.fm, o tamanho de origem na Deezer).
+      const has300 = Boolean(lastfm300(image)) || sharpImage(image) !== image;
       setRec({ key: recKey, stage: has300 ? 1 : fallback ? 2 : 4 });
     } else if (stage === 1) {
       setRec({ key: recKey, stage: fallback ? 2 : 4 });

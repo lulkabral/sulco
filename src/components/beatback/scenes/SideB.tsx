@@ -28,6 +28,7 @@ import {
   Sleeve,
   Title,
   type CoverArt,
+  SharpSvgImage,
 } from "../pieces";
 import { delay, f, initials, rich, useFormat, useSealText, type SceneProps } from "./SideA";
 
@@ -304,7 +305,7 @@ export function ArtistaScene({ beat, d, theme }: SceneProps & { theme: SceneThem
                   <circle r="48" />
                 </clipPath>
               </defs>
-              <image href={a.image} x="-48" y="-48" width="96" height="96" preserveAspectRatio="xMidYMid slice" clipPath={`url(#l${clip})`} />
+              <SharpSvgImage href={a.image} x="-48" y="-48" width="96" height="96" preserveAspectRatio="xMidYMid slice" clipPath={`url(#l${clip})`} />
             </>
           ) : (
             <DiscText size={30} fill={preto} dy={10}>
