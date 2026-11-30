@@ -361,7 +361,6 @@ export const es: Dict = {
     copy: "Copiar imagen",
     copyFallback: "No se pudo copiar. Se descargó la imagen.",
     copied: "¡Imagen copiada!",
-    backToImage: "Volver a la imagen",
   },
   canvas: {
     inYourHead: "En tu cabeza",
