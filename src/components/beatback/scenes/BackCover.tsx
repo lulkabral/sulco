@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { PlayIcon } from "@/components/Icons";
 import { useBeatbackI18n } from "@/i18n/beatback/client";
-import { canShareFiles, canvasToShareFile, downloadBlob, shareOrDownload } from "@/lib/canvas/export";
+import { canvasToShareFile, downloadBlob } from "@/lib/canvas/export";
 import { loadImage, waitForFonts } from "@/lib/canvas/image";
 import {
   drawPoster,
@@ -286,8 +286,8 @@ async function exportPoster(kind: PosterKind, theme: PosterTheme, d: StoryData, 
     fonts,
   });
   const file = await canvasToShareFile(canvas, texts.filename);
-  if (canShareFiles()) await shareOrDownload(file.blob, file.name, texts.shareTitle);
-  else downloadBlob(file.blob, file.name);
+  // "Baixar" salva direto no aparelho, como no resto do site (sem abrir o menu de compartilhar).
+  downloadBlob(file.blob, file.name);
 }
 
 function posterTexts(b: ReturnType<typeof useBeatbackI18n>["b"], d: StoryData, kind: PosterKind, seal: { name: string; data: string }) {
