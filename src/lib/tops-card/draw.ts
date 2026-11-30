@@ -24,6 +24,7 @@ import {
   type MastheadLayout,
   type TopsLayout,
 } from "./layout";
+import { maxHeroNameSize } from "./hero-fit";
 import type { TopsCardCount, TopsCardFormat, TopsCardKind } from "./prefs";
 
 /** Cor âmbar exclusiva para o selo "Nº 01" e o disco do logo. */
@@ -106,6 +107,30 @@ function fitWrappedFontSize(
   }
   ctx.font = fontFn(minPx);
   return { size: minPx, lines: wrapText(str, maxW, maxLines, measureWith(ctx)) };
+}
+
+/**
+ * Como `fitWrappedFontSize`, mas também respeita a altura do bloco do nº 01: se o nome com o
+ * resto do bloco (`otherH`) passar de `availH`, a fonte diminui até caber (e o nome não cobre
+ * o divisor "#02 — #05").
+ */
+function fitHeroName(
+  ctx: Ctx,
+  str: string,
+  maxW: number,
+  maxLines: number,
+  maxPx: number,
+  minPx: number,
+  fontFn: (px: number) => string,
+  fit: { availH: number; otherH: number; firstFactor: number; lineFactor: number },
+): { size: number; lines: string[] } {
+  let fitted = fitWrappedFontSize(ctx, str, maxW, maxLines, maxPx, minPx, fontFn);
+  for (let i = 0; i < 3; i++) {
+    const cap = maxHeroNameSize(fit.availH - fit.otherH, fitted.lines.length, fit.firstFactor, fit.lineFactor);
+    if (fitted.size <= cap) break;
+    fitted = fitWrappedFontSize(ctx, str, maxW, maxLines, cap, Math.min(minPx, cap), fontFn);
+  }
+  return fitted;
 }
 
 /**
@@ -655,14 +680,19 @@ function drawArtistsPoster(
     const maxW = h.textW;
     const maxName = stories ? (o.count === 5 ? 148 : 112) : o.count === 5 ? 92 : 76;
     const minName = stories ? 54 : 42;
-    const fitted = fitWrappedFontSize(ctx, heroItem.name, maxW, 2, maxName, minName, (px) => `700 ${px}px ${f}`);
-    const nameSize = fitted.size;
-    const wrapped = fitted.lines;
-    const lh = Math.round(nameSize * 0.98);
     const chipH = stories ? 52 : 39;
     const chipGap = stories ? (o.count === 5 ? 24 : 18) : 16;
     const playsSize = stories ? (o.count === 5 ? 42 : 34) : 30;
     const playsGap = stories ? (o.count === 5 ? 20 : 14) : 12;
+    const fitted = fitHeroName(ctx, heroItem.name, maxW, 2, maxName, minName, (px) => `700 ${px}px ${f}`, {
+      availH: h.textH,
+      otherH: chipH + chipGap + (o.showNumbers ? playsGap + playsSize : 0),
+      firstFactor: 1.02,
+      lineFactor: 0.98,
+    });
+    const nameSize = fitted.size;
+    const wrapped = fitted.lines;
+    const lh = Math.round(nameSize * 0.98);
     const titleH = Math.round(nameSize * 1.02) + Math.max(0, wrapped.length - 1) * lh;
     const playsH = o.showNumbers ? playsGap + playsSize : 0;
     const blockH = chipH + chipGap + titleH + playsH;
@@ -918,10 +948,6 @@ function drawAlbumsPoster(
     const maxW = h.textW;
     const maxTitle = stories ? (o.count === 5 ? 54 : 46) : o.count === 5 ? 38 : 32;
     const minTitle = stories ? 32 : 24;
-    const fitted = fitWrappedFontSize(ctx, heroItem.name, maxW, 3, maxTitle, minTitle, (px) => `700 ${px}px ${f}`);
-    const nameSize = fitted.size;
-    const wrapped = fitted.lines;
-    const lh = Math.round(nameSize * 1.08);
     const chipH = stories ? 52 : 39;
     const chipGap = stories ? 22 : 14;
     const arSize = stories ? 34 : 25;
@@ -931,6 +957,20 @@ function drawAlbumsPoster(
     const noteSize = stories ? 28 : 20;
     const noteGap = stories ? 20 : 12;
     const showNote = Boolean(o.showNumbers && d.albumArtistSharePct && heroItem.detail && (stories || o.count === 5));
+    const fitted = fitHeroName(ctx, heroItem.name, maxW, 3, maxTitle, minTitle, (px) => `700 ${px}px ${f}`, {
+      availH: h.textH,
+      otherH:
+        chipH +
+        chipGap +
+        (heroItem.detail ? arGap + arSize : 0) +
+        (o.showNumbers ? plGap + plSize : 0) +
+        (showNote ? noteGap + noteSize * 2.6 : 0),
+      firstFactor: 1.04,
+      lineFactor: 1.08,
+    });
+    const nameSize = fitted.size;
+    const wrapped = fitted.lines;
+    const lh = Math.round(nameSize * 1.08);
     const titleH = Math.round(nameSize * 1.04) + Math.max(0, wrapped.length - 1) * lh;
     const noteH = showNote ? noteGap + noteSize * 2.6 : 0;
     const blockH =
@@ -1067,16 +1107,21 @@ function drawTracksPoster(
     const maxW = h.textW;
     const maxTitle = stories ? (o.count === 5 ? 68 : 56) : o.count === 5 ? 46 : 38;
     const minTitle = stories ? 36 : 26;
-    const fitted = fitWrappedFontSize(ctx, heroItem.name, maxW, 3, maxTitle, minTitle, (px) => `700 ${px}px ${f}`);
-    const nameSize = fitted.size;
-    const wrapped = fitted.lines;
-    const lh = Math.round(nameSize * 1.03);
     const chipH = stories ? 52 : 39;
     const chipGap = stories ? 22 : 14;
     const arSize = stories ? 36 : 26;
     const arGap = stories ? 14 : 8;
     const plSize = stories ? 36 : 26;
     const plGap = stories ? 14 : 8;
+    const fitted = fitHeroName(ctx, heroItem.name, maxW, 3, maxTitle, minTitle, (px) => `700 ${px}px ${f}`, {
+      availH: h.textH,
+      otherH: chipH + chipGap + (heroItem.detail ? arGap + arSize : 0) + (o.showNumbers ? plGap + plSize : 0),
+      firstFactor: 1.04,
+      lineFactor: 1.03,
+    });
+    const nameSize = fitted.size;
+    const wrapped = fitted.lines;
+    const lh = Math.round(nameSize * 1.03);
     const titleH = Math.round(nameSize * 1.04) + Math.max(0, wrapped.length - 1) * lh;
     const blockH =
       chipH +

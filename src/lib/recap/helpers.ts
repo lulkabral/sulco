@@ -13,6 +13,11 @@ export const H = 1920;
 export const M = 80;
 /** Largura útil entre as margens. */
 export const INNER = W - M * 2;
+/**
+ * Menor letra das linhas de apoio (artista embaixo da música, datas das listas).
+ * Abaixo disso, numa imagem de 1080 px vista no celular, o texto fica com menos de 9 pt.
+ */
+export const MIN_SUB_PX = 26;
 
 export function measureWith(ctx: Ctx) {
   return (s: string) => ctx.measureText(s).width;

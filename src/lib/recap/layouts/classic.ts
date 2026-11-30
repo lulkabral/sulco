@@ -9,6 +9,13 @@ import { showsItemPlays } from "../numbers";
 import { ACCENT_ROOM, dateLine } from "./shared";
 
 const GAP = 24;
+/**
+ * Letra da linha de apoio nos cartões (artista ou reproduções embaixo do nome).
+ * Era 22 px; 24 é o máximo que cabe nas linhas de 58 px sem encostar no item de baixo.
+ */
+const SUB_PX = 24;
+/** Quanto o título, o cartão do álbum e as listas descem (os cartões terminam em 1768, longe do rodapé). */
+const HEAD_SHIFT = 24;
 const COL_W = (INNER - GAP) / 2;
 
 export function drawClassic(ctx: Ctx, d: RecapData, o: RecapOptions) {
@@ -21,12 +28,15 @@ export function drawClassic(ctx: Ctx, d: RecapData, o: RecapOptions) {
 
   const size = fitFontSize(ctx, d.title, INNER, 104, 64, (px) => `800 ${px}px ${f}`);
   // Acima do título fica o espaço do acento (Ú, Í, Ô): a linha de cima sobe junto com o tamanho.
-  eyebrow(ctx, f, (o.showUsername === false ? DICTS[o.lang].canvas.recapAnon : DICTS[o.lang].canvas.recapOf(d.username)), M, 352 - size - ACCENT_ROOM, p.accent, INNER);
-  text(ctx, d.title, M - 4, 352, { font: `800 ${size}px ${f}`, color: p.ink, maxWidth: INNER, spacing: -2 });
-  dateLine(ctx, d, o, M, 408);
+  // Tudo abaixo das capas desce HEAD_SHIFT para a linha "Recap · @usuário" sair de baixo
+  // da barra e do nome que o Stories desenha no topo da imagem.
+  const titleY = 352 + HEAD_SHIFT;
+  eyebrow(ctx, f, (o.showUsername === false ? DICTS[o.lang].canvas.recapAnon : DICTS[o.lang].canvas.recapOf(d.username)), M, titleY - size - ACCENT_ROOM, p.accent, INNER);
+  text(ctx, d.title, M - 4, titleY, { font: `800 ${size}px ${f}`, color: p.ink, maxWidth: INNER, spacing: -2 });
+  dateLine(ctx, d, o, M, titleY + 56);
 
   // Cartão do álbum em destaque (sem o total: ele fica na linha das datas).
-  const top = 460;
+  const top = 460 + HEAD_SHIFT;
   const h = 400;
   card(ctx, p, M, top, INNER, h, 36);
   const pad = 40;
@@ -46,10 +56,10 @@ export function drawClassic(ctx: Ctx, d: RecapData, o: RecapOptions) {
   }
 
   const lists = DICTS[o.lang].lists;
-  listCard(ctx, o, M, 900, lists.artists, d.artists.slice(0, 5));
-  listCard(ctx, o, M + COL_W + GAP, 900, lists.tracks, d.tracks.slice(0, 5));
-  listCard(ctx, o, M, 1334, lists.albums, d.albums.slice(0, 5));
-  genresCard(ctx, o, M + COL_W + GAP, 1334, d.genres);
+  listCard(ctx, o, M, 900 + HEAD_SHIFT, lists.artists, d.artists.slice(0, 5));
+  listCard(ctx, o, M + COL_W + GAP, 900 + HEAD_SHIFT, lists.tracks, d.tracks.slice(0, 5));
+  listCard(ctx, o, M, 1334 + HEAD_SHIFT, lists.albums, d.albums.slice(0, 5));
+  genresCard(ctx, o, M + COL_W + GAP, 1334 + HEAD_SHIFT, d.genres);
 
   footer(ctx, p, f, d.siteHost);
 }
@@ -72,14 +82,14 @@ function listCard(ctx: Ctx, o: RecapOptions, x: number, top: number, title: stri
     if (showsItemPlays(o.numbers) && item.artist) {
       // Plays à direita do nome (músicas e álbuns).
       const plays = formatNumber(item.playcount, o.lang);
-      ctx.font = `600 22px ${f}`;
+      ctx.font = `600 24px ${f}`;
       nameWidth -= ctx.measureText(plays).width + 14;
-      text(ctx, plays, left + inner, base, { font: `600 22px ${f}`, color: p.inkFaint, align: "right" });
+      text(ctx, plays, left + inner, base, { font: `600 24px ${f}`, color: p.inkFaint, align: "right" });
     }
     text(ctx, item.name, left + rankW, base, { font: `700 28px ${f}`, color: p.ink, maxWidth: nameWidth });
 
     const sub = item.artist ?? (showsItemPlays(o.numbers) ? formatPlays(item.playcount, o.lang) : null);
-    if (sub) text(ctx, sub, left + rankW, base + 28, { font: `500 22px ${f}`, color: p.inkSoft, maxWidth: inner - rankW });
+    if (sub) text(ctx, sub, left + rankW, base + 28, { font: `500 ${SUB_PX}px ${f}`, color: p.inkSoft, maxWidth: inner - rankW });
   });
 }
 

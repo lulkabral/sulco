@@ -25,7 +25,7 @@ export function Swatch({
       onClick={onClick}
       disabled={disabled}
       className={
-        "group grid size-11 shrink-0 place-items-center rounded-full disabled:opacity-35 " +
+        "group grid size-11 max-w-full shrink-0 place-items-center rounded-full disabled:opacity-35 " +
         (compact ? "[@media(pointer:fine)]:size-9" : "")
       }
     >

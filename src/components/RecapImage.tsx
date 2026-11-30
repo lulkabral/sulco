@@ -343,7 +343,8 @@ export function RecapImage(props: Props) {
               <span>{t.recap.cardPalette}</span>
               <span className="text-stage-ink">{activePaletteLabel}</span>
             </legend>
-            <div className="flex flex-wrap">
+            {/* Celular: 6 por fileira, em 2 fileiras (antes sobrava 1 bolinha sozinha na 3ª); computador: uma fileira só. */}
+            <div className="grid grid-cols-6 justify-items-center lg:flex lg:flex-wrap">
               {PALETTES.map((p) => (
                 <Swatch
                   key={p.id}

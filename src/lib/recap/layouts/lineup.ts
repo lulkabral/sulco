@@ -12,6 +12,12 @@ import { ACCENT_ROOM, genresLine } from "./shared";
 const CENTER = W / 2;
 /** Máximo de linhas por andar. */
 const TIER_LINES = [2, 2, 3, 3];
+/**
+ * Quanto o cabeçalho (o "@usuário apresenta", o título e as datas) e os andares descem.
+ * No Stories, a barra de progresso e o nome de quem postou cobrem o topo da imagem;
+ * assim, o cabeçalho começa abaixo dos 250 px de cima.
+ */
+const HEAD_SHIFT = 80;
 
 export function drawLineup(ctx: Ctx, d: RecapData, o: RecapOptions) {
   const f = o.font;
@@ -27,14 +33,15 @@ export function drawLineup(ctx: Ctx, d: RecapData, o: RecapOptions) {
   const title = d.title.toLocaleUpperCase(INTL_LOCALE[o.lang]);
   const titleSize = fitFontSize(ctx, title, INNER, 54, 30, (px) => `800 ${px}px ${f}`);
   // Acima do título fica o espaço do acento (Ú, Í, Ô): a linha de cima sobe junto com o tamanho.
-  eyebrow(ctx, f, (o.showUsername === false ? DICTS[o.lang].canvas.presentsAnon : DICTS[o.lang].canvas.presents(d.username)), CENTER, 260 - titleSize - ACCENT_ROOM, p.accent, INNER, "center");
-  text(ctx, title, CENTER, 260, { font: `800 ${titleSize}px ${f}`, color: p.ink, align: "center", spacing: 2 });
-  text(ctx, d.dateText, CENTER, 312, { font: `500 30px ${f}`, color: p.inkSoft, align: "center" });
+  const titleY = 260 + HEAD_SHIFT;
+  eyebrow(ctx, f, (o.showUsername === false ? DICTS[o.lang].canvas.presentsAnon : DICTS[o.lang].canvas.presents(d.username)), CENTER, titleY - titleSize - ACCENT_ROOM, p.accent, INNER, "center");
+  text(ctx, title, CENTER, titleY, { font: `800 ${titleSize}px ${f}`, color: p.ink, align: "center", spacing: 2 });
+  text(ctx, d.dateText, CENTER, titleY + 52, { font: `500 30px ${f}`, color: p.inkSoft, align: "center" });
   ctx.fillStyle = hexAlpha(p.inkSoft, 0.35);
-  ctx.fillRect(CENTER - 220, 350, 440, 2);
+  ctx.fillRect(CENTER - 220, titleY + 90, 440, 2);
 
   // Os andares do lineup.
-  let y = 410;
+  let y = titleY + 150;
   const colors = [p.accent, p.ink, p.inkSoft, p.inkFaint];
   for (const tier of lineupTiers(d.artists.map((a) => a.name.toLocaleUpperCase(INTL_LOCALE[o.lang])))) {
     const max = TIER_SIZES[tier.level];
@@ -54,7 +61,8 @@ export function drawLineup(ctx: Ctx, d: RecapData, o: RecapOptions) {
 
   // Três capas redondas, centralizadas.
   const r = 110;
-  const circlesY = Math.max(y + r + 40, 1430);
+  // Nunca encostam no ingresso (que começa em 1690), mesmo com os 15 nomes nos andares.
+  const circlesY = Math.min(Math.max(y + r + 40, 1430), 1690 - 28 - r);
   [-1, 0, 1].forEach((offset, i) => {
     const cx = CENTER + offset * (r * 2 + 36);
     ctx.save();

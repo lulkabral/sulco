@@ -4,7 +4,7 @@ import { DICTS } from "@/i18n";
 import { formatPlays } from "@/lib/format";
 import type { RecapData, RecapListItem, RecapOptions } from "../draw";
 import { showsItemPlays, totalsText } from "../numbers";
-import { eyebrow, INNER, measureWith, text, type Ctx } from "../helpers";
+import { eyebrow, INNER, measureWith, MIN_SUB_PX, text, type Ctx } from "../helpers";
 
 /** Folga entre a linha de cima (@usuário) e o topo das letras do título, onde moram os acentos. */
 export const ACCENT_ROOM = 22;
@@ -76,8 +76,11 @@ export function nameColumn(
     text(ctx, item.name, x, base, { font: `700 ${size}px ${f}`, color: p.ink, maxWidth: width });
     const sub = subLine(item, o);
     if (sub) {
-      text(ctx, sub, x, base + size * 0.8, { font: `500 ${Math.round(size * 0.66)}px ${f}`, color: p.inkSoft, maxWidth: width });
-      base += size * 1.9;
+      // A linha de apoio nunca fica abaixo de MIN_SUB_PX; o que ela cresce vira espaço entre os itens.
+      const subPx = Math.max(MIN_SUB_PX, Math.round(size * 0.66));
+      const grow = subPx - Math.round(size * 0.66);
+      text(ctx, sub, x, base + size * 0.8 + grow * 0.5, { font: `500 ${subPx}px ${f}`, color: p.inkSoft, maxWidth: width });
+      base += size * 1.9 + grow * 0.6;
     } else {
       base += size * 1.38;
     }
