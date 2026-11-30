@@ -360,6 +360,8 @@ export const pt = {
     copy: "Copiar imagem",
     copyFallback: "A cópia falhou. A imagem foi baixada.",
     copied: "Imagem copiada!",
+    /** Mini prévia presa no topo do celular: tocar volta para a imagem grande. */
+    backToImage: "Voltar para a imagem",
   },
   /** Texto desenhado dentro das imagens (recap e grade). */
   canvas: {

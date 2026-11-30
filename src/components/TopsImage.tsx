@@ -5,6 +5,7 @@ import { resolveVinylColor } from "@/lib/vinyl-choice";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useReportCoverPalette } from "@/components/AccentScope";
 import { ExportButtons } from "@/components/ExportButtons";
+import { StagePeek } from "@/components/StagePeek";
 import { SaveHint } from "@/components/RecapImage";
 import { Swatch } from "@/components/Swatch";
 import { VinylLoader } from "@/components/VinylLoader";
@@ -397,6 +398,7 @@ export function TopsImage({
             (prefs.format === "stories" ? "max-w-xs lg:max-w-[26rem]" : "max-w-md lg:max-w-lg")
           }
         >
+          <StagePeek />
           <div className={`relative w-full ${prefs.format === "stories" ? "aspect-[9/16]" : "aspect-square"}`}>
             {emptyList ? (
               <div className="flex size-full items-center justify-center rounded-2xl border border-stage-line bg-stage-card p-6 text-center text-sm text-stage-soft">

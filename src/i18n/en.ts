@@ -359,6 +359,7 @@ export const en: Dict = {
     copy: "Copy image",
     copyFallback: "Copy failed. Your image was downloaded.",
     copied: "Image copied!",
+    backToImage: "Back to the image",
   },
   canvas: {
     inYourHead: "In your head",

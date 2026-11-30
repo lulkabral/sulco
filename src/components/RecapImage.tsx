@@ -5,6 +5,7 @@ import { resolveVinylColor } from "@/lib/vinyl-choice";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useReportCoverPalette } from "@/components/AccentScope";
 import { ExportButtons } from "@/components/ExportButtons";
+import { StagePeek } from "@/components/StagePeek";
 import { Swatch } from "@/components/Swatch";
 import { VinylLoader } from "@/components/VinylLoader";
 import { useI18n } from "@/i18n/client";
@@ -255,6 +256,7 @@ export function RecapImage(props: Props) {
 
       <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 lg:mx-auto lg:max-w-[70rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:gap-10">
         <div className="mx-auto w-full max-w-xs lg:max-w-[26rem]">
+          <StagePeek />
           <div className="relative aspect-[9/16] w-full">
             {([0, 1] as const).map((i) => {
               const isActive = i === slot;

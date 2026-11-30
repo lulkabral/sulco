@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ExportButtons } from "@/components/ExportButtons";
+import { StagePeek } from "@/components/StagePeek";
 import { VinylLoader } from "@/components/VinylLoader";
 import { useI18n } from "@/i18n/client";
 import { loadImage, pageFontFamily, waitForFonts } from "@/lib/canvas/image";
@@ -185,6 +186,7 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
             (stories ? "max-w-[18rem] lg:max-w-[26rem]" : "max-w-md lg:max-w-[32rem] xl:max-w-[36rem]")
           }
         >
+          <StagePeek />
           <div className={"relative w-full " + (stories ? "aspect-[9/16]" : "aspect-square")}>
             <canvas
               ref={canvasRef}
