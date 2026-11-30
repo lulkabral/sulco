@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import {
   canCopyImage,
   canShareFiles,
@@ -11,6 +12,7 @@ import {
   shareOrDownload,
 } from "@/lib/canvas/export";
 import { useI18n } from "@/i18n/client";
+import { stageDockVisible } from "@/lib/stage-dock";
 
 type Props = {
   canvasRef: RefObject<HTMLCanvasElement | null>;
@@ -24,10 +26,16 @@ type Props = {
 // O que o aparelho sabe fazer não muda durante a visita: "assina" sem nunca avisar mudança.
 const subscribeNever = () => () => {};
 
+/** Celular: abaixo do `md` do Tailwind (768 px), onde a prévia fica em cima dos ajustes. */
+const PHONE_QUERY = "(max-width: 767px)";
+
 /**
  * "Baixar imagem" e "Compartilhar", lado a lado. Usado pela grade e pelo recap.
  * Compartilhar abre o menu do celular; no computador (sem esse menu) copia a imagem
  * para colar onde quiser; sem nenhum dos dois, baixa.
+ *
+ * No celular, quando a pessoa rola até os ajustes e os botões saem da tela, uma cópia deles
+ * fica presa no rodapé enquanto o palco estiver na tela (regra em `stageDockVisible`).
  */
 export function ExportButtons({ canvasRef, filename, shareTitle, disabled }: Props) {
   const { t } = useI18n();
@@ -36,6 +44,41 @@ export function ExportButtons({ canvasRef, filename, shareTitle, disabled }: Pro
   const [copied, setCopied] = useState(false);
   const canShare = useSyncExternalStore(subscribeNever, canShareFiles, () => false);
   const canCopy = useSyncExternalStore(subscribeNever, canCopyImage, () => false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  const [dock, setDock] = useState(false);
+
+  // Observa a rolagem (no máximo uma conta por quadro) para mostrar ou esconder a barra do rodapé.
+  useEffect(() => {
+    const el = wrapRef.current;
+    const stage = el?.closest("section");
+    if (!el || !stage) return;
+    const phone = window.matchMedia(PHONE_QUERY);
+    let frame = 0;
+    // A barra mora dentro do AccentScope (div com display: contents), para usar a mesma cor
+    // de destaque da paleta escolhida; fora do perfil, no body.
+    setPortalTarget(el.closest<HTMLElement>('[style*="--accent"]') ?? document.body);
+    const check = () => {
+      frame = 0;
+      setDock(
+        phone.matches &&
+          stageDockVisible(el.getBoundingClientRect().bottom, stage.getBoundingClientRect().bottom, window.innerHeight),
+      );
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    phone.addEventListener("change", schedule);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      phone.removeEventListener("change", schedule);
+    };
+  }, []);
 
   async function handle(action: "download" | "share") {
     if (!canvasRef.current) return;
@@ -70,8 +113,8 @@ export function ExportButtons({ canvasRef, filename, shareTitle, disabled }: Pro
     "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-3 text-sm font-bold transition duration-200 ease-smooth active:scale-[0.98] disabled:opacity-50";
   const shareLabel = copied ? t.export.copied : canShare || !canCopy ? t.export.share : t.export.copy;
 
-  return (
-    <div className="mt-4 grid grid-cols-2 gap-2">
+  const buttons = (
+    <>
       <button
         type="button"
         onClick={() => handle("download")}
@@ -90,7 +133,27 @@ export function ExportButtons({ canvasRef, filename, shareTitle, disabled }: Pro
         {copied ? <CheckIcon /> : <ShareIcon />}
         <span aria-live="polite">{shareLabel}</span>
       </button>
+    </>
+  );
+
+  return (
+    <div ref={wrapRef} className="mt-4 grid grid-cols-2 gap-2">
+      {buttons}
       <p role="status" className="col-span-2 text-center text-xs text-stage-soft empty:hidden">{copyFallback && t.export.copyFallback}</p>
+      {portalTarget &&
+        createPortal(
+          // Escondida, a barra sai da tela e fica `inert` (sem foco nem leitor de tela).
+          <div
+            inert={!dock}
+            className={
+              "fixed inset-x-0 bottom-0 z-40 border-t border-stage-line bg-stage px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-stage-ink transition-[transform,box-shadow] duration-200 ease-smooth motion-reduce:transition-none md:hidden " +
+              (dock ? "translate-y-0 shadow-[0_-12px_32px_rgba(0,0,0,0.35)]" : "translate-y-full shadow-none")
+            }
+          >
+            <div className="mx-auto grid max-w-md grid-cols-2 gap-2">{buttons}</div>
+          </div>,
+          portalTarget,
+        )}
     </div>
   );
 }
