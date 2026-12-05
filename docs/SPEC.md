@@ -59,6 +59,7 @@ Texto curto e direto. Ver a seção "Privacidade" abaixo.
 | Últimos 3, 6, 12 meses | `period=3month` etc. |
 | Mês fechado (ex.: outubro de 2026), qualquer um desde o cadastro | somar os scrobbles do intervalo (fase 6) |
 | Ano inteiro (ex.: 2025) ou "2026 até agora", qualquer um desde o cadastro | gráficos do Last.fm com `from`/`to` + `album.getInfo` para as capas |
+| Dias livres (ex.: 10 a 20 de outubro), de 1 dia a 1 ano, desde o cadastro até hoje | até 31 dias: somar os scrobbles, como o mês; mais que isso: gráficos, como o ano |
 
 Atenção: `1month` são os últimos 30 dias corridos, não o mês do calendário. Por isso o mês fechado é uma fase separada.
 
@@ -136,6 +137,15 @@ Descartar antes de escolher as 5 mais fortes evita que lixo forte ("the voice": 
 - Mostrar progresso ("página 3 de 12").
 - Limite de páginas por consulta (ex.: 50 páginas = 10 mil scrobbles), com aviso se for atingido.
 - Mês já encerrado não muda: pode ter cache longo.
+
+## Dias livres
+
+- Na janela do período, embaixo da grade de meses, o botão "Escolher dias…" troca os meses por dois campos de data, "De" e "Até", como no Last.fm. Cada campo abre o calendário do próprio aparelho (no celular, o do sistema), que pula direto de mês e ano. Tocar num mês continua abrindo o mês inteiro.
+- O "Até" já vem com hoje. "Ver período" só fica ativo com as duas datas certas; senão, um aviso diz o que falta: o último dia antes do primeiro, mais de 1 ano, ou dias antes do cadastro ou depois de hoje (`checkDayRange`).
+- No endereço: `?period=AAAA-MM-DD_AAAA-MM-DD` (ex.: `?period=2026-10-10_2026-10-20`). O servidor aceita do dia anterior ao cadastro até amanhã (UTC), porque não sabe o fuso de quem pede; o navegador calcula meia-noite do 1º dia até o fim do último no fuso da pessoa. Se o último dia é hoje, vai até agora.
+- Nome: "10 – 20 out 2026" (o mesmo jeito da linha de datas do recap); no botão, "10–20 out"; no bloco do Mosaico, "11 DIAS"; na imagem, "O álbum do período".
+- Setas de subiu e caiu: comparam com o mesmo número de dias logo antes.
+- Código: `src/lib/day-range.ts` (com teste), `DayRangePicker`, `PeriodCalendar`.
 
 ## Estados que toda tela precisa tratar
 

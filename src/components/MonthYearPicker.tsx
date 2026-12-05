@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useI18n } from "@/i18n/client";
+import { parseDayRangeId } from "@/lib/day-range";
 import { monthLabel } from "@/lib/months";
+import { shortPeriodLabel } from "@/lib/period-label";
 import { userPageHref, type Tab } from "@/lib/tabs";
 
 type Props = {
@@ -15,14 +17,17 @@ type Props = {
   months: string[];
   /** Anos desde o cadastro, do mais recente (o corrente) para o mais antigo. */
   years: number[];
+  /** Troca para o calendário de dias ("Escolher dias"). */
+  onPickDays?: () => void;
 };
 
 /**
  * "Escolher mês ou ano": um calendário compacto. As setas ‹ › trocam o ano mostrado
  * (sem recarregar a página); os meses e o botão do ano inteiro são links.
  * Meses que ainda não terminaram, ou de antes do cadastro, aparecem apagados.
+ * Embaixo, "Escolher dias…" troca para o calendário de dias (DayRangePicker).
  */
-export function MonthYearPicker({ username, tab, current, months, years }: Props) {
+export function MonthYearPicker({ username, tab, current, months, years, onPickDays }: Props) {
   const { lang, t } = useI18n();
   // Ano mostrado ao abrir: o do período escolhido (mês ou ano) ou o mais recente.
   const initial = /^\d{4}/.test(current) && years.includes(Number(current.slice(0, 4)))
@@ -32,6 +37,7 @@ export function MonthYearPicker({ username, tab, current, months, years }: Props
   const index = years.indexOf(year);
   const isCurrentYear = index === 0;
   const available = new Set(months);
+  const isDayRange = parseDayRangeId(current) !== null;
 
   const arrow =
     "flex size-9 items-center justify-center rounded-full text-xl text-soft transition duration-200 ease-smooth hover:bg-card-2 hover:text-ink disabled:pointer-events-none disabled:opacity-25";
@@ -120,6 +126,21 @@ export function MonthYearPicker({ username, tab, current, months, years }: Props
       >
         {isCurrentYear ? t.periods.yearOngoing(year) : t.periods.wholeYear(year)}
       </Link>
+
+      {onPickDays && (
+        <button
+          type="button"
+          onClick={onPickDays}
+          className={
+            "mt-2 block w-full rounded-full border py-2.5 text-center text-sm font-semibold transition duration-200 ease-smooth active:scale-[0.98] " +
+            (isDayRange
+              ? "border-terra bg-terra font-bold text-terra-ink"
+              : "border-line text-ink hover:border-terra hover:text-terra-text")
+          }
+        >
+          {isDayRange ? `${t.profile.pickDays} · ${shortPeriodLabel(current, years[0], lang)}` : `${t.profile.pickDays}…`}
+        </button>
+      )}
     </section>
   );
 }

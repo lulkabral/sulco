@@ -27,6 +27,7 @@ import {
   loadYearTops,
   type MonthProgress,
 } from "@/lib/month-loader";
+import { dayRangeTimestamps, parseDayRangeId, usesScrobbles } from "@/lib/day-range";
 import { monthRange, parseYearId, yearRange } from "@/lib/months";
 import {
   computeGenreRankChanges,
@@ -48,7 +49,10 @@ const TopsImage = dynamic(() => import("@/components/TopsImage").then((m) => m.T
 
 type Props = {
   username: string;
-  /** Mês "AAAA-MM" (soma de scrobbles) ou ano "AAAA" (gráficos do Last.fm). */
+  /**
+   * Mês "AAAA-MM" (soma de scrobbles), ano "AAAA" (gráficos do Last.fm) ou dias livres
+   * "AAAA-MM-DD_AAAA-MM-DD" (até 31 dias pelos scrobbles; mais que isso, pelos gráficos).
+   */
   period: string;
   /** Nome do período para a tela e a imagem: "Outubro de 2026", "2026 até agora". */
   label: string;
@@ -101,23 +105,30 @@ export function MonthView({ username, period, label, tab, initialCard = null, re
   const [attempt, setAttempt] = useState(0);
   // A aba só muda o que é carregado no ano (quantas capas). No mês, trocar de aba
   // não recarrega nada: os mesmos dados servem para o recap e para a grade.
-  const coversNeeded = parseYearId(period) ? (tab === "grade" ? GRID_LIMIT : RECAP_ALBUMS) : 0;
+  // Ano e dias livres acima de 31 dias vêm dos gráficos do Last.fm (sem capas: busca só as que aparecem).
+  const viaCharts = parseYearId(period) !== null || (parseDayRangeId(period) !== null && !usesScrobbles(period));
+  const coversNeeded = viaCharts ? (tab === "grade" ? GRID_LIMIT : RECAP_ALBUMS) : 0;
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     const onProgress = (progress: MonthProgress) => setState({ status: "loading", progress });
-    // Começo e fim do mês ou do ano no fuso deste aparelho.
+    // Começo e fim do mês, do ano ou dos dias no fuso deste aparelho.
     const nowSeconds = Date.now() / 1000;
     const year = parseYearId(period);
-    const range = year ? yearRange(year, nowSeconds) : monthRange(period);
-    if (!range) return;
+    const range = year
+      ? yearRange(year, nowSeconds)
+      : parseDayRangeId(period)
+        ? dayRangeTimestamps(period, nowSeconds)
+        : monthRange(period);
 
     (async () => {
       try {
+        // Dias que ainda não começaram neste fuso (o servidor dá 1 dia de folga): nada para mostrar.
+        if (!range) throw new ApiCallError("BAD_REQUEST");
         let tops: MonthTops;
         let truncated = false;
-        if (year) {
+        if (viaCharts) {
           // Só as capas que vão aparecer: 25 na grade, 9 na imagem do recap.
           tops = await loadYearTops(username, range, coversNeeded, onProgress, signal);
         } else {
@@ -221,7 +232,7 @@ export function MonthView({ username, period, label, tab, initialCard = null, re
 
     // Saiu da página ou trocou de mês: cancela os pedidos que ainda estão no ar.
     return () => controller.abort();
-  }, [username, period, coversNeeded, registeredAt, attempt]);
+  }, [username, period, viaCharts, coversNeeded, registeredAt, attempt]);
 
   function retry() {
     setState({ status: "loading", progress: null });

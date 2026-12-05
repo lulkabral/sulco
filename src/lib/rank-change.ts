@@ -2,6 +2,7 @@
 // em relação ao período anterior. Tudo aqui é puro: nenhuma chamada de rede.
 
 import { genreKey } from "@/lib/genres";
+import { dayNumber, dayRangeId, dayRangeTimestamps, fromDayNumber, parseDayRangeId, rangeDays } from "@/lib/day-range";
 import { monthRange, parseMonthId, parseYearId, yearRange, type MonthId } from "@/lib/months";
 import { PERIOD_DAYS, type UiPeriod } from "@/lib/periods";
 
@@ -113,10 +114,12 @@ export function previousMonthId(id: string): MonthId | null {
 
 export type PreviousHistoryPeriod =
   | { kind: "month"; id: MonthId; range: { from: number; to: number } }
-  | { kind: "year"; year: number; range: { from: number; to: number } };
+  | { kind: "year"; year: number; range: { from: number; to: number } }
+  | { kind: "days"; id: string; range: { from: number; to: number } };
 
 /**
- * Período anterior de um mês fechado (`"AAAA-MM"`) ou ano (`"AAAA"`).
+ * Período anterior de um mês fechado (`"AAAA-MM"`), ano (`"AAAA"`) ou período livre
+ * (`"AAAA-MM-DD_AAAA-MM-DD"`).
  * Devolve `null` se cair antes de 2002 ou antes do cadastro da conta (`registeredAt`).
  */
 export function previousHistoryPeriod(
@@ -132,6 +135,17 @@ export function previousHistoryPeriod(
     if (!range || range.from < MIN_TIMESTAMP) return null;
     if (registeredAt > 0 && range.to < registeredAt) return null;
     return { kind: "year", year: prevYear, range: { from: range.from, to: range.to } };
+  }
+
+  // Período livre: o mesmo número de dias logo antes (10–20 out -> 29 set–9 out).
+  const days = parseDayRangeId(period);
+  if (days) {
+    const startDay = dayNumber(days.start);
+    const id = dayRangeId(fromDayNumber(startDay - rangeDays(days)), fromDayNumber(startDay - 1));
+    const range = dayRangeTimestamps(id, nowSeconds);
+    if (!range || range.from < MIN_TIMESTAMP) return null;
+    if (registeredAt > 0 && range.to < registeredAt) return null;
+    return { kind: "days", id, range: { from: range.from, to: range.to } };
   }
 
   const prevId = previousMonthId(period);
