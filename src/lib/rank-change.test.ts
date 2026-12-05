@@ -173,4 +173,22 @@ describe("previousHistoryPeriod", () => {
       expect(prev.range.to - prev.range.from).toBeGreaterThan(360 * 86_400);
     }
   });
+
+  it("período livre: o mesmo número de dias logo antes", () => {
+    const prev = previousHistoryPeriod("2026-10-10_2026-10-20", now, 0);
+    expect(prev?.kind).toBe("days");
+    if (prev?.kind === "days") {
+      expect(prev.id).toBe("2026-09-29_2026-10-09");
+      expect(prev.range.from).toBe(new Date(2026, 8, 29).getTime() / 1000);
+      expect(prev.range.to).toBe(new Date(2026, 9, 10).getTime() / 1000 - 1);
+    }
+    // Atravessa o ano: 1–3 jan -> 29–31 dez.
+    const jan = previousHistoryPeriod("2026-01-01_2026-01-03", now, 0);
+    expect(jan?.kind === "days" && jan.id).toBe("2025-12-29_2025-12-31");
+  });
+
+  it("período livre anterior ao cadastro -> null", () => {
+    const registeredAt = new Date(2026, 9, 10, 8).getTime() / 1000; // cadastro no 1º dia do período
+    expect(previousHistoryPeriod("2026-10-10_2026-10-20", now, registeredAt)).toBeNull();
+  });
 });

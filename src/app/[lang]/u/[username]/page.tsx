@@ -43,6 +43,7 @@ import {
   previousUiPeriodRange,
   rankKey,
 } from "@/lib/rank-change";
+import { dayRangeLabel, isDayRangeAllowed } from "@/lib/day-range";
 import { currentMonthsSince, currentYearsSince, monthLabel, parseYearId, yearLabel } from "@/lib/months";
 import { parseTab, userPageHref, type Tab } from "@/lib/tabs";
 import { parseTopsCard, type TopsCardKind } from "@/lib/tops-card/prefs";
@@ -159,9 +160,17 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/[lang]/u/[user
   const month = rawPeriod && (months as string[]).includes(rawPeriod) ? rawPeriod : null;
   const yearNumber = parseYearId(rawPeriod);
   const year = yearNumber !== null && years.includes(yearNumber) ? yearNumber : null;
-  const history = month ?? (year !== null ? String(year) : null);
+  // Dias livres ("2026-10-10_2026-10-20"), do cadastro até hoje.
+  const days = rawPeriod && isDayRangeAllowed(rawPeriod, user.registeredAt, new Date()) ? rawPeriod : null;
+  const history = month ?? (year !== null ? String(year) : days);
   // O ano mais recente da lista é o corrente: ele ainda está "até agora".
-  const historyLabel = month ? monthLabel(month, lang) : year !== null ? yearLabel(year, year === years[0], lang) : "";
+  const historyLabel = month
+    ? monthLabel(month, lang)
+    : year !== null
+      ? yearLabel(year, year === years[0], lang)
+      : days
+        ? dayRangeLabel(days, lang)
+        : "";
   const current = history ?? period;
   // Só repassamos o período para a outra aba se a pessoa escolheu um (cada aba tem seu padrão).
   const chosenPeriod = history ?? (UI_PERIODS.some((p) => p.value === rawPeriod) ? period : undefined);
@@ -173,10 +182,17 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/[lang]/u/[user
       {/* Abas e período numa linha só (o calendário fica guardado na gaveta do botão de período). */}
       <div className="flex items-center gap-2.5">
         <ProfileTabs username={user.username} current={tab} period={chosenPeriod} />
-        <PeriodSelector username={user.username} current={current} tab={tab} months={months} years={years} />
+        <PeriodSelector
+          username={user.username}
+          current={current}
+          tab={tab}
+          months={months}
+          years={years}
+          registeredAt={user.registeredAt}
+        />
       </div>
       {history ? (
-        // Mês ou ano escolhido no calendário: os dados são montados no navegador (SPEC, "Mês fechado").
+        // Mês, ano ou dias escolhidos no calendário: os dados são montados no navegador (SPEC, "Mês fechado").
         <MonthView
           key={history}
           username={user.username}
