@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  computeGenreRankChanges,
   computeRankChanges,
   hasAnyRankChange,
   previousHistoryPeriod,
@@ -91,18 +90,6 @@ describe("computeRankChanges", () => {
       (t) => rankKey(t.artist, t.name),
     );
     expect(changes).toEqual([{ status: "new" }, { status: "down", delta: 1, prevRank: 1 }]);
-  });
-});
-
-describe("computeGenreRankChanges", () => {
-  it("casa variações de grafia do mesmo gênero via genreKey", () => {
-    const current = [{ name: "hip-hop" }, { name: "R&B" }, { name: "mpb" }];
-    const previous = [{ name: "rnb" }, { name: "pop" }, { name: "hip hop" }];
-    expect(computeGenreRankChanges(current, previous)).toEqual([
-      { status: "up", delta: 2, prevRank: 3 },
-      { status: "down", delta: 1, prevRank: 1 },
-      { status: "new" },
-    ]);
   });
 });
 

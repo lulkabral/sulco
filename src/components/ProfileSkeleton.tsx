@@ -33,8 +33,3 @@ export function ProfileSkeleton() {
     </div>
   );
 }
-
-/** Lista de gêneros (que chega depois das outras): um disco pequeno. */
-export function GenresSkeleton() {
-  return <VinylLoader size="sm" className="items-start py-2" />;
-}

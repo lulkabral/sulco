@@ -34,15 +34,12 @@ import {
   fillEmpty,
   firstEmpty,
   parseCaixote,
-  alreadyHas,
   parseImport,
-  replaceVisible,
   replaceWithImport,
   serializeCaixote,
   swapDiscs,
   usedLocalIds,
   type CaixoteImport,
-  type CaixoteSeed,
   type CaixoteState,
   type DiscImage,
   type StoredDisc,
@@ -56,34 +53,22 @@ const UNDO_MAX = 30;
 /** Arrastar só começa depois de o mouse andar isso (px da tela). */
 const DRAG_START = 6;
 
-/** Discos que chegam de fora: da aba Grade ("grade") ou o top do período no perfil ("top"). */
-type Incoming = CaixoteImport & { from: "grade" | "top"; key?: string };
-
-const DISMISSED_KEY = "sulco:caixote-seed-dismissed";
 
 /**
  * Só monta o editor no navegador: o caixote salvo está no localStorage.
  * A DM Mono (números da lista) vem com ele, no elemento com data-caixote.
  */
-export function CaixoteEditor({ seed }: { seed?: CaixoteSeed }) {
+export function CaixoteEditor() {
   const mounted = useSyncExternalStore(subscribeNever, () => true, () => false);
   return (
     <div data-caixote className={dmMono.variable}>
       {mounted ? (
-        <Workbench seed={seed} />
+        <Workbench />
       ) : (
         <div className="min-h-[60vh] rounded-[28px] border border-stage-line bg-stage" aria-hidden />
       )}
     </div>
   );
-}
-
-function seedDismissed(key: string): boolean {
-  try {
-    return sessionStorage.getItem(DISMISSED_KEY) === key;
-  } catch {
-    return false;
-  }
 }
 
 /** O que a aba Grade mandou (fica no sessionStorage até a página abrir). */
@@ -96,28 +81,15 @@ function readImport(): CaixoteImport | null {
 }
 
 /**
- * Estado inicial: o caixote salvo. Se chegaram discos (da Grade ou o top do período) e o caixote
- * está vazio, eles entram direto; se já há discos, a pessoa escolhe o que fazer. O top do período
- * não pergunta de novo se já está todo no caixote ou se a pessoa disse "Agora não" nesta visita.
+ * Estado inicial: o caixote salvo. Se chegaram discos da aba Grade e o caixote está vazio, eles
+ * entram direto; se já há discos, a pessoa escolhe o que fazer.
  */
-function boot(seed?: CaixoteSeed): { state: CaixoteState; ask: Incoming | null; applied: { from: Incoming["from"]; n: number } | null } {
+function boot(): { state: CaixoteState; ask: CaixoteImport | null; applied: number | null } {
   const saved = readSaved();
   const imp = readImport();
-  const empty = saved.discs.every((d) => !d);
-  if (imp) {
-    if (empty) return { state: replaceWithImport(saved, imp), ask: null, applied: { from: "grade", n: imp.discs.length } };
-    return { state: saved, ask: { ...imp, from: "grade" }, applied: null };
-  }
-  if (seed && seed.discs.length > 0) {
-    if (empty) {
-      const state = replaceVisible(saved, seed.discs);
-      return { state, ask: null, applied: { from: "top", n: state.discs.filter(Boolean).length } };
-    }
-    if (!alreadyHas(saved, seed.discs) && !seedDismissed(seed.key)) {
-      return { state: saved, ask: { label: seed.label, discs: seed.discs, from: "top", key: seed.key }, applied: null };
-    }
-  }
-  return { state: saved, ask: null, applied: null };
+  if (!imp) return { state: saved, ask: null, applied: null };
+  if (saved.discs.every((d) => !d)) return { state: replaceWithImport(saved, imp), ask: null, applied: imp.discs.length };
+  return { state: saved, ask: imp, applied: null };
 }
 
 function readSaved(): CaixoteState {
@@ -177,12 +149,12 @@ function verticalNeighbor(cells: readonly CaixoteCell[], from: number, dir: 1 | 
   return best;
 }
 
-function Workbench({ seed }: { seed?: CaixoteSeed }) {
+function Workbench() {
   const { t } = useI18n();
   const c = t.caixote;
-  const [start] = useState(() => boot(seed));
+  const [start] = useState(() => boot());
   const [state, setState] = useState<CaixoteState>(start.state);
-  const [ask, setAsk] = useState<Incoming | null>(start.ask);
+  const [ask, setAsk] = useState<CaixoteImport | null>(start.ask);
   const [undoCount, setUndoCount] = useState(0);
   const history = useRef<(StoredDisc | null)[][]>([]);
 
@@ -191,7 +163,7 @@ function Workbench({ seed }: { seed?: CaixoteSeed }) {
   const [cursor, setCursor] = useState<number | null>(null);
   const [dialog, setDialog] = useState<{ tab: AddTab; target: number; replace: boolean } | null>(null);
   const [toast, setToast] = useState<string | null>(
-    start.applied ? (start.applied.from === "grade" ? c.imported(start.applied.n) : c.filled(start.applied.n)) : null,
+    start.applied !== null ? c.imported(start.applied) : null,
   );
   const [fontsReady, setFontsReady] = useState(false);
   /** Capas e fundo já carregados (null = não deu para carregar). */
@@ -516,7 +488,7 @@ function Workbench({ seed }: { seed?: CaixoteSeed }) {
             <div role="group" aria-labelledby="caixote-import" className="flex flex-col gap-3 rounded-2xl bg-stage-card p-4 ring-1 ring-stage-faint/60">
               <div>
                 <p id="caixote-import" className="font-bold">
-                  {ask.from === "grade" ? c.importTitle(ask.discs.length, ask.label) : c.seedTitle(ask.label)}
+                  {c.importTitle(ask.discs.length, ask.label)}
                 </p>
                 <p className="text-sm text-stage-soft">{c.importBody}</p>
               </div>
@@ -526,12 +498,11 @@ function Workbench({ seed }: { seed?: CaixoteSeed }) {
                   className={btnMain}
                   onClick={() => {
                     pushHistory();
-                    const next = ask.from === "grade" ? replaceWithImport(state, ask) : replaceVisible(state, ask.discs);
+                    const next = replaceWithImport(state, ask);
                     setState(next);
                     setSelected(null);
                     setAsk(null);
-                    const n = next.discs.filter(Boolean).length;
-                    say(ask.from === "grade" ? c.imported(n) : c.filled(n));
+                    say(c.imported(next.discs.filter(Boolean).length));
                   }}
                 >
                   {c.importReplace}
@@ -549,16 +520,7 @@ function Workbench({ seed }: { seed?: CaixoteSeed }) {
                 <button
                   type="button"
                   className={btnQuiet}
-                  onClick={() => {
-                    if (ask.key) {
-                      try {
-                        sessionStorage.setItem(DISMISSED_KEY, ask.key);
-                      } catch {
-                        // sem sessionStorage: pergunta de novo na próxima vez
-                      }
-                    }
-                    setAsk(null);
-                  }}
+                  onClick={() => setAsk(null)}
                 >
                   {c.importDismiss}
                 </button>

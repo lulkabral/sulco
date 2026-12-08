@@ -2,7 +2,7 @@
 // As imagens enviadas (capas e fundo) ficam no IndexedDB (blobs.ts); aqui guardamos só o id delas.
 // Funções puras de leitura e escrita, com teste em store.test.ts.
 
-import { ARRANGEMENTS, FORMATS, GAPS, MAX_DISCS, capacity, type ArrangementId, type CaixoteFormat, type GapId, type LegendMode } from "./layout";
+import { ARRANGEMENTS, FORMATS, GAPS, MAX_DISCS, type ArrangementId, type CaixoteFormat, type GapId, type LegendMode } from "./layout";
 import {
   CAIXOTE_PALETTE_IDS,
   DEFAULT_BACKGROUND,
@@ -234,31 +234,4 @@ export function replaceWithImport(state: CaixoteState, imp: CaixoteImport): Caix
   const discs = emptyDiscs();
   imp.discs.forEach((d, i) => (discs[i] = d));
   return { ...state, arrangement: arrangementFor(imp.discs.length), discs };
-}
-
-/**
- * O caixote só com os discos dados, no arranjo que já estava (aba Caixote do perfil: "Trocar
- * pelo meu top"). Entram até caber; o resto dos discos de antes sai.
- */
-export function replaceVisible(state: CaixoteState, incoming: readonly StoredDisc[]): CaixoteState {
-  return { ...state, discs: fillEmpty(emptyDiscs(), capacity(state.arrangement), incoming).discs };
-}
-
-/** Os discos dados que cabem no arranjo já estão todos no caixote? (então não pergunta de novo) */
-export function alreadyHas(state: CaixoteState, incoming: readonly StoredDisc[]): boolean {
-  const have = new Set(state.discs.slice(0, capacity(state.arrangement)).filter((d): d is StoredDisc => d !== null).map(discKey));
-  return incoming.slice(0, capacity(state.arrangement)).every((d) => have.has(discKey(d)));
-}
-
-/** Top de álbuns do período, para a aba Caixote do perfil. `key` lembra o "Agora não" da visita. */
-export type CaixoteSeed = { key: string; label: string; discs: StoredDisc[] };
-
-export function caixoteSeed(
-  username: string,
-  period: string,
-  label: string,
-  albums: readonly { name: string; artist: string; imageUrl: string | null }[],
-): CaixoteSeed {
-  const imp = parseImport(serializeImport(label, albums));
-  return { key: `${username.toLowerCase()}|${period}`, label, discs: imp?.discs ?? [] };
 }

@@ -18,9 +18,6 @@ export const BB = {
   preto: "#0D0D12",
 } as const;
 
-/** Fundo da sala em volta da moldura 9:16 no computador. */
-export const BB_ROOM = "#08080B";
-
 /**
  * Tema de uma cena: `bg` fundo (cor ou degradê), `ink` texto, `acc` ponto final, números e rótulos,
  * `vin` cor do vinil da cena e da transição, `tg` e `ti` tinta dos títulos e do texto sobre ela,

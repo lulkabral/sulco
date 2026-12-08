@@ -1,19 +1,12 @@
 // Comparação de posição nos tops (artistas, músicas, álbuns e gêneros)
 // em relação ao período anterior. Tudo aqui é puro: nenhuma chamada de rede.
 
-import { genreKey } from "@/lib/genres";
 import { dayNumber, dayRangeId, dayRangeTimestamps, fromDayNumber, parseDayRangeId, rangeDays } from "@/lib/day-range";
 import { monthRange, parseMonthId, parseYearId, yearRange, type MonthId } from "@/lib/months";
 import { PERIOD_DAYS, type UiPeriod } from "@/lib/periods";
 
 /** Quantos itens buscar do período anterior nos gráficos (máximo da rota /api/lastfm/chart). */
 export const PREV_CHART_LIMIT = 200;
-
-/** Quantos artistas do período anterior entram no cálculo rápido dos gêneros anteriores. */
-export const PREV_GENRE_ARTISTS = 10;
-
-/** Quantos gêneros calcular no período anterior (puro em memória, sem chamadas extras de tag.getInfo). */
-export const PREV_GENRE_LIMIT = 15;
 
 /** 1/1/2002 (início do Last.fm; mesmo limite de src/lib/lastfm/validate.ts). */
 const MIN_TIMESTAMP = 1_009_843_200;
@@ -63,19 +56,6 @@ export function computeRankChanges<T, P>(
     if (prevRank < currRank) return { status: "down", delta: currRank - prevRank, prevRank };
     return { status: "same", prevRank };
   });
-}
-
-/** Atalho para comparar listas de gêneros usando a normalização oficial (`genreKey`). */
-export function computeGenreRankChanges(
-  current: readonly { name: string }[],
-  previous: readonly { name: string }[],
-): (RankChange | null)[] {
-  return computeRankChanges(
-    current,
-    previous,
-    (g) => genreKey(g.name),
-    (g) => genreKey(g.name),
-  );
 }
 
 /** Há pelo menos um indicador real na lista (descarta listas vazias ou tudo null)? */

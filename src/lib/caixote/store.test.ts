@@ -13,10 +13,7 @@ import {
   usedLocalIds,
   type CaixoteState,
   type StoredDisc,
-  alreadyHas,
-  caixoteSeed,
   arrangementFor,
-  replaceVisible,
   parseImport,
   replaceWithImport,
   serializeImport,
@@ -178,37 +175,4 @@ describe("levar da Grade para o caixote", () => {
     expect(next.discs.filter(Boolean)).toHaveLength(12);
     expect(next.discs[40]).toBeNull();
   });
-});
-
-describe("aba Caixote do perfil", () => {
-  const top = Array.from({ length: 25 }, (_, i) => disc(`T${i}`, "Top"));
-
-  it("troca pelo top no arranjo de agora", () => {
-    const s = parseCaixote(null);
-    s.discs[0] = disc("velho");
-    s.discs[50] = disc("guardado");
-    const next = replaceVisible(s, top);
-    expect(next.arrangement).toBe("g4");
-    expect(next.discs.filter(Boolean)).toHaveLength(16);
-    expect(next.discs[0]?.album).toBe("T0");
-    expect(next.discs[50]).toBeNull();
-  });
-
-  it("não pergunta de novo se o top já está lá, em qualquer ordem", () => {
-    const s = replaceVisible(parseCaixote(null), top);
-    expect(alreadyHas(s, top)).toBe(true);
-    s.discs = swapDiscs(s.discs, 0, 15);
-    expect(alreadyHas(s, top)).toBe(true);
-    s.discs[3] = disc("outro");
-    expect(alreadyHas(s, top)).toBe(false);
-  });
-});
-
-it("monta o top do período para a aba Caixote", () => {
-  const seed = caixoteSeed("LuauLP", "1month", "Últimos 30 dias", [
-    { name: "LUX", artist: "ROSALÍA", imageUrl: LASTFM },
-    { name: "", artist: "sem nome", imageUrl: null },
-  ]);
-  expect(seed.key).toBe("luaulp|1month");
-  expect(seed.discs).toEqual([{ album: "LUX", artist: "ROSALÍA", image: { kind: "url", url: LASTFM } }]);
 });

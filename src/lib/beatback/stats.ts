@@ -7,12 +7,6 @@ export type ArtistCount = {
   playcount: number;
 };
 
-export type AlbumCount = {
-  name: string;
-  artist: string;
-  playcount: number;
-};
-
 /** Chave normalizada para comparar nomes de artistas. */
 export function artistKey(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, " ");

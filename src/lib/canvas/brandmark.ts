@@ -1,53 +1,10 @@
 // Logo "sulco" desenhado direto no canvas (para assinar as imagens geradas).
-// Mesmos desenhos de brand/logo-2026-11/ (src/lib/brand-symbol.ts): o símbolo sozinho
-// (simbolo.svg) e o logo completo (lockup-currentcolor.svg), com o "s" do mesmo tamanho e
+// Mesmo desenho de brand/logo-2026-11/ (src/lib/brand-symbol.ts): o logo completo
+// (lockup-currentcolor.svg), com o "s" do mesmo tamanho e
 // na mesma linha de base de "ulco". Desenhar os contornos em vez de carregar o arquivo deixa
 // o logo nítido em qualquer tamanho e não depende de download nem da fonte.
 
-import {
-  LOCKUP,
-  LOCKUP_SVG,
-  SYMBOL_AMBER,
-  SYMBOL_CENTER,
-  SYMBOL_DARK,
-  SYMBOL_HOLE_RADIUS,
-  SYMBOL_MINI_BELOW_PX,
-  SYMBOL_RADIUS,
-  SYMBOL_RING_RADIUS,
-  SYMBOL_S_PATH,
-} from "@/lib/brand-symbol";
-
-/**
- * Desenha o símbolo com o disco de diâmetro `diameter` e o canto superior do disco em (x, y).
- * Abaixo de 32 px (já contando a escala do canvas) sai a versão mini, sem o furo central.
- */
-export function drawSymbol(ctx: CanvasRenderingContext2D, x: number, y: number, diameter: number) {
-  const s = diameter / (SYMBOL_RADIUS * 2);
-  const realPx = diameter * ctx.getTransform().a;
-  ctx.save();
-  // A caixa do SVG tem 200 de lado e o disco começa em 4 (100 - 96).
-  ctx.translate(x - (SYMBOL_CENTER - SYMBOL_RADIUS) * s, y - (SYMBOL_CENTER - SYMBOL_RADIUS) * s);
-  ctx.scale(s, s);
-
-  ctx.fillStyle = SYMBOL_AMBER;
-  ctx.beginPath();
-  ctx.arc(SYMBOL_CENTER, SYMBOL_CENTER, SYMBOL_RADIUS, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = SYMBOL_DARK;
-  ctx.fill(new Path2D(SYMBOL_S_PATH));
-
-  if (realPx >= SYMBOL_MINI_BELOW_PX) {
-    ctx.beginPath();
-    ctx.arc(SYMBOL_CENTER, SYMBOL_CENTER, SYMBOL_RING_RADIUS, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = SYMBOL_AMBER;
-    ctx.beginPath();
-    ctx.arc(SYMBOL_CENTER, SYMBOL_CENTER, SYMBOL_HOLE_RADIUS, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-}
+import { LOCKUP, LOCKUP_SVG, SYMBOL_AMBER, SYMBOL_DARK, SYMBOL_MINI_BELOW_PX } from "@/lib/brand-symbol";
 
 /** Largura total do logo (disco + "ulco") para um "ulco" de `fontPx`. */
 export function wordmarkWidth(_ctx: CanvasRenderingContext2D, fontPx: number): number {
