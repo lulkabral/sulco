@@ -18,6 +18,7 @@ import {
   FORMAT_IDS,
   GAPS,
   caixoteLayout,
+  usedRows,
   capacity,
   effectiveLegend,
   type CaixoteCell,
@@ -47,6 +48,10 @@ import {
 import { CAIXOTE_PALETTE_IDS, IMAGE_BLURS, IMAGE_DIMS, imageTheme, paletteTheme } from "@/lib/caixote/theme";
 import { AddDialog, type AddTab } from "./AddDialog";
 import { btnMain, btnQuiet, OptionGroup, Toast } from "./parts";
+
+/** Abas dos ajustes da imagem: uma por vez, para não empilhar tudo. */
+const SETTING_TABS = ["grid", "text", "background"] as const;
+type SettingTab = (typeof SETTING_TABS)[number];
 
 const subscribeNever = () => () => {};
 const UNDO_MAX = 30;
@@ -162,6 +167,7 @@ function Workbench() {
   const [hover, setHover] = useState<number | null>(null);
   const [cursor, setCursor] = useState<number | null>(null);
   const [dialog, setDialog] = useState<{ tab: AddTab; target: number; replace: boolean } | null>(null);
+  const [settingTab, setSettingTab] = useState<SettingTab>("grid");
   const [toast, setToast] = useState<string | null>(
     start.applied !== null ? c.imported(start.applied) : null,
   );
@@ -191,6 +197,16 @@ function Workbench() {
     [state.arrangement, state.format, state.legend, state.gap, state.title],
   );
   const visible = state.discs.slice(0, cap);
+  // O arquivo baixado corta as fileiras vazias do fim (um top 15 num 5×5 sai com 3 fileiras).
+  const exportRows = usedRows(state.arrangement, visible);
+  const exportLayout = caixoteLayout({
+    arrangement: state.arrangement,
+    format: state.format,
+    legend: state.legend,
+    gap: state.gap,
+    hasTitle: state.title.trim() !== "",
+    rows: exportRows,
+  });
   const filled = visible.filter(Boolean).length;
   const outside = state.discs.slice(cap).filter(Boolean).length;
   const inCaixote = useMemo(
@@ -303,9 +319,9 @@ function Workbench() {
     const el = preview.current;
     if (!fontsReady || !el) return;
     exportCanvas.current ??= document.createElement("canvas");
-    renderCaixote(exportCanvas.current, { ...scene, fonts: fontsFor(el) }, EXPORT_SCALE);
+    renderCaixote(exportCanvas.current, { ...scene, layout: exportLayout, fonts: fontsFor(el) }, EXPORT_SCALE);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fontsReady, state, images, layout]);
+  }, [fontsReady, state, images]);
 
   // --- mudanças nos discos (com Desfazer) ---
   const pushHistory = () => {
@@ -496,6 +512,8 @@ function Workbench() {
   };
 
   const shownLegend = effectiveLegend(state.legend, state.arrangement);
+  const btnText =
+    "min-h-9 rounded-full px-3 text-sm font-bold text-stage-soft transition-colors duration-200 hover:text-stage-ink focus-visible:outline-2 focus-visible:outline-stage-ink disabled:opacity-40 disabled:hover:text-stage-soft";
   const selDisc = selected !== null ? state.discs[selected] : null;
   // Sem capa: o disco veio sem imagem ou ela não carregou.
   const selNoCover = !!selDisc && (!selDisc.image || images.get(imageKey(selDisc.image)) === null);
@@ -569,6 +587,13 @@ function Workbench() {
             />
           </div>
 
+          <ExportButtons
+            canvasRef={exportCanvas}
+            filename={`caixote-${state.arrangement}.png`}
+            shareTitle={c.shareTitle}
+            disabled={!fontsReady || filled === 0}
+          />
+
           <p id="caixote-hint" aria-live="polite" className="min-h-5 text-center text-sm text-stage-soft">
             {selected !== null ? c.hintMove : c.hintIdle}
           </p>
@@ -613,161 +638,177 @@ function Workbench() {
               </button>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <button type="button" className={btnQuiet} onClick={() => openAdd(firstEmpty(state.discs, cap))}>
-                + {c.addSearch}
-              </button>
-              <button type="button" className={btnQuiet} onClick={() => openAdd(firstEmpty(state.discs, cap), false, "lastfm")}>
-                {c.addLastfm}
-              </button>
-              <button type="button" className={btnQuiet} onClick={() => openAdd(firstEmpty(state.discs, cap), false, "upload")}>
-                {c.addUpload}
-              </button>
-            </div>
+            <button type="button" className={btnQuiet + " w-full"} onClick={() => openAdd(firstEmpty(state.discs, cap))}>
+              <span aria-hidden className="text-lg leading-none">+</span> {c.addDiscs}
+            </button>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-stage-soft">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm text-stage-soft">
             <span>
               <b className="text-stage-ink">{c.count(filled, cap)}</b>
               {outside > 0 && <> · {c.outside(outside)}</>}
             </span>
-            <span className="flex gap-2">
-              <button type="button" className={btnQuiet} disabled={undoCount === 0} onClick={undo}>
+            <span className="flex gap-1">
+              <button type="button" className={btnText} disabled={undoCount === 0} onClick={undo}>
                 {c.undo}
               </button>
-              <button type="button" className={btnQuiet} disabled={state.discs.every((d) => !d)} onClick={clearAll}>
+              <button type="button" className={btnText} disabled={state.discs.every((d) => !d)} onClick={clearAll}>
                 {c.clear}
               </button>
             </span>
           </div>
         </div>
 
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="caixote-title" className="text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">
-              {c.titleLabel}
-            </label>
-            <input
-              id="caixote-title"
-              value={state.title}
-              maxLength={TITLE_MAX}
-              placeholder={c.titlePlaceholder}
-              onChange={(e) => patch({ title: e.target.value.slice(0, TITLE_MAX) })}
-              className="min-h-12 w-full rounded-2xl border border-stage-line bg-stage-card px-4 text-base text-stage-ink placeholder:text-stage-faint focus-visible:border-stage-ink focus-visible:outline-none"
-            />
+        <div className="flex flex-col gap-5">
+          <div role="tablist" aria-label={c.settings} className="flex gap-1 rounded-full bg-stage-card p-1 ring-1 ring-stage-line">
+            {SETTING_TABS.map((id) => (
+              <button
+                key={id}
+                id={`caixote-tab-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={settingTab === id}
+                aria-controls="caixote-settings"
+                onClick={() => setSettingTab(id)}
+                className={
+                  "min-h-10 flex-1 rounded-full px-2 text-sm font-bold transition-colors duration-200 ease-smooth focus-visible:outline-2 focus-visible:outline-stage-ink " +
+                  (settingTab === id ? "bg-stage-ink text-stage" : "text-stage-soft hover:text-stage-ink")
+                }
+              >
+                {c.settingTabs[id]}
+              </button>
+            ))}
           </div>
 
-          <OptionGroup
-            label={c.arrangement}
-            value={state.arrangement}
-            onChange={(arrangement) => {
-              setSelected(null);
-              patch({ arrangement });
-            }}
-            options={ARRANGEMENT_IDS.map((id) => ({ id, label: c.arrangements[id] ?? id }))}
-          />
-          <OptionGroup
-            label={c.format}
-            value={state.format}
-            onChange={(format) => patch({ format })}
-            options={FORMAT_IDS.map((id) => ({ id, label: c.formats[id] ?? id }))}
-          />
-          <OptionGroup<LegendMode>
-            label={c.legend}
-            value={state.legend}
-            onChange={(legend) => patch({ legend })}
-            options={(["side", "below", "none"] as const).map((id) => ({ id, label: c.legends[id] }))}
-            note={state.legend === "side" && shownLegend !== "side" ? c.legendMovedBelow : undefined}
-          />
-          <OptionGroup<GapId>
-            label={c.gap}
-            value={state.gap}
-            onChange={(gap) => patch({ gap })}
-            options={(["none", "thin", "wide"] as const).map((id) => ({ id, label: c.gaps[id] }))}
-          />
-
-          <fieldset>
-            <legend className="mb-2.5 text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">{c.background}</legend>
-            <div className="grid grid-cols-6 justify-items-center sm:flex sm:flex-wrap">
-              {CAIXOTE_PALETTE_IDS.map((id) => {
-                const th = paletteTheme(id);
-                return (
-                  <Swatch
-                    key={id}
-                    label={id === "preto" ? c.black : t.recap.palettes[id] ?? id}
-                    active={state.background.kind === "palette" && state.background.paletteId === id}
-                    onClick={() => patch({ background: { kind: "palette", paletteId: id } })}
-                    background={`linear-gradient(135deg, ${th.background} 50%, ${th.accent} 50%)`}
+          <div id="caixote-settings" role="tabpanel" aria-labelledby={`caixote-tab-${settingTab}`} className="flex flex-col gap-6">
+            {settingTab === "grid" && (
+              <>
+                <OptionGroup
+                  label={c.arrangement}
+                  value={state.arrangement}
+                  onChange={(arrangement) => {
+                    setSelected(null);
+                    patch({ arrangement });
+                  }}
+                  options={ARRANGEMENT_IDS.map((id) => ({ id, label: c.arrangements[id] ?? id }))}
+                />
+                <OptionGroup
+                  label={c.format}
+                  value={state.format}
+                  onChange={(format) => patch({ format })}
+                  options={FORMAT_IDS.map((id) => ({ id, label: c.formats[id] ?? id }))}
+                />
+                <OptionGroup<GapId>
+                  label={c.gap}
+                  value={state.gap}
+                  onChange={(gap) => patch({ gap })}
+                  options={(["none", "thin", "wide"] as const).map((id) => ({ id, label: c.gaps[id] }))}
+                />
+              </>
+            )}
+            {settingTab === "text" && (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="caixote-title" className="text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">
+                    {c.titleLabel}
+                  </label>
+                  <input
+                    id="caixote-title"
+                    value={state.title}
+                    maxLength={TITLE_MAX}
+                    placeholder={c.titlePlaceholder}
+                    onChange={(e) => patch({ title: e.target.value.slice(0, TITLE_MAX) })}
+                    className="min-h-12 w-full rounded-2xl border border-stage-line bg-stage-card px-4 text-base text-stage-ink placeholder:text-stage-faint focus-visible:border-stage-ink focus-visible:outline-none"
                   />
-                );
-              })}
-              <Swatch
-                label={c.yourImage}
-                active={state.background.kind === "image"}
-                onClick={() => {
-                  if (state.backgroundImageId) {
-                    const prev = state.background.kind === "image" ? state.background : null;
-                    patch({ background: { kind: "image", dim: prev?.dim ?? 0.5, blur: prev?.blur ?? 0 } });
-                  } else bgInput.current?.click();
-                }}
-                background={
-                  bgPreview
-                    ? `center / cover url(${bgPreview})`
-                    : "repeating-linear-gradient(45deg, var(--color-stage-line) 0 4px, transparent 4px 9px)"
-                }
-              />
-            </div>
-            <input
-              ref={bgInput}
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              tabIndex={-1}
-              aria-hidden
-              onChange={(e) => {
-                void pickBackground(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-          </fieldset>
+                </div>
 
-          {state.background.kind === "image" && (
-            <div className="flex flex-col gap-5 rounded-2xl bg-stage-card p-4 ring-1 ring-stage-line">
-              <OptionGroup
-                label={c.dim}
-                value={state.background.dim}
-                onChange={(dim) => state.background.kind === "image" && patch({ background: { ...state.background, dim } })}
-                options={IMAGE_DIMS.map((id, k) => ({ id, label: c.dims[k] }))}
-              />
-              <OptionGroup
-                label={c.blur}
-                value={state.background.blur}
-                onChange={(blur) => state.background.kind === "image" && patch({ background: { ...state.background, blur } })}
-                options={IMAGE_BLURS.map((id, k) => ({ id, label: c.blurs[k] }))}
-              />
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className={btnQuiet} onClick={() => bgInput.current?.click()}>
-                  {c.changeImage}
-                </button>
-                <button
-                  type="button"
-                  className={btnQuiet}
-                  onClick={() => patch({ backgroundImageId: null, background: DEFAULT_STATE.background })}
-                >
-                  {c.removeImage}
-                </button>
-              </div>
-              <p className="text-xs text-stage-soft">{c.imageNote}</p>
-            </div>
-          )}
+                <OptionGroup<LegendMode>
+                  label={c.legend}
+                  value={state.legend}
+                  onChange={(legend) => patch({ legend })}
+                  options={(["side", "below", "none"] as const).map((id) => ({ id, label: c.legends[id] }))}
+                  note={state.legend === "side" && shownLegend !== "side" ? c.legendMovedBelow : undefined}
+                />
+              </>
+            )}
+            {settingTab === "background" && (
+              <>
+                <fieldset>
+                  <legend className="sr-only">{c.background}</legend>
+                  <div className="grid grid-cols-6 justify-items-center sm:flex sm:flex-wrap">
+                    {CAIXOTE_PALETTE_IDS.map((id) => {
+                      const th = paletteTheme(id);
+                      return (
+                        <Swatch
+                          key={id}
+                          label={id === "preto" ? c.black : t.recap.palettes[id] ?? id}
+                          active={state.background.kind === "palette" && state.background.paletteId === id}
+                          onClick={() => patch({ background: { kind: "palette", paletteId: id } })}
+                          background={`linear-gradient(135deg, ${th.background} 50%, ${th.accent} 50%)`}
+                        />
+                      );
+                    })}
+                    <Swatch
+                      label={c.yourImage}
+                      active={state.background.kind === "image"}
+                      onClick={() => {
+                        if (state.backgroundImageId) {
+                          const prev = state.background.kind === "image" ? state.background : null;
+                          patch({ background: { kind: "image", dim: prev?.dim ?? 0.5, blur: prev?.blur ?? 0 } });
+                        } else bgInput.current?.click();
+                      }}
+                      background={
+                        bgPreview
+                          ? `center / cover url(${bgPreview})`
+                          : "repeating-linear-gradient(45deg, var(--color-stage-line) 0 4px, transparent 4px 9px)"
+                      }
+                    />
+                  </div>
+                  <input
+                    ref={bgInput}
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    tabIndex={-1}
+                    aria-hidden
+                    onChange={(e) => {
+                      void pickBackground(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </fieldset>
 
-          <div className="border-t border-stage-line pt-5">
-            <ExportButtons
-              canvasRef={exportCanvas}
-              filename={`caixote-${state.arrangement}.png`}
-              shareTitle={c.shareTitle}
-              disabled={!fontsReady || filled === 0}
-            />
+                {state.background.kind === "image" && (
+                  <div className="flex flex-col gap-5 rounded-2xl bg-stage-card p-4 ring-1 ring-stage-line">
+                    <OptionGroup
+                      label={c.dim}
+                      value={state.background.dim}
+                      onChange={(dim) => state.background.kind === "image" && patch({ background: { ...state.background, dim } })}
+                      options={IMAGE_DIMS.map((id, k) => ({ id, label: c.dims[k] }))}
+                    />
+                    <OptionGroup
+                      label={c.blur}
+                      value={state.background.blur}
+                      onChange={(blur) => state.background.kind === "image" && patch({ background: { ...state.background, blur } })}
+                      options={IMAGE_BLURS.map((id, k) => ({ id, label: c.blurs[k] }))}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className={btnQuiet} onClick={() => bgInput.current?.click()}>
+                        {c.changeImage}
+                      </button>
+                      <button
+                        type="button"
+                        className={btnQuiet}
+                        onClick={() => patch({ backgroundImageId: null, background: DEFAULT_STATE.background })}
+                      >
+                        {c.removeImage}
+                      </button>
+                    </div>
+                    <p className="text-xs text-stage-soft">{c.imageNote}</p>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </div>
       </div>

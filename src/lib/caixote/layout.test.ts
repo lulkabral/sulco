@@ -7,6 +7,7 @@ import {
   MAX_DISCS,
   belowColumns,
   caixoteLayout,
+  usedRows,
   capacity,
   effectiveLegend,
   fitGridWidth,
@@ -61,25 +62,25 @@ describe("effectiveLegend e belowColumns", () => {
 
 describe("caixoteLayout", () => {
   it.each(all.map((o) => [`${o.arrangement} ${o.format} ${o.legend} ${o.gap} título:${o.hasTitle}`, o] as const))(
-    "%s: capas dentro do espaço, sem se encostar no título, na lista nem no rodapé",
+    "%s: capas dentro do espaço, sem se encostar no título, na lista nem na margem de baixo",
     (_, o) => {
       const l = caixoteLayout(o);
       expect(l.cells).toHaveLength(capacity(o.arrangement));
-      const footerTop = l.footer.baseline - l.footer.size;
+      const footerTop = l.contentBottom;
       const contentTop = l.title ? l.title.baseline : l.margin;
       for (const c of l.cells) {
         expect(c.size).toBeGreaterThan(20);
         expect(c.x).toBeGreaterThanOrEqual(l.margin - 1e-6);
         expect(c.x + c.size).toBeLessThanOrEqual(l.width - l.margin + 1e-6);
         expect(c.y).toBeGreaterThanOrEqual(contentTop - 1e-6);
-        expect(c.y + c.size).toBeLessThan(footerTop);
+        expect(c.y + c.size).toBeLessThanOrEqual(footerTop + 1e-6);
       }
       if (l.legend) {
         expect(l.legend.lines).toHaveLength(capacity(o.arrangement));
         const right = Math.max(...l.cells.map((c) => c.x + c.size));
         const bottom = Math.max(...l.cells.map((c) => c.y + c.size));
         for (const line of l.legend.lines) {
-          expect(line.y).toBeLessThan(footerTop);
+          expect(line.y).toBeLessThanOrEqual(footerTop + 1e-6);
           expect(line.maxWidth).toBeGreaterThan(40);
           expect(line.textX + line.maxWidth).toBeLessThanOrEqual(l.width - l.margin + 1e-6);
           if (l.legendMode === "side") expect(line.x).toBeGreaterThan(right);
@@ -130,8 +131,9 @@ describe("caixoteLayout", () => {
         ...l.cells.map((c) => c.y + c.size),
         ...(l.legend?.lines.map((line) => line.y) ?? []),
       );
-      // Do fim do conteúdo até o rodapé: só o respiro do rodapé (46 px), nada além.
-      expect(l.footer.baseline - bottom).toBeLessThan(80);
+      // Do fim do conteúdo até a borda: só a margem, nada além (sem rodapé).
+      // (a última linha da lista é medida pela base das letras, uns px acima do fim do bloco)
+      expect(l.height - bottom).toBeLessThanOrEqual(l.margin + 12);
       // As capas ficam do tamanho que teriam sem limite de altura.
       const free = caixoteLayout({ ...o, format: "portrait" });
       expect(l.cells[0].size).toBeGreaterThanOrEqual(free.cells[0].size - 1e-6);
@@ -149,5 +151,35 @@ describe("caixoteLayout", () => {
   it("só dois formatos: o Ajustado (\"Quadrado\" na tela) e o Retrato 4:5", () => {
     expect(FORMAT_IDS).toEqual(["fit", "portrait"]);
     expect(caixoteLayout({ ...base, format: "portrait" }).height).toBe(1350);
+  });
+});
+
+describe("usedRows e fileiras cortadas no arquivo", () => {
+  const discs = (n: number, total = 25) => Array.from({ length: total }, (_, i) => (i < n ? { album: "x" } : null));
+
+  it("conta até a última fileira com disco", () => {
+    expect(usedRows("g5", discs(15))).toBe(3);
+    expect(usedRows("g5", discs(16))).toBe(4);
+    expect(usedRows("g5", discs(25))).toBe(5);
+    expect(usedRows("g3", discs(1, 9))).toBe(1);
+    // Degraus 25: 3 + 4 + 5 = 12, o 13º já está na 4ª fileira.
+    expect(usedRows("d25", discs(13))).toBe(4);
+  });
+
+  it("buraco no meio não corta; caixote vazio fica inteiro", () => {
+    const d = discs(0);
+    d[22] = { album: "x" };
+    expect(usedRows("g5", d)).toBe(5);
+    expect(usedRows("g5", discs(0))).toBe(5);
+  });
+
+  it("um top 15 num 5×5 sai com 15 capas, 15 linhas e mais baixo", () => {
+    const o = { arrangement: "g5", format: "fit", legend: "side", gap: "thin", hasTitle: false } as const;
+    const full = caixoteLayout(o);
+    const cut = caixoteLayout({ ...o, rows: 3 });
+    expect(cut.cells).toHaveLength(15);
+    expect(cut.legend?.lines).toHaveLength(15);
+    expect(cut.height).toBeLessThan(full.height);
+    for (const c of cut.cells) expect(c.y + c.size).toBeLessThanOrEqual(cut.contentBottom);
   });
 });

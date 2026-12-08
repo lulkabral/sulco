@@ -2,7 +2,6 @@
 // Roda só no navegador (a imagem é gerada no aparelho da pessoa).
 
 import { truncateText, wrapText } from "@/lib/canvas/text";
-import { SITE_HOST } from "@/lib/site";
 import type { CaixoteCell, CaixoteLayout } from "./layout";
 import { averageLuminance, type CaixoteBackground, type CaixoteTheme } from "./theme";
 
@@ -22,7 +21,12 @@ export type CaixoteScene = {
   fonts: { sans: string; mono: string };
 };
 
-/** Marcas só da tela (nunca no arquivo): espaço escolhido, espaço sob o mouse e o "+" nos vazios. */
+/**
+ * Marcas só da tela (nunca no arquivo): espaço escolhido, espaço sob o mouse e os espaços vazios
+ * (quadrado apagado com "+" e a linha "—" na lista). Sem `emptyMarks`, como no arquivo baixado, o
+ * espaço vazio fica só com o fundo e o número dele não aparece na lista: um top 15 num 5×5 sai
+ * como um top 15.
+ */
 export type CaixoteUi = { selected?: number; hover?: number; emptyMarks?: boolean };
 
 type Ctx = CanvasRenderingContext2D;
@@ -71,8 +75,7 @@ export function drawCaixote(ctx: Ctx, scene: CaixoteScene, ui: CaixoteUi = {}): 
     drawCell(ctx, cell, disc, scene.covers[cell.index], scene, ui);
   }
 
-  if (l.legend) drawLegend(ctx, scene);
-  drawFooter(ctx, scene);
+  if (l.legend) drawLegend(ctx, scene, ui.emptyMarks === true);
 }
 
 /** Cantos arredondados para pixel inteiro: capas lado a lado sem fresta nem sobreposição. */
@@ -98,7 +101,7 @@ function drawCell(
     const sx = (cover.naturalWidth - side) / 2;
     const sy = (cover.naturalHeight - side) / 2;
     ctx.drawImage(cover, sx, sy, side, side, r.x, r.y, r.w, r.h);
-  } else {
+  } else if (disc || ui.emptyMarks) {
     ctx.fillStyle = t.empty;
     ctx.fillRect(r.x, r.y, r.w, r.h);
     if (disc && cover === null) drawNoCover(ctx, r, disc, scene);
@@ -168,17 +171,18 @@ function drawPlus(ctx: Ctx, r: { x: number; y: number; w: number; h: number }, c
 }
 
 /** Número (DM Mono, na cor de destaque), disco em negrito e o artista mais claro, se couber. */
-function drawLegend(ctx: Ctx, scene: CaixoteScene) {
+function drawLegend(ctx: Ctx, scene: CaixoteScene, showEmpty: boolean) {
   const { layout: l, theme: t, fonts } = scene;
   if (!l.legend) return;
   const size = l.legend.fontSize;
   const measure = (s: string) => ctx.measureText(s).width;
   for (const line of l.legend.lines) {
+    const disc = scene.discs[line.index];
+    if (!disc && !showEmpty) continue;
     ctx.font = `500 ${size * 0.86}px ${fonts.mono}`;
     ctx.fillStyle = t.accent;
     ctx.fillText(String(line.index + 1).padStart(2, "0"), line.x, line.y);
 
-    const disc = scene.discs[line.index];
     if (!disc) {
       ctx.font = `500 ${size}px ${fonts.sans}`;
       ctx.fillStyle = t.empty;
@@ -198,18 +202,6 @@ function drawLegend(ctx: Ctx, scene: CaixoteScene) {
       ctx.fillText(truncateText(disc.artist, room, measure), line.textX + used, line.y);
     }
   }
-}
-
-/** Só o endereço do site, discreto, no canto de baixo à direita (sem o logo: o caixote é da pessoa). */
-function drawFooter(ctx: Ctx, scene: CaixoteScene) {
-  const { layout: l, theme: t, fonts } = scene;
-  const f = l.footer;
-  ctx.save();
-  ctx.font = `500 ${Math.round(f.size * 0.68)}px ${fonts.mono}`;
-  ctx.fillStyle = t.soft;
-  ctx.textAlign = "right";
-  ctx.fillText(SITE_HOST, f.right, f.baseline);
-  ctx.restore();
 }
 
 /** Desfoque por redução (desenha pequeno e amplia): funciona também onde `ctx.filter` não existe. */

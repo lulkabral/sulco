@@ -47,6 +47,11 @@ export type CaixoteLayoutOptions = {
   legend: LegendMode;
   gap: GapId;
   hasTitle: boolean;
+  /**
+   * Quantas fileiras do arranjo entram (as primeiras). O arquivo baixado usa só até a última
+   * fileira com disco (`usedRows`), para um top 15 num 5×5 sair com 3 fileiras. Sem isso, todas.
+   */
+  rows?: number;
 };
 
 export type CaixoteCell = { index: number; x: number; y: number; size: number };
@@ -63,11 +68,27 @@ export type CaixoteLayout = {
   /** A lista que vale de fato ("side" pode virar "below"). */
   legendMode: LegendMode;
   legend: { fontSize: number; lines: LegendLine[] } | null;
-  footer: { x: number; right: number; baseline: number; size: number };
+  /** Onde o conteúdo pode ir até (a margem de baixo). Sem rodapé: a imagem é só da pessoa. */
+  contentBottom: number;
 };
 
 export function capacity(arrangement: ArrangementId): number {
   return ARRANGEMENTS[arrangement].reduce((sum, n) => sum + n, 0);
+}
+
+/**
+ * Fileiras até a última com algum disco (pelo menos 1). Caixote vazio usa todas, para a imagem
+ * não encolher a nada.
+ */
+export function usedRows(arrangement: ArrangementId, discs: readonly unknown[]): number {
+  const rows = ARRANGEMENTS[arrangement];
+  let last = -1;
+  let start = 0;
+  rows.forEach((c, r) => {
+    for (let k = start; k < start + c; k++) if (discs[k]) last = r;
+    start += c;
+  });
+  return last < 0 ? rows.length : last + 1;
 }
 
 /** Lista ao lado só cabe com até 25 discos; com mais, vai para baixo. */
@@ -104,8 +125,6 @@ export function gridHeight(rows: readonly number[], gap: number, width: number):
 const MARGIN = 56;
 const TITLE_SIZE = 46;
 const TITLE_BLOCK = 78;
-const FOOTER_SIZE = 24;
-const FOOTER_BLOCK = 46;
 const SIDE_GUTTER = 36;
 const BELOW_GUTTER = 28;
 /** Espaço a mais entre grupos (uma fileira de capas) na lista ao lado, em linhas. */
@@ -119,11 +138,10 @@ const FIT_PROBE_HEIGHT = 100_000;
 export function caixoteLayout(o: CaixoteLayoutOptions): CaixoteLayout {
   const { width, height } = FORMATS[o.format];
   if (height !== null) return layoutIn(o, width, height).layout;
-  // Ajustado: mede com altura de sobra e corta a imagem logo depois do rodapé.
+  // Ajustado: mede com altura de sobra e corta a imagem logo depois do conteúdo, com a margem.
   const { blockH } = layoutIn(o, width, FIT_PROBE_HEIGHT);
   const areaTop = MARGIN + (o.hasTitle ? TITLE_BLOCK : 0);
-  // Mesma conta do rodapé em layoutIn: footerBaseline = altura - MARGIN - 14.
-  const fitted = Math.ceil(areaTop + blockH + FOOTER_BLOCK + 14 + MARGIN);
+  const fitted = Math.ceil(areaTop + blockH + MARGIN);
   return layoutIn(o, width, fitted).layout;
 }
 
@@ -131,19 +149,20 @@ function layoutIn(o: CaixoteLayoutOptions, width: number, height: number): { lay
   const margin = MARGIN;
   const top = MARGIN;
   const bottom = MARGIN;
-  const rows = ARRANGEMENTS[o.arrangement];
-  const count = capacity(o.arrangement);
+  const all = ARRANGEMENTS[o.arrangement];
+  const rows = o.rows ? all.slice(0, Math.max(1, Math.min(all.length, o.rows))) : all;
+  const count = rows.reduce((sum, n) => sum + n, 0);
   const gap = GAPS[o.gap];
   const legendMode = effectiveLegend(o.legend, o.arrangement);
 
   const title = o.hasTitle
     ? { x: margin, baseline: top + TITLE_SIZE, size: TITLE_SIZE, maxWidth: width - margin * 2 }
     : null;
-  const footerBaseline = height - bottom - 14;
+  const contentBottom = height - bottom;
   const areaX = margin;
   const areaY = top + (title ? TITLE_BLOCK : 0);
   const areaW = width - margin * 2;
-  const areaH = footerBaseline - FOOTER_BLOCK - areaY;
+  const areaH = contentBottom - areaY;
 
   let gridW: number;
   let gridX: number;
@@ -237,7 +256,7 @@ function layoutIn(o: CaixoteLayoutOptions, width: number, height: number): { lay
     cells,
     legendMode,
     legend,
-    footer: { x: margin, right: width - margin, baseline: footerBaseline, size: FOOTER_SIZE },
+    contentBottom,
   };
   return { layout, blockH };
 }
