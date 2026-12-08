@@ -34,7 +34,7 @@ export function Swatch({
         className={
           "rounded-full ring-offset-2 ring-offset-stage-card transition duration-200 ease-smooth motion-safe:group-hover:scale-[1.06] motion-safe:group-active:scale-[0.95] " +
           (compact ? "size-8 lg:size-7 " : "size-8 sm:size-9 ") +
-          (active ? "ring-2 ring-amber" : "ring-1 ring-white/25 group-hover:ring-stage-ink")
+          (active ? "ring-2 ring-stage-ink" : "ring-1 ring-stage-faint/40 group-hover:ring-stage-ink")
         }
         style={{ background }}
       />

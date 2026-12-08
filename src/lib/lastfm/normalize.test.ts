@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  normalizeAlbumSearch,
   countChartItems,
   normalizeAlbumCover,
   normalizeAlbumTrackCount,
   normalizeArtistStats,
+  normalizeArtistUserInfo,
+  normalizeTrackUserInfo,
+  normalizeAlbumUserInfo,
   normalizeTrackCover,
   normalizeChartTracks,
   normalizeTrackDuration,
@@ -12,6 +16,7 @@ import {
   normalizeChart,
   sumChartPlays,
   normalizeScrobblePage,
+  normalizeRecentTracks,
   normalizeRecentTotal,
   getLastfmErrorNumber,
   normalizeTop,
@@ -31,6 +36,7 @@ import topTracksRaw from "./__fixtures__/user-gettoptracks.json";
 import topAlbumsEdgeRaw from "./__fixtures__/user-gettopalbums-edge.json";
 import topAlbumsEmptyRaw from "./__fixtures__/user-gettopalbums-empty.json";
 import notFoundRaw from "./__fixtures__/error-user-not-found.json";
+import albumSearchRaw from "./__fixtures__/album-search.json";
 import recentTotalRaw from "./__fixtures__/user-getrecenttracks-total.json";
 import artistTagsRaw from "./__fixtures__/artist-gettoptags.json";
 import scrobblePageRaw from "./__fixtures__/user-getrecenttracks-page.json";
@@ -244,6 +250,36 @@ describe("normalizeScrobblePage", () => {
   });
 });
 
+describe("normalizeRecentTracks", () => {
+  const tracks = normalizeRecentTracks(scrobblePageRaw, 10);
+
+  it("guarda a faixa tocando agora no topo, sem data", () => {
+    expect(tracks).toHaveLength(5);
+    expect(tracks[0]).toMatchObject({ nowPlaying: true, playedAt: null });
+    expect(tracks.slice(1).every((t) => !t.nowPlaying && (t.playedAt ?? 0) > 0)).toBe(true);
+  });
+
+  it("normaliza cada faixa como os scrobbles", () => {
+    expect(tracks[1]).toEqual({
+      artist: "The Offspring",
+      album: "Americana",
+      name: "Staring at the Sun",
+      url: expect.stringContaining("last.fm/music/The+Offspring"),
+      imageUrl: expect.stringContaining("/300x300/"),
+      playedAt: 1793118557,
+      nowPlaying: false,
+    });
+  });
+
+  it("corta no limite (o Last.fm manda uma a mais quando há uma tocando agora)", () => {
+    expect(normalizeRecentTracks(scrobblePageRaw, 3)).toHaveLength(3);
+  });
+
+  it("resposta estranha vira lista vazia", () => {
+    expect(normalizeRecentTracks({}, 10)).toEqual([]);
+  });
+});
+
 describe("normalizeChart", () => {
   it("artistas do gráfico: mesmo formato dos tops", () => {
     const items = normalizeChart("artists", weeklyArtistsRaw, 50);
@@ -401,6 +437,88 @@ describe("normalizeAlbumTrackCount", () => {
   });
 });
 
+describe("normalizeArtistUserInfo", () => {
+  it("lê os plays da pessoa, o alcance, as tags e os parecidos", () => {
+    const raw = {
+      artist: {
+        name: "Ayra Starr",
+        stats: { listeners: "403899", playcount: "8320175", userplaycount: "182" },
+        tags: { tag: [{ name: "rnb" }, { name: "afrobeats" }] },
+        similar: { artist: [{ name: "Tems" }, { name: "" }] },
+      },
+    };
+    expect(normalizeArtistUserInfo(raw)).toEqual({
+      name: "Ayra Starr",
+      userPlays: 182,
+      listeners: 403899,
+      globalPlays: 8320175,
+      tags: ["rnb", "afrobeats"],
+      similar: ["Tems"],
+    });
+  });
+  it("sem userplaycount, plays da pessoa ficam null", () => {
+    expect(normalizeArtistUserInfo({ artist: { name: "X", stats: {} } }).userPlays).toBeNull();
+  });
+});
+
+describe("normalizeAlbumUserInfo", () => {
+  it("lê plays, faixas com duração e capa", () => {
+    const raw = {
+      album: {
+        name: "Raven",
+        artist: "Kelela",
+        userplaycount: 84,
+        listeners: "283261",
+        playcount: "14364466",
+        image: [{ "#text": "https://x/300x300/a.jpg" }],
+        tags: { tag: [{ name: "ambient" }] },
+        tracks: { track: [{ name: "Washed Away", duration: 216 }, { name: "Contact", duration: null }] },
+      },
+    };
+    expect(normalizeAlbumUserInfo(raw)).toEqual({
+      name: "Raven",
+      artist: "Kelela",
+      imageUrl: "https://x/300x300/a.jpg",
+      userPlays: 84,
+      listeners: 283261,
+      globalPlays: 14364466,
+      tags: ["ambient"],
+      tracks: [
+        { name: "Washed Away", durationSec: 216 },
+        { name: "Contact", durationSec: null },
+      ],
+    });
+  });
+  it("disco de uma faixa só vem como objeto", () => {
+    expect(normalizeAlbumUserInfo({ album: { tracks: { track: { name: "Rush", duration: 185 } } } }).tracks).toEqual([
+      { name: "Rush", durationSec: 185 },
+    ]);
+  });
+});
+
+describe("normalizeTrackUserInfo", () => {
+  it("lê os plays da pessoa, o alcance e as tags", () => {
+    const raw = {
+      track: {
+        name: "Rush",
+        artist: { name: "Ayra Starr" },
+        listeners: "203600",
+        playcount: "1943396",
+        userplaycount: "47",
+        toptags: { tag: [{ name: "afrobeats" }] },
+      },
+    };
+    expect(normalizeTrackUserInfo(raw)).toEqual({
+      name: "Rush",
+      artist: "Ayra Starr",
+      userPlays: 47,
+      listeners: 203600,
+      globalPlays: 1943396,
+      tags: ["afrobeats"],
+    });
+  });
+});
+
 describe("normalizeArtistStats", () => {
   it("extrai listeners e playcount numéricos mesmo vindos como texto", () => {
     const raw = { artist: { name: "ROSALÍA", stats: { listeners: "1963711", playcount: "204000000" } } };
@@ -436,3 +554,63 @@ describe("countChartItems", () => {
   });
 });
 
+
+describe("normalizeAlbumSearch", () => {
+  const raw = (albums: Array<{ name: string; artist: string; img?: string }>) => ({
+    results: {
+      albummatches: {
+        album: albums.map((a) => ({
+          name: a.name,
+          artist: a.artist,
+          image: [{ "#text": a.img ?? "", size: "extralarge" }],
+        })),
+      },
+    },
+  });
+
+  it("limpa a busca real de 'lux rosalia' (30 resultados, testado em 07/12/2026)", () => {
+    const result = normalizeAlbumSearch(albumSearchRaw, 12);
+    expect(result.map((r) => `${r.album} | ${r.artist}`)).toEqual([
+      "LUX | ROSALÍA",
+      "LUX (Complete Works) | ROSALÍA",
+    ]);
+    expect(result[0].imageUrl).toMatch(/^https:\/\/lastfm(-img)?\.freetls\.fastly\.net\//);
+  });
+
+  it("junta o mesmo disco com o artista escrito de outro jeito", () => {
+    const result = normalizeAlbumSearch(
+      raw([
+        { name: "Submarine", artist: "The Marías", img: "a.png" },
+        { name: "Submarine", artist: "The Marias", img: "b.png" },
+        { name: "Submarine", artist: "Alex Turner", img: "c.png" },
+      ]),
+      12,
+    );
+    expect(result.map((r) => r.artist)).toEqual(["The Marías", "Alex Turner"]);
+  });
+
+  it("mantém duplas quando não há o disco de um deles sozinho", () => {
+    const result = normalizeAlbumSearch(raw([{ name: "Bookends", artist: "Simon & Garfunkel", img: "a.png" }]), 12);
+    expect(result).toHaveLength(1);
+  });
+
+  it("põe os discos sem capa no fim e respeita o limite", () => {
+    const result = normalizeAlbumSearch(
+      raw([
+        { name: "A", artist: "X" },
+        { name: "B", artist: "Y", img: "b.png" },
+        { name: "C", artist: "Z", img: "c.png" },
+      ]),
+      2,
+    );
+    expect(result.map((r) => r.album)).toEqual(["B", "C"]);
+    expect(normalizeAlbumSearch(raw([{ name: "A", artist: "X" }]), 5)[0].imageUrl).toBeNull();
+  });
+
+  it("aguenta resposta vazia ou estranha", () => {
+    expect(normalizeAlbumSearch({}, 12)).toEqual([]);
+    expect(normalizeAlbumSearch({ results: { albummatches: { album: { name: "Só", artist: "Um" } } } }, 12)).toEqual([
+      { album: "Só", artist: "Um", imageUrl: null },
+    ]);
+  });
+});

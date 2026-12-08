@@ -2,19 +2,27 @@ import type { NextRequest } from "next/server";
 import { isBeatbackLiveNow } from "@/lib/beatback/dates";
 import { BeatbackLoadError, loadBeatback, type JsonFetcher } from "@/lib/beatback/loader";
 import { encodeStreamEvent, type BeatbackStreamEvent } from "@/lib/beatback/stream";
+import { encodePart } from "@/lib/profile-stream";
 import { getDeezerAlbumCover, getDeezerArtistPicture, getDeezerTrackCover } from "@/lib/deezer-client";
 import {
   getAlbumInfo,
   getArtistCover,
+  getAlbumProfile,
+  getAlbumTracks,
+  getArtistFavorites,
+  getArtistProfile,
+  getTrackProfile,
   getArtistStats,
   getArtistTags,
   getChart,
+  getRecentTracks,
   getScrobblePage,
   getTop,
   getTrackInfo,
   getUserInfo,
   isClosedRange,
   isGenreTag,
+  searchAlbums,
 } from "@/lib/lastfm/client";
 import { errorBody, LastfmError } from "@/lib/lastfm/errors";
 import { CACHE_SECONDS, handleRouteError, jsonError, jsonOk } from "@/lib/lastfm/http";
@@ -27,11 +35,14 @@ import {
   validatePage,
   validatePeriod,
   validateRange,
+  validateSearchQuery,
   validateTopType,
   validateTrackName,
   validateUsername,
 } from "@/lib/lastfm/validate";
+import { STANDING_PERIODS, type StandingPeriod } from "@/lib/lastfm/types";
 import { fetchDeezerPreview } from "@/lib/preview/server";
+import { mapWithLimit } from "@/lib/genres";
 
 type EndpointHandler = (params: URLSearchParams, signal: AbortSignal) => Promise<Response>;
 
@@ -153,6 +164,19 @@ async function handleScrobbles(params: URLSearchParams): Promise<Response> {
   }
 }
 
+// GET /api/lastfm/recent?user=USERNAME
+// Últimas faixas ("Tocadas recentemente"), com a que está tocando agora: 1 minuto de cache.
+async function handleRecent(params: URLSearchParams): Promise<Response> {
+  const user = validateUsername(params.get("user"));
+  if (!user.ok) return jsonError("BAD_REQUEST", user.message);
+
+  try {
+    return jsonOk(await getRecentTracks(user.value), CACHE_SECONDS.live, CACHE_SECONDS.live);
+  } catch (err) {
+    return handleRouteError(err);
+  }
+}
+
 // GET /api/lastfm/chart?user=USERNAME&type=artists|albums|tracks&from=TIMESTAMP&to=TIMESTAMP[&limit=200]
 async function handleChart(params: URLSearchParams): Promise<Response> {
   const user = validateUsername(params.get("user"));
@@ -210,6 +234,27 @@ async function handleAlbum(params: URLSearchParams): Promise<Response> {
   }
 }
 
+/** Quantos discos sem capa no Last.fm a busca tenta completar na Deezer (3 por vez). */
+const SEARCH_DEEZER_FILL = 6;
+
+// GET /api/lastfm/album-search?q=TEXTO -> { query, results: [{ album, artist, imageUrl }] }
+// Busca de discos do Caixote. Disco sem capa no Last.fm tenta a capa da Deezer.
+async function handleAlbumSearch(params: URLSearchParams): Promise<Response> {
+  const query = validateSearchQuery(params.get("q"));
+  if (!query.ok) return jsonError("BAD_REQUEST", query.message);
+
+  try {
+    const found = await searchAlbums(query.value);
+    const missing = found.filter((item) => !item.imageUrl).slice(0, SEARCH_DEEZER_FILL);
+    const covers = await mapWithLimit(missing, 3, (item) => getDeezerAlbumCover(item.artist, item.album));
+    const fill = new Map(missing.map((item, i) => [item, covers[i]]));
+    const results = found.map((item) => (fill.get(item) ? { ...item, imageUrl: fill.get(item) ?? null } : item));
+    return jsonOk({ query: query.value, results }, CACHE_SECONDS.day, CACHE_SECONDS.day);
+  } catch (err) {
+    return handleRouteError(err);
+  }
+}
+
 // GET /api/lastfm/artist?name=NOME -> { artist, imageUrl }
 async function handleArtist(params: URLSearchParams): Promise<Response> {
   const artist = validateArtistName(params.get("name"));
@@ -245,6 +290,155 @@ async function handleTrack(params: URLSearchParams): Promise<Response> {
   try {
     const payload = await fetchTrackPayload(artist.value, track.value, params.get("source") === "deezer");
     return jsonOk(payload, payload.imageUrl ? CACHE_SECONDS.month : CACHE_SECONDS.day, CACHE_SECONDS.day);
+  } catch (err) {
+    return handleRouteError(err);
+  }
+}
+
+// GET /api/lastfm/artist-profile?user=USERNAME&artist=NOME[&from=TIMESTAMP&to=TIMESTAMP]
+// Ficha do artista em NDJSON: 1ª linha {part:"profile"} (plays desde sempre, posição em cada
+// período), 2ª linha {part:"favorites"} (músicas e álbuns de sempre), que pode levar mais.
+// from/to (opcionais) são o mês anterior no relógio da pessoa.
+async function handleArtistProfile(params: URLSearchParams): Promise<Response> {
+  const user = validateUsername(params.get("user"));
+  if (!user.ok) return jsonError("BAD_REQUEST", user.message);
+  const artist = validateArtistName(params.get("artist"));
+  if (!artist.ok) return jsonError("BAD_REQUEST", artist.message);
+  let lastMonth: { from: number; to: number } | null = null;
+  if (params.has("from") || params.has("to")) {
+    const range = validateRange(params.get("from"), params.get("to"));
+    if (!range.ok) return jsonError("BAD_REQUEST", range.message);
+    lastMonth = range.value;
+  }
+
+  let result: Awaited<ReturnType<typeof getArtistProfile>>;
+  try {
+    result = await getArtistProfile(user.value, artist.value, lastMonth);
+  } catch (err) {
+    return handleRouteError(err);
+  }
+  // A ficha sai em 2 linhas: a 1ª já pronta, a 2ª (favoritas) quando terminar.
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      controller.enqueue(encoder.encode(encodePart("profile", result.profile)));
+      controller.enqueue(encoder.encode(encodePart("favorites", await result.favorites)));
+      controller.close();
+    },
+  });
+  const seconds = CACHE_SECONDS.short;
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": `public, max-age=${CACHE_SECONDS.browserShort}, s-maxage=${seconds}, stale-while-revalidate=${seconds * 2}`,
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+/** Mês anterior opcional (from/to) das rotas de ficha: null se não veio, ou a mensagem de erro. */
+function optionalLastMonth(params: URLSearchParams): { ok: true; value: { from: number; to: number } | null } | { ok: false; message: string } {
+  if (!params.has("from") && !params.has("to")) return { ok: true, value: null };
+  const range = validateRange(params.get("from"), params.get("to"));
+  return range.ok ? { ok: true, value: range.value } : range;
+}
+
+// GET /api/lastfm/artist-favorites?user=USERNAME&artist=NOME&period=7day|1month|lastMonth|12month|overall[&from&to]
+// Músicas e álbuns do artista que a pessoa mais ouviu no período escolhido na ficha.
+async function handleArtistFavorites(params: URLSearchParams): Promise<Response> {
+  const user = validateUsername(params.get("user"));
+  if (!user.ok) return jsonError("BAD_REQUEST", user.message);
+  const artist = validateArtistName(params.get("artist"));
+  if (!artist.ok) return jsonError("BAD_REQUEST", artist.message);
+  const period = params.get("period");
+  if (!(STANDING_PERIODS as readonly (string | null)[]).includes(period)) {
+    return jsonError("BAD_REQUEST", `period deve ser um de: ${STANDING_PERIODS.join(", ")}.`);
+  }
+  const lastMonth = optionalLastMonth(params);
+  if (!lastMonth.ok) return jsonError("BAD_REQUEST", lastMonth.message);
+
+  try {
+    return jsonOk(
+      await getArtistFavorites(user.value, artist.value, period as StandingPeriod, lastMonth.value),
+      CACHE_SECONDS.short,
+      CACHE_SECONDS.browserShort,
+    );
+  } catch (err) {
+    return handleRouteError(err);
+  }
+}
+
+// GET /api/lastfm/album-profile?user=USERNAME&artist=NOME&album=NOME[&from&to]
+// Ficha do álbum: plays desde sempre, posição em cada período e as faixas com os plays de cada uma.
+async function handleAlbumProfile(params: URLSearchParams): Promise<Response> {
+  const user = validateUsername(params.get("user"));
+  if (!user.ok) return jsonError("BAD_REQUEST", user.message);
+  const artist = validateArtistName(params.get("artist"));
+  if (!artist.ok) return jsonError("BAD_REQUEST", artist.message);
+  const album = validateAlbumName(params.get("album"));
+  if (!album.ok) return jsonError("BAD_REQUEST", album.message);
+  const lastMonth = optionalLastMonth(params);
+  if (!lastMonth.ok) return jsonError("BAD_REQUEST", lastMonth.message);
+
+  try {
+    return jsonOk(
+      await getAlbumProfile(user.value, artist.value, album.value, lastMonth.value),
+      CACHE_SECONDS.short,
+      CACHE_SECONDS.browserShort,
+    );
+  } catch (err) {
+    return handleRouteError(err);
+  }
+}
+
+/** Faixas de um álbum com os plays de um período (a escolha de período da ficha do álbum). */
+async function handleAlbumTracks(params: URLSearchParams): Promise<Response> {
+  const user = validateUsername(params.get("user"));
+  if (!user.ok) return jsonError("BAD_REQUEST", user.message);
+  const artist = validateArtistName(params.get("artist"));
+  if (!artist.ok) return jsonError("BAD_REQUEST", artist.message);
+  const album = validateAlbumName(params.get("album"));
+  if (!album.ok) return jsonError("BAD_REQUEST", album.message);
+  const period = params.get("period");
+  if (!(STANDING_PERIODS as readonly (string | null)[]).includes(period)) {
+    return jsonError("BAD_REQUEST", `period deve ser um de: ${STANDING_PERIODS.join(", ")}.`);
+  }
+  const lastMonth = optionalLastMonth(params);
+  if (!lastMonth.ok) return jsonError("BAD_REQUEST", lastMonth.message);
+
+  try {
+    return jsonOk(
+      await getAlbumTracks(user.value, artist.value, album.value, period as StandingPeriod, lastMonth.value),
+      CACHE_SECONDS.short,
+      CACHE_SECONDS.browserShort,
+    );
+  } catch (err) {
+    return handleRouteError(err);
+  }
+}
+
+// GET /api/lastfm/track-profile?user=USERNAME&artist=NOME&track=NOME[&from=TIMESTAMP&to=TIMESTAMP]
+// Ficha da música: plays desde sempre, posição em cada período e outras do mesmo artista.
+async function handleTrackProfile(params: URLSearchParams): Promise<Response> {
+  const user = validateUsername(params.get("user"));
+  if (!user.ok) return jsonError("BAD_REQUEST", user.message);
+  const artist = validateArtistName(params.get("artist"));
+  if (!artist.ok) return jsonError("BAD_REQUEST", artist.message);
+  const track = validateTrackName(params.get("track"));
+  if (!track.ok) return jsonError("BAD_REQUEST", track.message);
+  let lastMonth: { from: number; to: number } | null = null;
+  if (params.has("from") || params.has("to")) {
+    const range = validateRange(params.get("from"), params.get("to"));
+    if (!range.ok) return jsonError("BAD_REQUEST", range.message);
+    lastMonth = range.value;
+  }
+
+  try {
+    return jsonOk(
+      await getTrackProfile(user.value, artist.value, track.value, lastMonth),
+      CACHE_SECONDS.short,
+      CACHE_SECONDS.browserShort,
+    );
   } catch (err) {
     return handleRouteError(err);
   }
@@ -405,12 +599,19 @@ const HANDLERS: Record<string, EndpointHandler> = {
   user: handleUser,
   top: handleTop,
   scrobbles: handleScrobbles,
+  recent: handleRecent,
   chart: handleChart,
   tags: handleTags,
   tag: handleTag,
   album: handleAlbum,
+  "album-search": handleAlbumSearch,
   artist: handleArtist,
   "artist-stats": handleArtistStats,
+  "artist-profile": handleArtistProfile,
+  "track-profile": handleTrackProfile,
+  "artist-favorites": handleArtistFavorites,
+  "album-profile": handleAlbumProfile,
+  "album-tracks": handleAlbumTracks,
   track: handleTrack,
   beatback: handleBeatback,
 };

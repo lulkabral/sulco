@@ -1,64 +1,97 @@
+import Image from "next/image";
+import type { CSSProperties } from "react";
 import { getI18n } from "@/i18n/server";
 import { formatNumber, yearOf } from "@/lib/format";
+import { thumbUrl } from "@/lib/grid/layout";
 import type { UserInfo } from "@/lib/lastfm/types";
-import { ArrowUpRightIcon } from "./Icons";
 import { Marquee } from "./Marquee";
-import { VinylAvatar } from "./VinylAvatar";
+import { OvImage } from "./overview/parts";
 
 type Props = {
   user: UserInfo;
   /** Capas dos álbuns mais ouvidos (do último ano), para a faixa do topo. */
   covers: string[];
+  /** Artista mais ouvido nos últimos 30 dias (linha embaixo do nome); null esconde a linha. */
+  topArtist?: string | null;
 };
 
 /**
- * Cartão-topo da página do usuário: faixa limpa de capas do ano (retas, sem fita),
- * avatar como selo de um disco de vinil girando, username e etiquetas em mono.
+ * Topo da página do usuário, como a capa de um disco: as capas do ano passam de ponta a ponta,
+ * a foto entra redonda por cima delas, o nome fica grande ao lado e, embaixo, os números
+ * e quem mais tocou nos últimos 30 dias. Sem cartão em volta (decisão do dono, 06/12/2026).
  */
-export async function UserHeader({ user, covers }: Props) {
+export async function UserHeader({ user, covers, topArtist = null }: Props) {
   const { lang, t } = await getI18n();
   const since = yearOf(user.registeredAt);
+  // O nome diminui até caber ao lado da foto (o Last.fm aceita até 15 letras).
+  const chars = Math.max(4, user.username.length);
+  const nameStyle = {
+    "--fit-s": `calc((100vw - 150px) / ${(chars * 0.56).toFixed(2)})`,
+    "--fit-l": `calc((min(100vw, 88rem) - 300px) / ${(chars * 0.56).toFixed(2)})`,
+  } as CSSProperties;
+
   return (
-    <section className="overflow-hidden rounded-[26px] border border-line bg-card shadow-sm">
-      <div className="relative overflow-hidden border-b border-rule bg-stage py-3">
-        {covers.length > 0 ? (
-          <Marquee covers={covers} size={68} seconds={Math.max(48, covers.length * 4.5)} />
-        ) : (
-          <Marquee size={68} seconds={90} />
-        )}
-        <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-linear-to-r from-stage to-transparent" />
-        <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l from-stage to-transparent" />
+    <section className="-mx-4 -mt-4 sm:-mx-6 sm:-mt-6 lg:mx-0 lg:mt-0">
+      <div className="relative overflow-hidden lg:rounded-[22px]">
+        <div className="sm:hidden">
+          <Marquee covers={covers} size={120} seconds={Math.max(56, covers.length * 5)} />
+        </div>
+        <div className="hidden sm:block">
+          <Marquee covers={covers} size={170} seconds={Math.max(64, covers.length * 6)} />
+        </div>
+        {/* Degradê curto que leva das capas até a foto e o nome. */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-11 bg-linear-to-b from-transparent to-room sm:h-16" />
       </div>
 
-      <div className="relative flex flex-wrap items-center gap-4 px-4 pb-4 pt-3 sm:px-6">
-        <div className="-mt-10">
-          <VinylAvatar avatarUrl={user.avatarUrl} username={user.username} />
+      <div className="relative z-10 -mt-[52px] flex items-start gap-3.5 px-4 sm:-mt-[72px] sm:gap-6 sm:px-6 lg:px-8">
+        <div className="relative size-[104px] shrink-0 overflow-hidden rounded-full bg-card-2 shadow-xl shadow-black/40 ring-[5px] ring-room sm:size-[150px]">
+          {user.avatarUrl ? (
+            <Image
+              src={thumbUrl(user.avatarUrl)}
+              alt=""
+              width={150}
+              height={150}
+              loading="eager"
+              className="size-full object-cover"
+            />
+          ) : (
+            <span className="flex size-full items-center justify-center text-4xl font-extrabold uppercase text-soft sm:text-6xl">
+              {user.username.charAt(0)}
+            </span>
+          )}
         </div>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-            <a
-              href={user.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 transition-colors duration-200 ease-smooth hover:text-terra-text"
-            >
-              <span className="truncate">{user.username}</span>
-              <ArrowUpRightIcon className="size-3.5 shrink-0 text-ink-faint" />
-            </a>
+        <div className="min-w-0 flex-1 pt-[58px] sm:pt-[84px]">
+          <h1
+            style={nameStyle}
+            className="truncate text-[min(52px,var(--fit-s))] leading-[0.98] font-extrabold tracking-[-0.05em] text-ink sm:text-[min(80px,var(--fit-l))]"
+          >
+            {user.username}
           </h1>
-          <ul className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-            <li className="rounded-full bg-card-2 px-3 py-1 text-soft">
-              <span className="font-bold text-ink tabular-nums">{formatNumber(user.playcount, lang)}</span>{" "}
+          <p className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1 text-[15px] text-soft sm:text-[17px]">
+            <span>
+              <span className="font-extrabold text-ink tabular-nums">{formatNumber(user.playcount, lang)}</span>{" "}
               {t.units.scrobbles}
-            </li>
-            {since && (
-              <li className="rounded-full border border-line px-3 py-1 text-soft tabular-nums">
-                {t.profile.sinceYear(since)}
-              </li>
-            )}
-          </ul>
+            </span>
+            {since && <span className="tabular-nums">{t.profile.sinceYear(since)}</span>}
+          </p>
         </div>
       </div>
+
+      {topArtist && (
+        <p className="mt-4 flex items-center gap-2.5 px-4 text-[15px] text-soft sm:px-6 sm:text-[17px] lg:px-8">
+          <OvImage
+            image={null}
+            lookup={{ type: "artist", artist: topArtist, name: topArtist }}
+            name={topArtist}
+            size={174}
+            position="center 22%"
+            className="size-[30px] shrink-0 rounded-full"
+          />
+          <span className="min-w-0">
+            {t.profile.topArtistRecent} <strong className="font-extrabold text-ink">{topArtist}</strong>
+          </span>
+        </p>
+      )}
     </section>
   );
 }

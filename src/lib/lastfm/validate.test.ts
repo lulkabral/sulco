@@ -11,6 +11,7 @@ import {
   validatePeriod,
   validateTopType,
   validateUsername,
+  validateSearchQuery,
 } from "./validate";
 
 describe("validateUsername", () => {
@@ -180,3 +181,12 @@ describe("validateChartLimit", () => {
   });
 });
 
+
+describe("validateSearchQuery", () => {
+  it("normaliza espaços e maiúsculas", () => {
+    expect(validateSearchQuery("  LUX   Rosalía ")).toEqual({ ok: true, value: "lux rosalía" });
+  });
+  it.each([null, "", "a", " a ", "x".repeat(81), "lux\u0000"])("recusa %j", (q) => {
+    expect(validateSearchQuery(q).ok).toBe(false);
+  });
+});

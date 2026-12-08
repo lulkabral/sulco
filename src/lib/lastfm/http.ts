@@ -5,6 +5,8 @@ import type { ErrorCode } from "./types";
 
 /** Tempo de cache na CDN (e navegador), em segundos. */
 export const CACHE_SECONDS = {
+  /** Últimas faixas ("Tocadas recentemente"): 1 minuto. */
+  live: 60,
   /** Cache no navegador para dados curtos (evita refazer o mesmo pedido em poucos minutos). */
   browserShort: 300,
   /** user.getInfo e tops por período: 10 minutos (docs/LASTFM.md). */

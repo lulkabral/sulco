@@ -1,14 +1,15 @@
 {
   "legenda": "em evidência este mês",
   "itens": [
-    { "artista": "IZA", "album": "ZAZA" },
-    { "artista": "ROSALÍA", "album": "LUX" },
+    { "artista": "Tinashe", "album": "POPSTAR" },
+    { "artista": "The Marías", "album": "Submarine" },
+    { "artista": "Mariah Carey", "album": "Butterfly" },
     { "artista": "Carly Rae Jepsen", "album": "Emotion" },
     { "artista": "Milo J", "album": "LA VIDA ERA MÁS CORTA" },
     { "artista": "BIA SOULL", "album": "Pornografia Auditiva" },
-    { "artista": "Tinashe", "album": "POPSTAR" },
-    { "artista": "Judeline", "album": "BODHIRIA" },
-    { "artista": "Rusowsky", "album": "DAISY" },
+    { "artista": "IZA", "album": "ZAZA" },
+    { "artista": "Madonna", "album": "Confessions II" },
+    { "artista": "Katy da Voz e as Abusadas", "album": "Para Sempre Atormentadas Y Remixadas" },
     { "artista": "Angèle", "album": "Instinct" }
   ]
 }

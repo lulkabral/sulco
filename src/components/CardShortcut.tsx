@@ -10,7 +10,7 @@ type Props = {
 };
 
 /**
- * Atalho discreto no cabeçalho de cada cartão de "O que mais tocou" para abrir a aba
+ * Botão secundário (contorno neutro) no cabeçalho de cada cartão de "O que mais tocou" para abrir a aba
  * Tops já selecionada naquela categoria.
  */
 export function CardShortcut({ href, listName }: Props) {
@@ -22,7 +22,7 @@ export function CardShortcut({ href, listName }: Props) {
       prefetch={false}
       aria-label={label}
       title={label}
-      className="inline-flex min-h-11 gap-1.5 px-3 text-xs font-bold shrink-0 items-center justify-center rounded-full border border-amber/50 bg-amber/15 text-amber shadow-xs transition duration-200 ease-smooth hover:border-amber hover:bg-amber hover:text-amber-ink active:scale-[0.95]"
+      className="inline-flex min-h-11 gap-1.5 px-3 text-xs font-bold shrink-0 items-center justify-center rounded-full border border-line text-ink transition duration-200 ease-smooth hover:border-ink-faint hover:bg-card-2 active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       <svg
         aria-hidden="true"

@@ -324,37 +324,38 @@
   --ui-cta-ink: #faf6ee;
   --ui-cta-badge: #b83e16;
   --ui-cta-badge-ink: #fff9f2;
-  --ui-stage: #181411;
-  --ui-stage-card: #221c18;
-  --ui-stage-line: #342c25;
-  --ui-stage-ink: #f4eee6;
-  --ui-stage-soft: #b5aba0;
-  --ui-stage-faint: #958b7f;
+  --ui-stage: #faf6ee;
+  --ui-stage-card: #f1e9dc;
+  --ui-stage-line: #d9ccb5;
+  --ui-stage-ink: #191512;
+  --ui-stage-soft: #594f45;
+  --ui-stage-faint: #6b6054;
   --ui-danger: #b8321c;
   --ui-trend-up: #147538;
   --ui-trend-down: #c92a2a;
   --ui-trend-new: #1d64d8;
   --ui-bar-fill: rgba(25, 21, 18, 0.065);
   --ui-bar-fill-hover: rgba(25, 21, 18, 0.105);
-  --focus-ring: #b83e16;
-  --accent: #e8a13a;
-  --accent-hover: #f0b257;
-  --accent-ink: #2a1a05;
+  --focus-ring: var(--ui-ink); /* foco neutro: creme no escuro, carvão no claro */
+  /* Destaque: âmbar escuro no claro (texto e contorno com AA sobre o papel), âmbar no escuro. */
+  --accent: #8a5000;
+  --accent-hover: #724200;
+  --accent-ink: #fff9f2;
 }
 
 /* Modo escuro automático quando o aparelho prefere escuro (e a pessoa não travou no claro). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --ui-room: #14110e;
-    --ui-card: #1d1814;
-    --ui-card-2: #26201b;
-    --ui-rule: #2e2721;
-    --ui-line: #3c332c;
-    --ui-line-strong: #4d4239;
-    --ui-ink: #f4eee6;
-    --ui-soft: #b5aba0;
-    --ui-ink-faint: #9d9286;
+    --ui-room: #0b0b0b;
+    --ui-card: #151515;
+    --ui-card-2: #1f1f1f;
+    --ui-rule: #262626;
+    --ui-line: #343434;
+    --ui-line-strong: #4a4a4a;
+    --ui-ink: #f4f4f3;
+    --ui-soft: #b4b4b1;
+    --ui-ink-faint: #9b9b97;
     --ui-terra: #bc421a;
     --ui-terra-hover: #d34e23;
     --ui-terra-ink: #fff9f2;
@@ -364,19 +365,22 @@
     --ui-cta-ink: #1d1204;
     --ui-cta-badge: #1d1204;
     --ui-cta-badge-ink: #e8a13a;
-    --ui-stage: #1b1613;
-    --ui-stage-card: #241e19;
-    --ui-stage-line: #382f28;
-    --ui-stage-ink: #f4eee6;
-    --ui-stage-soft: #b5aba0;
-    --ui-stage-faint: #9d9286;
+    --ui-stage: #111111;
+    --ui-stage-card: #1b1b1b;
+    --ui-stage-line: #303030;
+    --ui-stage-ink: #f4f4f3;
+    --ui-stage-soft: #b4b4b1;
+    --ui-stage-faint: #9b9b97;
     --ui-danger: #ff9b85;
     --ui-trend-up: #3ecf7c;
     --ui-trend-down: #f46666;
     --ui-trend-new: #5ca4ff;
     --ui-bar-fill: rgba(244, 238, 230, 0.075);
     --ui-bar-fill-hover: rgba(244, 238, 230, 0.12);
-    --focus-ring: var(--accent);
+    --focus-ring: var(--ui-ink); /* foco neutro: creme no escuro, carvão no claro */
+    --accent: #e8a13a;
+    --accent-hover: #f0b257;
+    --accent-ink: #2a1a05;
   }
 }
 
@@ -401,32 +405,35 @@
   --ui-cta-ink: #faf6ee;
   --ui-cta-badge: #b83e16;
   --ui-cta-badge-ink: #fff9f2;
-  --ui-stage: #181411;
-  --ui-stage-card: #221c18;
-  --ui-stage-line: #342c25;
-  --ui-stage-ink: #f4eee6;
-  --ui-stage-soft: #b5aba0;
-  --ui-stage-faint: #958b7f;
+  --ui-stage: #faf6ee;
+  --ui-stage-card: #f1e9dc;
+  --ui-stage-line: #d9ccb5;
+  --ui-stage-ink: #191512;
+  --ui-stage-soft: #594f45;
+  --ui-stage-faint: #6b6054;
   --ui-danger: #b8321c;
   --ui-trend-up: #147538;
   --ui-trend-down: #c92a2a;
   --ui-trend-new: #1d64d8;
   --ui-bar-fill: rgba(25, 21, 18, 0.065);
   --ui-bar-fill-hover: rgba(25, 21, 18, 0.105);
-  --focus-ring: #b83e16;
+  --focus-ring: var(--ui-ink); /* foco neutro: creme no escuro, carvão no claro */
+  --accent: #8a5000;
+  --accent-hover: #724200;
+  --accent-ink: #fff9f2;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ui-room: #14110e;
-  --ui-card: #1d1814;
-  --ui-card-2: #26201b;
-  --ui-rule: #2e2721;
-  --ui-line: #3c332c;
-  --ui-line-strong: #4d4239;
-  --ui-ink: #f4eee6;
-  --ui-soft: #b5aba0;
-  --ui-ink-faint: #9d9286;
+  --ui-room: #0b0b0b;
+  --ui-card: #151515;
+  --ui-card-2: #1f1f1f;
+  --ui-rule: #262626;
+  --ui-line: #343434;
+  --ui-line-strong: #4a4a4a;
+  --ui-ink: #f4f4f3;
+  --ui-soft: #b4b4b1;
+  --ui-ink-faint: #9b9b97;
   --ui-terra: #bc421a;
   --ui-terra-hover: #d34e23;
   --ui-terra-ink: #fff9f2;
@@ -436,19 +443,41 @@
   --ui-cta-ink: #1d1204;
   --ui-cta-badge: #1d1204;
   --ui-cta-badge-ink: #e8a13a;
-  --ui-stage: #1b1613;
-  --ui-stage-card: #241e19;
-  --ui-stage-line: #382f28;
-  --ui-stage-ink: #f4eee6;
-  --ui-stage-soft: #b5aba0;
-  --ui-stage-faint: #9d9286;
+  --ui-stage: #111111;
+  --ui-stage-card: #1b1b1b;
+  --ui-stage-line: #303030;
+  --ui-stage-ink: #f4f4f3;
+  --ui-stage-soft: #b4b4b1;
+  --ui-stage-faint: #9b9b97;
   --ui-danger: #ff9b85;
   --ui-trend-up: #3ecf7c;
   --ui-trend-down: #f46666;
   --ui-trend-new: #5ca4ff;
   --ui-bar-fill: rgba(244, 238, 230, 0.075);
   --ui-bar-fill-hover: rgba(244, 238, 230, 0.12);
-  --focus-ring: var(--accent);
+  --focus-ring: var(--ui-ink); /* foco neutro: creme no escuro, carvão no claro */
+  --accent: #e8a13a;
+  --accent-hover: #f0b257;
+  --accent-ink: #2a1a05;
+}
+
+/* Perfil: o destaque segue a paleta da imagem (AccentScope), com uma versão para cada tema. */
+.accent-scope {
+  --accent: var(--accent-l);
+  --accent-hover: var(--accent-l-hover);
+  --accent-ink: var(--accent-l-ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .accent-scope {
+    --accent: var(--accent-d);
+    --accent-hover: var(--accent-d-hover);
+    --accent-ink: var(--accent-d-ink);
+  }
+}
+:root[data-theme="dark"] .accent-scope {
+  --accent: var(--accent-d);
+  --accent-hover: var(--accent-d-hover);
+  --accent-ink: var(--accent-d-ink);
 }
 
 @keyframes backdrop-in {
@@ -565,4 +594,38 @@ body {
 
 @utility ranking-meter {
   @apply pointer-events-none absolute bottom-0 left-0 h-0.5 origin-left bg-amber/80;
+}
+
+/*
+ * Vinil colorido do cartão "Agora" (Visão geral): um pouco menor que a capa, saindo por trás dela.
+ * Cor lisa vinda da capa (--vc, escolhida para contrastar), sulcos discretos, selo creme com anel
+ * terracota e um brilho parado por cima (.ov-shine), como luz de verdade.
+ */
+.ov-record {
+  --vc: #3d84ff;
+  border-radius: 9999px;
+  background:
+    repeating-radial-gradient(circle, rgb(0 0 0 / 0.12) 0 0.5px, transparent 0.5px 2.5px),
+    radial-gradient(circle, var(--vc) 0 60%, color-mix(in srgb, var(--vc) 60%, #000) 100%);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.3);
+}
+.ov-record::before {
+  content: "";
+  position: absolute;
+  inset: 34%;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #14110e 0 12%, #f4eee6 14% 70%, #bc421a 72% 80%, #f4eee6 82%);
+}
+.ov-shine {
+  border-radius: 9999px;
+  pointer-events: none;
+  background: conic-gradient(
+    from 20deg,
+    transparent 0 8%,
+    rgb(255 255 255 / 0.16) 12%,
+    transparent 18% 55%,
+    rgb(255 255 255 / 0.1) 62%,
+    transparent 68%
+  );
+  mask: radial-gradient(circle, transparent 0 34%, #000 35%);
 }

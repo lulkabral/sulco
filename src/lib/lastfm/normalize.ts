@@ -3,7 +3,9 @@
 
 import { countryFromBio, type CountryCode } from "@/lib/beatback/countries";
 import type {
+  AlbumSearchItem,
   ArtistTagsResponse,
+  RecentTrack,
   Scrobble,
   ScrobblePage,
   TopAlbum,
@@ -209,6 +211,34 @@ export function normalizeScrobblePage(raw: unknown): ScrobblePage {
   };
 }
 
+/**
+ * Últimas faixas de `user.getRecentTracks` (sem `from`/`to`), para "Tocadas recentemente".
+ * Ao contrário de `normalizeScrobblePage`, guarda a faixa "tocando agora" (vem no topo, sem `date`),
+ * e só ela: outra faixa sem data é descartada. Corta em `limit` (o Last.fm devolve limit + 1
+ * quando há uma tocando agora).
+ */
+export function normalizeRecentTracks(raw: unknown, limit: number): RecentTrack[] {
+  const root = obj(obj(raw).recenttracks);
+  const tracks: RecentTrack[] = [];
+  for (const item of toArray(root.track).filter(isObj)) {
+    const nowPlaying = str(obj(item["@attr"]).nowplaying) === "true";
+    const playedAt = num(obj(item.date).uts);
+    if (!nowPlaying && playedAt <= 0) continue;
+    // Só a primeira pode estar tocando agora.
+    if (nowPlaying && tracks.length > 0) continue;
+    tracks.push({
+      artist: artistName(item.artist),
+      album: str(obj(item.album)["#text"]).trim(),
+      name: str(item.name),
+      url: str(item.url),
+      imageUrl: pickImage(item.image),
+      playedAt: nowPlaying ? null : playedAt,
+      nowPlaying,
+    });
+  }
+  return tracks.slice(0, limit);
+}
+
 // Onde fica a lista em cada gráfico: { weeklyartistchart: { artist: [...] } } etc.
 const CHART_KEYS: Record<TopType, { root: string; item: string }> = {
   artists: { root: "weeklyartistchart", item: "artist" },
@@ -258,6 +288,37 @@ export function normalizeArtistStats(raw: unknown): { listeners: number | null; 
 }
 
 /**
+ * `artist.getInfo` com `username`: nome certo (autocorreção), plays da pessoa desde sempre
+ * (`stats.userplaycount`), alcance global, tags e artistas parecidos.
+ */
+export function normalizeArtistUserInfo(raw: unknown): {
+  name: string;
+  userPlays: number | null;
+  listeners: number | null;
+  globalPlays: number | null;
+  tags: string[];
+  similar: string[];
+} {
+  const artist = obj(obj(raw).artist);
+  const stats = obj(artist.stats);
+  const names = (list: unknown) =>
+    toArray(list)
+      .filter(isObj)
+      .map((x) => str(x.name).trim())
+      .filter((n) => n !== "");
+  const listeners = num(stats.listeners);
+  const globalPlays = num(stats.playcount);
+  return {
+    name: str(artist.name),
+    userPlays: stats.userplaycount === undefined ? null : num(stats.userplaycount),
+    listeners: listeners > 0 ? listeners : null,
+    globalPlays: globalPlays > 0 ? globalPlays : null,
+    tags: names(obj(artist.tags).tag),
+    similar: names(obj(artist.similar).artist),
+  };
+}
+
+/**
  * Capa do álbum mais popular de um artista (`artist.getTopAlbums`): a primeira que tiver
  * imagem de verdade (não a estrela), ou null.
  */
@@ -280,6 +341,69 @@ export function normalizeTrackAlbum(raw: unknown): { title: string; artist: stri
   const title = str(album.title).trim();
   const artist = str(album.artist).trim();
   return title && artist ? { title, artist } : null;
+}
+
+/**
+ * `track.getInfo` com `username`: nome e artista certos (autocorreção), plays da pessoa desde
+ * sempre (`userplaycount`), alcance global e tags. Duração e álbum têm funções próprias.
+ */
+export function normalizeTrackUserInfo(raw: unknown): {
+  name: string;
+  artist: string;
+  userPlays: number | null;
+  listeners: number | null;
+  globalPlays: number | null;
+  tags: string[];
+} {
+  const track = obj(obj(raw).track);
+  const listeners = num(track.listeners);
+  const globalPlays = num(track.playcount);
+  return {
+    name: str(track.name),
+    artist: artistName(track.artist),
+    userPlays: track.userplaycount === undefined ? null : num(track.userplaycount),
+    listeners: listeners > 0 ? listeners : null,
+    globalPlays: globalPlays > 0 ? globalPlays : null,
+    tags: toArray(obj(track.toptags).tag)
+      .filter(isObj)
+      .map((t) => str(t.name).trim())
+      .filter((n) => n !== ""),
+  };
+}
+
+/**
+ * `album.getInfo` com `username`: nome e artista certos, capa, plays da pessoa desde sempre,
+ * alcance global, tags e a lista de faixas (na ordem do disco, com a duração em segundos).
+ */
+export function normalizeAlbumUserInfo(raw: unknown): {
+  name: string;
+  artist: string;
+  imageUrl: string | null;
+  userPlays: number | null;
+  listeners: number | null;
+  globalPlays: number | null;
+  tags: string[];
+  tracks: { name: string; durationSec: number | null }[];
+} {
+  const album = obj(obj(raw).album);
+  const listeners = num(album.listeners);
+  const globalPlays = num(album.playcount);
+  return {
+    name: str(album.name),
+    artist: artistName(album.artist),
+    imageUrl: pickImage(album.image),
+    userPlays: album.userplaycount === undefined ? null : num(album.userplaycount),
+    listeners: listeners > 0 ? listeners : null,
+    globalPlays: globalPlays > 0 ? globalPlays : null,
+    tags: toArray(obj(album.tags).tag)
+      .filter(isObj)
+      .map((t) => str(t.name).trim())
+      .filter((n) => n !== ""),
+    tracks: toArray(obj(album.tracks).track)
+      .filter(isObj)
+      .map((t) => ({ name: str(t.name).trim(), durationSec: num(t.duration) > 0 ? num(t.duration) : null }))
+      .filter((t) => t.name !== ""),
+  };
 }
 
 /** Duração da música em segundos (`track.getInfo` dá em ms), ou null se for 0 ou faltar. */
@@ -310,4 +434,65 @@ export function sumChartPlays(type: TopType, raw: unknown): number {
 export function countChartItems(type: TopType, raw: unknown): number {
   const keys = CHART_KEYS[type];
   return toArray(obj(obj(raw)[keys.root])[keys.item]).filter(isObj).length;
+}
+
+/** Minúsculas, sem acento, sem "[Explicit]" e com espaços únicos: para comparar nomes. */
+function searchKey(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[([]\s*explicit\s*[)\]]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Separa "ROSALÍA, Björk & Yves Tumor" em cada artista (& , e y x feat. ft. with). */
+function artistParts(artist: string): string[] {
+  return searchKey(artist)
+    .split(/\s*(?:,|&|\+|\bfeat\.?|\bft\.?|\bwith\b|\se\s|\sy\s|\sx\s)\s*/)
+    .map((part) => part.trim())
+    .filter((part) => part !== "");
+}
+
+/**
+ * Resultado de `album.search` limpo para o Caixote. O Last.fm devolve muita repetição: o mesmo
+ * disco com o nome do artista escrito de outro jeito ("ROSALÍA" × "Rosalia") e "discos" que são só
+ * faixas com participação ("LUX | ROSALÍA & Carminho"). Regras:
+ * - nome e artista iguais (sem acento, sem "[Explicit]") contam uma vez, a primeira;
+ * - disco com vários artistas some quando o mesmo disco aparece com um desses artistas sozinho;
+ * - discos sem capa vão para o fim (são quase sempre os repetidos), na ordem em que vieram.
+ */
+export function normalizeAlbumSearch(raw: unknown, limit: number): AlbumSearchItem[] {
+  const items = toArray(obj(obj(obj(raw).results).albummatches).album)
+    .filter(isObj)
+    .map((item) => ({
+      album: str(item.name).trim(),
+      artist: artistName(item.artist).trim(),
+      imageUrl: pickImage(item.image),
+    }))
+    .filter((item) => item.album !== "" && item.artist !== "" && item.album !== "(null)");
+
+  const soloByAlbum = new Map<string, Set<string>>();
+  for (const item of items) {
+    const parts = artistParts(item.artist);
+    if (parts.length !== 1) continue;
+    const key = searchKey(item.album);
+    const set = soloByAlbum.get(key) ?? new Set<string>();
+    set.add(parts[0]);
+    soloByAlbum.set(key, set);
+  }
+
+  const seen = new Set<string>();
+  const kept = items.filter((item) => {
+    const albumKey = searchKey(item.album);
+    const parts = artistParts(item.artist);
+    if (parts.length > 1 && parts.some((part) => soloByAlbum.get(albumKey)?.has(part))) return false;
+    const key = `${albumKey}|${parts.join(",")}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  return [...kept.filter((item) => item.imageUrl), ...kept.filter((item) => !item.imageUrl)].slice(0, limit);
 }

@@ -3,7 +3,7 @@
 import { createContext, useContext, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { COVER_PALETTE_ID, paletteById, type Palette } from "@/lib/recap/palettes";
 import { parsePrefs, readPrefsRaw, subscribePrefs } from "@/lib/recap/prefs";
-import { uiAccentFor } from "@/lib/recap/ui-accent";
+import { DEFAULT_UI_ACCENT, DEFAULT_UI_ACCENT_LIGHT, uiAccentFor, uiAccentLightFor } from "@/lib/recap/ui-accent";
 import type { Tab } from "@/lib/tabs";
 import { parseTopsPrefs, readTopsPrefsRaw, subscribeTopsPrefs } from "@/lib/tops-card/prefs";
 
@@ -17,7 +17,7 @@ export function useReportCoverPalette() {
 /**
  * Página do perfil: o destaque da interface (botões, item escolhido, aba ativa, foco) usa a
  * cor da paleta escolhida para a imagem (no Recap ou no Tops). Se ela não passar no contraste
- * AA sobre o fundo escuro (Papel, algumas capas), fica o âmbar. O fundo não muda.
+ * AA, fica o âmbar. No modo claro, a cor é escurecida até ficar legível no papel.
  */
 export function AccentScope({ tab = "recap", children }: { tab?: Tab; children: ReactNode }) {
   const recapRaw = useSyncExternalStore(subscribePrefs, readPrefsRaw, () => null);
@@ -28,14 +28,21 @@ export function AccentScope({ tab = "recap", children }: { tab?: Tab; children: 
   const [coverPalette, setCoverPalette] = useState<Palette | null>(null);
 
   const palette = paletteId === COVER_PALETTE_ID ? coverPalette : paletteById(paletteId);
-  const ui = palette ? uiAccentFor(palette) : null;
-  const style = ui
-    ? ({ "--accent": ui.accent, "--accent-hover": ui.hover, "--accent-ink": ui.ink } as CSSProperties)
-    : undefined;
+  // Uma versão para cada tema; o globals.css (.accent-scope) escolhe a do tema aberto.
+  const dark = (palette ? uiAccentFor(palette) : null) ?? DEFAULT_UI_ACCENT;
+  const light = palette ? uiAccentLightFor(palette) : DEFAULT_UI_ACCENT_LIGHT;
+  const style = {
+    "--accent-d": dark.accent,
+    "--accent-d-hover": dark.hover,
+    "--accent-d-ink": dark.ink,
+    "--accent-l": light.accent,
+    "--accent-l-hover": light.hover,
+    "--accent-l-ink": light.ink,
+  } as CSSProperties;
 
   return (
     <CoverPaletteContext.Provider value={setCoverPalette}>
-      <div className="contents" style={style}>
+      <div className="accent-scope contents" style={style}>
         {children}
       </div>
     </CoverPaletteContext.Provider>

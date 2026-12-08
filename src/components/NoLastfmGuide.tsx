@@ -25,8 +25,8 @@ export function NoLastfmGuide() {
         className="inline-flex items-baseline gap-1.5 text-xs text-soft transition-colors duration-200 ease-smooth hover:text-ink sm:text-sm"
       >
         <span>{t.home.noLastfm}</span>
-        <span className="font-semibold text-ink underline decoration-terra underline-offset-4">
-          {t.home.guideCta}
+        <span className="font-semibold text-ink">
+          {t.home.guideCta} <span aria-hidden>→</span>
         </span>
       </button>
 

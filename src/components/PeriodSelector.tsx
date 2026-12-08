@@ -79,7 +79,7 @@ function Pill({ href, active, label, title }: PillProps) {
         className={
           "inline-block whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition duration-200 ease-smooth active:scale-[0.98] sm:text-sm " +
           (active
-            ? "border-terra bg-terra font-bold text-terra-ink shadow-sm"
+            ? "border-ink bg-ink font-bold text-room"
             : "border-line text-soft hover:border-ink-faint hover:text-ink")
         }
       >

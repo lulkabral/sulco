@@ -22,7 +22,7 @@ const STAGE_TABS = ["toca-discos", "lineup", "mosaico", "grade"] as const;
 type StageTab = (typeof STAGE_TABS)[number];
 
 /** Paletas fixas mostradas no palco (além da opção dinâmica "Cor da capa"). */
-const STAGE_PALETTES = ["ambar", "papel", "meia-noite", "vinho", "lilas"] as const;
+const STAGE_PALETTES = ["preto", "papel", "meia-noite", "vinho", "lilas"] as const;
 
 const EXAMPLE_PERIOD = "1month";
 const EXAMPLE_PLAYS = [48, 41, 36, 30, 27, 22, 19, 15, 12];
@@ -61,7 +61,7 @@ export function HomePosterPreview({ covers, images, offset, vinylColor = null, o
     active: 0,
     tabs: ["toca-discos", "toca-discos"],
   });
-  const [paletteId, setPaletteId] = useState<string>("ambar");
+  const [paletteId, setPaletteId] = useState<string>("preto");
   const [coloredVinyl, setColoredVinyl] = useState(true);
   const [font, setFont] = useState<string | null>(null);
 
@@ -123,7 +123,7 @@ export function HomePosterPreview({ covers, images, offset, vinylColor = null, o
 
   const leadImage = images[order[0] ?? 0] ?? null;
   const coverPalette: Palette | null = useMemo(() => (leadImage ? paletteFromCover(leadImage) : null), [leadImage]);
-  const palette = paletteId === COVER_PALETTE_ID ? (coverPalette ?? paletteById("ambar")) : paletteById(paletteId);
+  const palette = paletteId === COVER_PALETTE_ID ? (coverPalette ?? paletteById("preto")) : paletteById(paletteId);
 
   useEffect(() => {
     const canvas = stage.active === 0 ? canvas0Ref.current : canvas1Ref.current;
@@ -174,12 +174,7 @@ export function HomePosterPreview({ covers, images, offset, vinylColor = null, o
   const isTurntable = tab === "toca-discos";
 
   return (
-    <div
-      id="palco"
-      tabIndex={-1}
-      aria-labelledby="palco-titulo"
-      className="flex flex-col gap-3.5 overflow-hidden rounded-2xl border border-stage-line bg-stage p-3.5 text-stage-ink sm:gap-4 sm:p-5"
-    >
+    <div aria-labelledby="palco-titulo" className="flex flex-col gap-3.5 sm:gap-4">
       <h2 id="palco-titulo" className="sr-only">
         {t.home.stageHeading}
       </h2>
@@ -194,7 +189,7 @@ export function HomePosterPreview({ covers, images, offset, vinylColor = null, o
         <span
           ref={pillRef}
           aria-hidden
-          className="pointer-events-none absolute inset-y-1 left-0 z-0 rounded-full bg-amber opacity-0 shadow-sm duration-300 ease-smooth group-data-[animate]/rail:transition-[transform,width] group-data-[ready]/rail:opacity-100 motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-y-1 left-0 z-0 rounded-full bg-stage-ink opacity-0 duration-300 ease-smooth group-data-[animate]/rail:transition-[transform,width] group-data-[ready]/rail:opacity-100 motion-reduce:transition-none"
         />
         {STAGE_TABS.map((id, i) => {
           const active = tab === id;
@@ -210,7 +205,7 @@ export function HomePosterPreview({ covers, images, offset, vinylColor = null, o
               className={
                 "relative z-10 flex-auto whitespace-nowrap rounded-full px-2 py-1.5 text-center text-xs font-bold transition-colors duration-200 ease-smooth sm:px-3.5 sm:py-2 sm:text-sm " +
                 (active
-                  ? "bg-amber text-amber-ink group-data-[ready]/rail:bg-transparent"
+                  ? "bg-stage-ink text-stage group-data-[ready]/rail:bg-transparent"
                   : "text-stage-soft hover:text-stage-ink")
               }
             >
@@ -251,7 +246,7 @@ export function HomePosterPreview({ covers, images, offset, vinylColor = null, o
                   role={isActive ? "img" : undefined}
                   aria-label={isActive ? t.home.stageAlt(tabName(slotTab)) : undefined}
                   className={
-                    "block rounded-2xl bg-stage-card shadow-2xl shadow-black/60 ring-1 ring-white/10 " +
+                    "block rounded-2xl bg-stage-card shadow-2xl shadow-black/60 ring-1 ring-stage-line " +
                     (slotIsGrid ? "aspect-square w-full" : "aspect-[9/16] h-full w-auto")
                   }
                 />
@@ -262,7 +257,7 @@ export function HomePosterPreview({ covers, images, offset, vinylColor = null, o
 
         {!font && (
           <div className="absolute inset-0 z-20 flex items-center justify-center">
-            <div className="flex aspect-[9/16] h-full items-center justify-center rounded-2xl bg-stage-card ring-1 ring-white/10">
+            <div className="flex aspect-[9/16] h-full items-center justify-center rounded-2xl bg-stage-card ring-1 ring-stage-line">
               <VinylLoader />
             </div>
           </div>
@@ -312,13 +307,13 @@ export function HomePosterPreview({ covers, images, offset, vinylColor = null, o
               className={
                 "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold transition duration-200 ease-smooth active:scale-[0.98] " +
                 (coloredVinyl
-                  ? "border-amber/60 bg-amber/15 text-stage-ink"
+                  ? "border-stage-ink/60 bg-stage-ink/10 text-stage-ink"
                   : "border-stage-line text-stage-soft hover:border-stage-faint hover:text-stage-ink")
               }
             >
               <span
                 aria-hidden
-                className="size-2.5 shrink-0 rounded-full ring-1 ring-white/25 transition-colors duration-200 ease-smooth"
+                className="size-2.5 shrink-0 rounded-full ring-1 ring-stage-faint/40 transition-colors duration-200 ease-smooth"
                 style={{ backgroundColor: coloredVinyl && vinylColor ? vinylColor : "var(--color-vinyl)" }}
               />
               <span>{t.recap.coloredVinyl}</span>

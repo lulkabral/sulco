@@ -1,0 +1,770 @@
+{
+ "results": {
+  "opensearch:Query": {
+   "#text": "",
+   "role": "request",
+   "searchTerms": "lux rosalia",
+   "startPage": "1"
+  },
+  "opensearch:totalResults": "428",
+  "opensearch:startIndex": "0",
+  "opensearch:itemsPerPage": "30",
+  "albummatches": {
+   "album": [
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA/LUX",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/0e6bf07983158660ec4e00cae318ba83.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/0e6bf07983158660ec4e00cae318ba83.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/0e6bf07983158660ec4e00cae318ba83.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/0e6bf07983158660ec4e00cae318ba83.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": "84ce1a94-6a9a-4108-b9bd-6886cc6fd87e"
+    },
+    {
+     "name": "LUX (Complete Works)",
+     "artist": "ROSALÍA",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA/LUX+(Complete+Works)",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/a36ab01c2d724a1f768aecc6bc34ddbb.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/a36ab01c2d724a1f768aecc6bc34ddbb.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/a36ab01c2d724a1f768aecc6bc34ddbb.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/a36ab01c2d724a1f768aecc6bc34ddbb.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": "693594dc-7863-4cfb-a219-8b56b61dfe8d"
+    },
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA & Carminho",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA+&+Carminho/LUX",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/457fb103bbc939d2eddc0d3be76deb2f.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/457fb103bbc939d2eddc0d3be76deb2f.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/457fb103bbc939d2eddc0d3be76deb2f.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/457fb103bbc939d2eddc0d3be76deb2f.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA & Dougie F",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA+&+Dougie+F/LUX",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/45c2e71d61cdedc772573ff7e210990b.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/45c2e71d61cdedc772573ff7e210990b.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/45c2e71d61cdedc772573ff7e210990b.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/45c2e71d61cdedc772573ff7e210990b.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA, Björk & Yves Tumor",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA,+Bj%C3%B6rk+&+Yves+Tumor/LUX",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/b273367a323b84aaebc31987a8302d07.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/b273367a323b84aaebc31987a8302d07.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/b273367a323b84aaebc31987a8302d07.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/b273367a323b84aaebc31987a8302d07.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA, Carminho",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA,+Carminho/LUX",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/39bfcdc6c6e41a6498547f8181c110cf.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/39bfcdc6c6e41a6498547f8181c110cf.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/39bfcdc6c6e41a6498547f8181c110cf.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/39bfcdc6c6e41a6498547f8181c110cf.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA & Yahritza Y Su Esencia",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA+&+Yahritza+Y+Su+Esencia/LUX",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/9e0fc6f4c54c5b9e0c1015fcb51191cb.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/9e0fc6f4c54c5b9e0c1015fcb51191cb.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/9e0fc6f4c54c5b9e0c1015fcb51191cb.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/9e0fc6f4c54c5b9e0c1015fcb51191cb.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA, Dougie F",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA,+Dougie+F/LUX",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/48543048f9c2628f7a88e74e29a9b0eb.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/48543048f9c2628f7a88e74e29a9b0eb.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/48543048f9c2628f7a88e74e29a9b0eb.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/48543048f9c2628f7a88e74e29a9b0eb.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "Rosalia",
+     "url": "https://www.last.fm/music/Rosalia/LUX",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/9ba7cfbb3c85b6c3d21458df85f2b046.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/9ba7cfbb3c85b6c3d21458df85f2b046.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/9ba7cfbb3c85b6c3d21458df85f2b046.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/9ba7cfbb3c85b6c3d21458df85f2b046.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "Lux",
+     "artist": "ROSALÍA, Björk, Yves Tumor",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA,+Bj%C3%B6rk,+Yves+Tumor/Lux",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/5c1b43916ef55337c17c6b13fc852735.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/5c1b43916ef55337c17c6b13fc852735.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/5c1b43916ef55337c17c6b13fc852735.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/5c1b43916ef55337c17c6b13fc852735.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX [Explicit]",
+     "artist": "ROSALÍA",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA/LUX+%5BExplicit%5D",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/94bf62d51a182f8644c84711c10ef374.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/94bf62d51a182f8644c84711c10ef374.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/94bf62d51a182f8644c84711c10ef374.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/94bf62d51a182f8644c84711c10ef374.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": "e5913eac-3d74-47af-a3f2-7aa6618f140a"
+    },
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA, Yahritza Y Su Esencia",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA,+Yahritza+Y+Su+Esencia/LUX",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/97e3665e27860e3203fc0227600514d7.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/97e3665e27860e3203fc0227600514d7.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/97e3665e27860e3203fc0227600514d7.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/97e3665e27860e3203fc0227600514d7.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX (Complete Works)",
+     "artist": "ROSALÍA & Carminho",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA+&+Carminho/LUX+(Complete+Works)",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/a7fa230d85eb5a49731dacfe2258f3b8.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/a7fa230d85eb5a49731dacfe2258f3b8.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/a7fa230d85eb5a49731dacfe2258f3b8.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/a7fa230d85eb5a49731dacfe2258f3b8.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX (Complete Works)",
+     "artist": "ROSALÍA & Dougie F",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA+&+Dougie+F/LUX+(Complete+Works)",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/b6e9f697797053b9df847df2e5d60de2.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/b6e9f697797053b9df847df2e5d60de2.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/b6e9f697797053b9df847df2e5d60de2.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/b6e9f697797053b9df847df2e5d60de2.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA, Estrella Morente & Sílvia Pérez Cruz",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA,+Estrella+Morente+&+S%C3%ADlvia+P%C3%A9rez+Cruz/LUX",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/1b68fdbf12acb5405f60bea681b44947.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/1b68fdbf12acb5405f60bea681b44947.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/1b68fdbf12acb5405f60bea681b44947.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/1b68fdbf12acb5405f60bea681b44947.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX (Complete Works)",
+     "artist": "ROSALÍA, Björk & Yves Tumor",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA,+Bj%C3%B6rk+&+Yves+Tumor/LUX+(Complete+Works)",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/864cbc19f62662e58ec503db849ecc17.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/864cbc19f62662e58ec503db849ecc17.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/864cbc19f62662e58ec503db849ecc17.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/864cbc19f62662e58ec503db849ecc17.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX (Complete Works)",
+     "artist": "ROSALÍA, Carminho",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA,+Carminho/LUX+(Complete+Works)",
+     "image": [
+      {
+       "#text": "",
+       "size": "small"
+      },
+      {
+       "#text": "",
+       "size": "medium"
+      },
+      {
+       "#text": "",
+       "size": "large"
+      },
+      {
+       "#text": "",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA, Björk e Yves Tumor",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA,+Bj%C3%B6rk+e+Yves+Tumor/LUX",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/b954d9e0a9e502e61ad032b32a0db736.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/b954d9e0a9e502e61ad032b32a0db736.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/b954d9e0a9e502e61ad032b32a0db736.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/b954d9e0a9e502e61ad032b32a0db736.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX (Complete Works)",
+     "artist": "ROSALÍA & Yahritza Y Su Esencia",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA+&+Yahritza+Y+Su+Esencia/LUX+(Complete+Works)",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/3e95d0eaf7628d1a4d97bf5d607dc6c2.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/3e95d0eaf7628d1a4d97bf5d607dc6c2.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/3e95d0eaf7628d1a4d97bf5d607dc6c2.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/3e95d0eaf7628d1a4d97bf5d607dc6c2.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA, Estrella Morente, Sílvia Pérez Cruz",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA,+Estrella+Morente,+S%C3%ADlvia+P%C3%A9rez+Cruz/LUX",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/9a4e35ccafc3fb90091f71527836279b.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/9a4e35ccafc3fb90091f71527836279b.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/9a4e35ccafc3fb90091f71527836279b.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/9a4e35ccafc3fb90091f71527836279b.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "Rosalía",
+     "url": "https://www.last.fm/music/Rosali%CC%81a/LUX",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/2b3cbf543802b9fc1f2fb09f4a5e41e3.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/2b3cbf543802b9fc1f2fb09f4a5e41e3.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/2b3cbf543802b9fc1f2fb09f4a5e41e3.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/2b3cbf543802b9fc1f2fb09f4a5e41e3.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX (Complete Works)",
+     "artist": "ROSALÍA, Dougie F",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA,+Dougie+F/LUX+(Complete+Works)",
+     "image": [
+      {
+       "#text": "",
+       "size": "small"
+      },
+      {
+       "#text": "",
+       "size": "medium"
+      },
+      {
+       "#text": "",
+       "size": "large"
+      },
+      {
+       "#text": "",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX (Complete Works)",
+     "artist": "ROSALÍA, Björk, Yves Tumor",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA,+Bj%C3%B6rk,+Yves+Tumor/LUX+(Complete+Works)",
+     "image": [
+      {
+       "#text": "",
+       "size": "small"
+      },
+      {
+       "#text": "",
+       "size": "medium"
+      },
+      {
+       "#text": "",
+       "size": "large"
+      },
+      {
+       "#text": "",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA, Björk, & Yves Tumor",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA,+Bj%C3%B6rk,+&+Yves+Tumor/LUX",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/b0f9ba364ccb6ba7b35c2ed8f48f7fd9.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/b0f9ba364ccb6ba7b35c2ed8f48f7fd9.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/b0f9ba364ccb6ba7b35c2ed8f48f7fd9.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/b0f9ba364ccb6ba7b35c2ed8f48f7fd9.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA e Carminho",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA+e+Carminho/LUX",
+     "image": [
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/34s/ba1e411658c8eb3e7a68a6b47f40adc5.png",
+       "size": "small"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/64s/ba1e411658c8eb3e7a68a6b47f40adc5.png",
+       "size": "medium"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/174s/ba1e411658c8eb3e7a68a6b47f40adc5.png",
+       "size": "large"
+      },
+      {
+       "#text": "https://lastfm-img.freetls.fastly.net/i/u/300x300/ba1e411658c8eb3e7a68a6b47f40adc5.png",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA y Yahritza Y Su Esencia",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA+y+Yahritza+Y+Su+Esencia/LUX",
+     "image": [
+      {
+       "#text": "",
+       "size": "small"
+      },
+      {
+       "#text": "",
+       "size": "medium"
+      },
+      {
+       "#text": "",
+       "size": "large"
+      },
+      {
+       "#text": "",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA, Björk y Yves Tumor",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA,+Bj%C3%B6rk+y+Yves+Tumor/LUX",
+     "image": [
+      {
+       "#text": "",
+       "size": "small"
+      },
+      {
+       "#text": "",
+       "size": "medium"
+      },
+      {
+       "#text": "",
+       "size": "large"
+      },
+      {
+       "#text": "",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA e Dougie F",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA+e+Dougie+F/LUX",
+     "image": [
+      {
+       "#text": "",
+       "size": "small"
+      },
+      {
+       "#text": "",
+       "size": "medium"
+      },
+      {
+       "#text": "",
+       "size": "large"
+      },
+      {
+       "#text": "",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "ROSALÍA, Estrella Morente & Silvia Pérez Cruz",
+     "url": "https://www.last.fm/music/ROSAL%C3%8DA,+Estrella+Morente+&+Silvia+P%C3%A9rez+Cruz/LUX",
+     "image": [
+      {
+       "#text": "",
+       "size": "small"
+      },
+      {
+       "#text": "",
+       "size": "medium"
+      },
+      {
+       "#text": "",
+       "size": "large"
+      },
+      {
+       "#text": "",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    },
+    {
+     "name": "LUX",
+     "artist": "Carminho, ROSALÍA",
+     "url": "https://www.last.fm/music/Carminho,+ROSAL%C3%8DA/LUX",
+     "image": [
+      {
+       "#text": "",
+       "size": "small"
+      },
+      {
+       "#text": "",
+       "size": "medium"
+      },
+      {
+       "#text": "",
+       "size": "large"
+      },
+      {
+       "#text": "",
+       "size": "extralarge"
+      }
+     ],
+     "streamable": "0",
+     "mbid": ""
+    }
+   ]
+  },
+  "@attr": {
+   "for": "lux rosalia"
+  }
+ }
+}

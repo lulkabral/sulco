@@ -30,8 +30,8 @@ export function VinylColorPicker({ value, color, onChange }: {
         {(Object.keys(VINYL_PRESETS) as (keyof typeof VINYL_PRESETS)[]).map((id) => (
           <Swatch key={id} label={labels[id]} active={value === id} onClick={() => onChange(id)} background={VINYL_PRESETS[id]} />
         ))}
-        <label className="relative grid size-11 shrink-0 place-items-center rounded-full focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-amber">
-          <span aria-hidden className={`relative size-8 rounded-full sm:size-9 ${custom ? "ring-2 ring-amber" : "ring-1 ring-white/25"}`}
+        <label className="relative grid size-11 shrink-0 place-items-center rounded-full focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-stage-ink">
+          <span aria-hidden className={`relative size-8 rounded-full sm:size-9 ${custom ? "ring-2 ring-stage-ink" : "ring-1 ring-stage-faint/40"}`}
             style={{ background: RAINBOW }}>
             {custom && <span className="absolute inset-[23%] rounded-full border border-stage-line" style={{ background: value }} />}
           </span>

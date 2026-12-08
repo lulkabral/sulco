@@ -130,3 +130,20 @@ export function validateAlbumName(raw: string | null): Validated<string> {
   const result = validateArtistName(raw);
   return result.ok ? result : { ok: false, message: "Nome de álbum inválido." };
 }
+
+/** Menor e maior busca aceita no Caixote. */
+export const SEARCH_MIN = 2;
+export const SEARCH_MAX = 80;
+
+/**
+ * Texto da busca de discos: de 2 a 80 letras, sem caracteres de controle. Vira minúsculas com
+ * espaços únicos, para "LUX  Rosalia" e "lux rosalia" usarem o mesmo cache (a busca do Last.fm
+ * não diferencia maiúsculas).
+ */
+export function validateSearchQuery(raw: string | null): Validated<string> {
+  const value = (raw ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  if (value.length < SEARCH_MIN || value.length > SEARCH_MAX || /[\u0000-\u001f\u007f]/.test(value)) {
+    return { ok: false, message: "Busca inválida." };
+  }
+  return { ok: true, value };
+}

@@ -13,9 +13,9 @@ describe("parseShowcase", () => {
     });
   });
 
-  it("pula item sem artista ou sem álbum e corta em 9", () => {
-    expect(SHOWCASE_MAX).toBe(9);
-    const itens = [{ artista: "A" }, { album: "B" }, ...Array.from({ length: 12 }, (_, i) => ({ artista: `X${i}`, album: "Y" }))];
+  it("pula item sem artista ou sem álbum e corta em 12", () => {
+    expect(SHOWCASE_MAX).toBe(12);
+    const itens = [{ artista: "A" }, { album: "B" }, ...Array.from({ length: 14 }, (_, i) => ({ artista: `X${i}`, album: "Y" }))];
     expect(parseShowcase({ itens }).items).toHaveLength(SHOWCASE_MAX);
     expect(parseShowcase({ itens }).items[0].artist).toBe("X0");
   });

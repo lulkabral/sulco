@@ -56,6 +56,10 @@ export type TopsCardData = {
   siteHost: string;
   /** Porcentagem das reproduções do artista #01 que vieram do disco #01 (card de Álbuns). */
   albumArtistSharePct?: number | null;
+  /** Total de scrobbles do período ("15% de tudo que você ouviu", Stories de Artistas). */
+  periodTotal?: number | null;
+  /** Duração da música nº 01 em segundos (tempo ouvindo, Stories de Músicas). */
+  topDurationSec?: number | null;
 };
 
 export type TopsCardOptions = {
@@ -518,7 +522,7 @@ function drawMasthead(ctx: Ctx, m: MastheadLayout, d: TopsCardData, o: TopsCardO
   ctx.restore();
 }
 
-function drawFooter(ctx: Ctx, m: MastheadLayout, d: TopsCardData, o: TopsCardOptions) {
+export function drawFooter(ctx: Ctx, m: MastheadLayout, d: TopsCardData, o: TopsCardOptions) {
   const f = o.font;
   const p = o.palette;
   const stories = o.format === "stories";

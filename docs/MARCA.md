@@ -11,28 +11,32 @@ Os tokens viram classes do Tailwind (`bg-room`, `bg-card`, `bg-terra`, `bg-stage
 
 | Token | Modo claro (Papel) | Modo escuro (Sala) | Uso |
 |---|---|---|---|
-| `room` | `#F4EEE3` | `#14110E` | fundo da página |
-| `card` | `#FAF6EE` | `#1D1814` | cartões e campos |
-| `card-2` | `#EDE4D4` | `#26201B` | superfície secundária / hover |
-| `rule` | `#DFD3BE` | `#2E2721` | divisórias finas |
-| `line` | `#CFC0A8` | `#3C332C` | bordas de controles e cartões |
-| `ink` | `#191512` | `#F4EEE6` | texto principal |
-| `soft` | `#594F45` | `#B5ABA0` | texto de apoio |
-| `ink-faint` | `#6B6054` | `#9D9286` | detalhes pequenos |
+| `room` | `#F4EEE3` | `#0B0B0B` | fundo da página |
+| `card` | `#FAF6EE` | `#151515` | cartões e campos |
+| `card-2` | `#EDE4D4` | `#1F1F1F` | superfície secundária / hover |
+| `rule` | `#DFD3BE` | `#262626` | divisórias finas |
+| `line` | `#CFC0A8` | `#343434` | bordas de controles e cartões |
+| `ink` | `#191512` | `#F4F4F3` | texto principal |
+| `soft` | `#594F45` | `#B4B4B1` | texto de apoio |
+| `ink-faint` | `#6B6054` | `#9B9B97` | detalhes pequenos |
 | `terra` / `terra-ink` | `#B83E16` / `#FFF9F2` | `#BC421A` / `#FFF9F2` | faixas e blocos vibrantes (discos da vitrine, gêneros) |
 | `terra-text` | `#B83E16` | `#F07D54` | destaque terracota em texto sobre `room`/`card` |
-| `cta` / `cta-ink` | `#191512` / `#FAF6EE` | `#E8A13A` / `#1D1204` | botão principal e aba ativa |
-| `stage` / `stage-card` | `#181411` / `#221C18` | `#1B1613` / `#241E19` | palco escuro dedicado ao pôster/grade |
-| `amber` / `amber-ink` | `#E8A13A` / `#2A1A05` | `#E8A13A` / `#2A1A05` | destaque do palco e do vinil |
+| `cta` / `cta-ink` | `#191512` / `#FAF6EE` | `#E8A13A` / `#1D1204` | botão principal (ações: Entrar, Baixar, Montar meu caixote) |
+| `stage` / `stage-card` | `#FAF6EE` / `#F1E9DC` | `#111111` / `#1B1B1B` | palco do pôster/grade (segue o tema desde 06/12/2026) |
+| `amber` / `amber-ink` | `#8A5000` / `#FFF9F2` | `#E8A13A` / `#2A1A05` | destaque da interface (no claro, âmbar escuro para ter AA no papel; o disco do logo continua `#E8A13A`) |
 | `danger` | `#B8321C` | `#FF9B85` | erro do formulário |
 | `trend-up` / `trend-down` / `trend-new` | `#147538` / `#C92A2A` / `#1D64D8` | `#3ECF7C` / `#F46666` / `#5CA4FF` | setas de subida/queda e bolinha de estreia nas listas (no cartão terracota de Gêneros, entram numa pílula escura com os tons claros `*-stage`) |
 | `vinyl` / `vinyl-groove` | `#0B0A09` / `#1B1714` | `#0B0A09` / `#1B1714` | sulcos dos discos |
+
+**Selecionado × ação (07/12/2026):** opção escolhida (aba do perfil, período, formato, número, chave ligada, bolinha de cor) fica preenchida com a cor do texto: `bg-ink text-room` na página e `bg-stage-ink text-stage` no palco (creme no escuro, carvão no claro), sem sombra. O laranja (`cta`/`amber`) fica só para botões de ação. As abas do perfil separam "ver" (Visão geral) de "criar" (Recap, Grade, Tops, Caixote) com um traço e a palavra "criar" (a partir de 520 px).
+
+**Três níveis de botão (07/12/2026):** principal = laranja cheio, um por tela (Entrar, Baixar imagem, Montar meu caixote); secundário = contorno neutro (`border-line text-ink` na página, `border-stage-line text-stage-ink` no palco: Copiar imagem, Criar card, Levar para o caixote, Buscar disco, Escolher outro período, Ver as N últimas); discreto = texto com seta, sem sublinhado (Ver guia rápido →, Ver na prévia ↓). Laranja não aparece em texto nem em dado: rótulos e barras de gráfico usam terracota ou neutro. O contorno de foco do teclado é neutro (`--focus-ring` = cor do texto).
 
 **Imagens geradas no canvas:** o recap (`src/lib/recap/*`), a grade (`src/lib/grid/*`) e a prévia do link (`src/app/og/*`) continuam usando `src/lib/theme.ts` e `src/lib/recap/palettes.ts`. No perfil, **Cor do vinil** aparece no **Toca-discos** e em **Top Álbuns**. Inclui preto clássico, cor automática que contrasta com a capa nº 1, seis cores prontas e uma cor personalizada pelo seletor do navegador. A escolha fica no `localStorage` e vale para a prévia e para o arquivo baixado. A paleta do card é independente.
 
 ### Destaque do palco no perfil (`AccentScope`)
 
-As paletas da imagem (Âmbar, Meia-noite, Vinho, Papel, Lilás e Cor da capa) moram em `src/lib/recap/palettes.ts`. Na página do perfil, `AccentScope` troca `--accent`, `--accent-hover` e `--accent-ink` pelo destaque da paleta escolhida quando ela passa no contraste AA (`uiAccentFor`, em `src/lib/recap/ui-accent.ts`). Como o palco do pôster/grade (`bg-stage`) é sempre escuro nos dois temas, esse destaque mantém contraste AA tanto no modo claro quanto no modo escuro.
+As paletas da imagem (Preto, padrão desde 08/12/2026 no lugar do Âmbar; Meia-noite, Vinho, Papel, Lilás e as outras; e Cor da capa) moram em `src/lib/recap/palettes.ts`. Na página do perfil, `AccentScope` troca `--accent`, `--accent-hover` e `--accent-ink` pelo destaque da paleta escolhida quando ela passa no contraste AA (`uiAccentFor`, em `src/lib/recap/ui-accent.ts`). Desde 06/12/2026 o modo escuro é preto neutro (antes marrom) e o palco do pôster/grade (`bg-stage`) segue o tema: claro no modo claro, escuro no escuro. Por isso o destaque tem duas versões: `uiAccentFor` (escuro) e `uiAccentLightFor` (claro, a mesma cor escurecida até ter 4,5:1 sobre o papel); o `AccentScope` passa as duas e o `.accent-scope` do `globals.css` escolhe a do tema aberto.
 
 O disco do logo é sempre âmbar.
 

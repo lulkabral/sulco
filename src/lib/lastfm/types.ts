@@ -93,6 +93,96 @@ export type Scrobble = {
   playedAt: number;
 };
 
+/** Uma das últimas faixas da pessoa ("Tocadas recentemente"). */
+export type RecentTrack = {
+  artist: string;
+  /** Nome do álbum, ou "" se o Last.fm não souber. */
+  album: string;
+  name: string;
+  url: string;
+  /** Capa do álbum (300 px), ou null. */
+  imageUrl: string | null;
+  /** Quando tocou (timestamp UNIX em segundos), ou null se está tocando agora. */
+  playedAt: number | null;
+  /** Está tocando agora (o Last.fm manda no topo, sem data). */
+  nowPlaying: boolean;
+};
+
+export type RecentTracksResponse = {
+  user: string;
+  tracks: RecentTrack[];
+};
+
+/** Períodos da tabela "Ao longo do tempo" da ficha do artista. */
+export const STANDING_PERIODS = ["7day", "1month", "lastMonth", "12month", "overall"] as const;
+export type StandingPeriod = (typeof STANDING_PERIODS)[number];
+
+/** Plays e posição de um artista num período; null quando não dá para saber (fora da lista que o Last.fm entrega). */
+export type ArtistStanding = { period: StandingPeriod; plays: number | null; rank: number | null };
+
+/**
+ * Ficha de um artista para um usuário (rota /api/lastfm/artist-profile, 1ª parte do stream).
+ * As favoritas de sempre vêm logo depois, na 2ª parte, como ArtistFavorites.
+ */
+export type ArtistProfile = {
+  artist: string;
+  /** Plays da pessoa com o artista, desde sempre. */
+  userPlays: number | null;
+  listeners: number | null;
+  globalPlays: number | null;
+  tags: string[];
+  similar: string[];
+  standings: ArtistStanding[];
+};
+
+/** Ficha de uma música para um usuário (rota /api/lastfm/track-profile). */
+export type TrackProfile = {
+  track: string;
+  artist: string;
+  /** Álbum da música, ou null se o Last.fm não souber. */
+  album: string | null;
+  /** Plays da pessoa com a música, desde sempre. */
+  userPlays: number | null;
+  listeners: number | null;
+  globalPlays: number | null;
+  durationSec: number | null;
+  tags: string[];
+  standings: ArtistStanding[];
+  /** Outras músicas do mesmo artista mais ouvidas pela pessoa desde sempre. */
+  moreByArtist: { name: string; plays: number }[];
+};
+
+/** Músicas e álbuns de um artista que a pessoa mais ouviu num período (rota /api/lastfm/artist-favorites). */
+export type ArtistFavorites = {
+  period: StandingPeriod;
+  tracks: { name: string; plays: number }[];
+  albums: { name: string; plays: number; imageUrl: string | null }[];
+};
+
+/** Ficha de um álbum para um usuário (rota /api/lastfm/album-profile). */
+/** Faixas de um álbum com os plays de um período (rota album-tracks). */
+export type AlbumTracks = {
+  period: StandingPeriod;
+  tracks: { name: string; durationSec: number | null; plays: number | null }[];
+};
+
+export type AlbumProfile = {
+  album: string;
+  artist: string;
+  imageUrl: string | null;
+  /** Plays da pessoa com o álbum, desde sempre. */
+  userPlays: number | null;
+  listeners: number | null;
+  globalPlays: number | null;
+  tags: string[];
+  standings: ArtistStanding[];
+  /**
+   * Faixas na ordem do disco, com os plays de sempre da pessoa. null: fora das 1.000 músicas
+   * mais ouvidas dela (não dá para saber; quase sempre poucas vezes).
+   */
+  tracks: { name: string; durationSec: number | null; plays: number | null }[];
+};
+
 export type ScrobblePage = {
   page: number;
   totalPages: number;
@@ -129,4 +219,17 @@ export type AlbumInfoResponse = {
   album: string;
   imageUrl: string | null;
   trackCount: number | null;
+};
+
+/** Um disco achado na busca do Caixote (`album.search`). */
+export type AlbumSearchItem = {
+  album: string;
+  artist: string;
+  imageUrl: string | null;
+};
+
+/** Resposta de `/api/lastfm/album-search`. */
+export type AlbumSearchResponse = {
+  query: string;
+  results: AlbumSearchItem[];
 };

@@ -10,10 +10,14 @@ import { rankTrendingAlbums, type TrendingCover } from "@/lib/trending";
 import { LastfmError, mapLastfmError } from "./errors";
 import {
   countChartItems,
+  normalizeAlbumSearch,
   getLastfmErrorNumber,
   normalizeAlbumCover,
   normalizeAlbumTrackCount,
   normalizeArtistStats,
+  normalizeAlbumUserInfo,
+  normalizeArtistUserInfo,
+  normalizeTrackUserInfo,
   normalizeTrackCover,
   normalizeTrackDuration,
   normalizeTrackAlbum,
@@ -25,17 +29,47 @@ import {
   sumChartPlays,
   normalizeRecentTotal,
   normalizeScrobblePage,
+  normalizeRecentTracks,
   normalizeTop,
   normalizeUserInfo,
 } from "./normalize";
+import {
+  albumTrackPlays,
+  itemsOfArtist,
+  PROFILE_ALBUM_LOOKUPS,
+  PROFILE_ALBUMS,
+  PROFILE_MORE_TRACKS,
+  PROFILE_SIMILAR,
+  PROFILE_TOP_LIMIT,
+  PROFILE_TRACKS,
+  profileTags,
+  sameArtist,
+  sameTrack,
+  standingOf,
+} from "@/lib/artist-profile";
+import { getDeezerAlbumTracks } from "@/lib/deezer-client";
+import { STANDING_PERIODS } from "./types";
 import type {
+  AlbumProfile,
+  AlbumSearchItem,
+  AlbumTracks,
+  ArtistFavorites,
+  ArtistProfile,
+  ArtistStanding,
   ArtistTagsResponse,
   ChartResponse,
   ErrorCode,
   Period,
+  RecentTracksResponse,
   ScrobblePage,
+  StandingPeriod,
+  TopAlbum,
+  TopArtist,
+  TopItem,
   TopResponse,
+  TopTrack,
   TopType,
+  TrackProfile,
   UserInfo,
 } from "./types";
 
@@ -60,6 +94,7 @@ const ALLOWED_METHODS = [
   "album.getInfo",
   "track.getInfo",
   "chart.getTopTracks",
+  "album.search",
 ] as const;
 type Method = (typeof ALLOWED_METHODS)[number];
 
@@ -72,13 +107,17 @@ const TRANSIENT_ERRORS = new Set([8, 11, 16]);
 
 /**
  * Por quanto tempo guardar cada tipo de resposta (docs/LASTFM.md):
+ * - live: últimas faixas ("Tocadas recentemente"), 1 min "fresco", expira em 2 min;
  * - short: dados do usuário, 10 min "fresco", expira em 30 min;
+ * - hour: tops de sempre do usuário nas fichas (mudam devagar e são grandes): 1 h, expira em 2 h;
  * - day: scrobbles de intervalo encerrado: 1 dia "fresco", expira em 7;
  * - week: tags de artista, mudam pouco: 7 dias "fresco", expira em 14;
  * - month: capas de álbum, quase nunca mudam: 30 dias "fresco", expira em 60.
  */
 const CACHE_PROFILES = {
+  live: { revalidate: 60, expire: 120 },
   short: { revalidate: 600, expire: 1800 },
+  hour: { revalidate: 3600, expire: 7200 },
   day: { revalidate: 86_400, expire: 604_800 },
   week: { revalidate: 604_800, expire: 1_209_600 },
   month: { revalidate: 2_592_000, expire: 5_184_000 },
@@ -99,6 +138,7 @@ const SHARED_METHODS: ReadonlySet<Method> = new Set<Method>([
   "album.getInfo",
   "track.getInfo",
   "chart.getTopTracks",
+  "album.search",
 ]);
 
 /** Esperas antes de tentar de novo quando o Last.fm pede calma (erro 29), com um pouco de sorteio. */
@@ -224,7 +264,8 @@ async function callLastfm(
   if (!(ALLOWED_METHODS as readonly string[]).includes(method)) {
     throw new LastfmError("BAD_REQUEST", "Método não permitido.");
   }
-  const result = SHARED_METHODS.has(method)
+  // Pedido com usuário (ex.: artist.getInfo com os plays da pessoa) não vai para o cache dividido.
+  const result = SHARED_METHODS.has(method) && !("username" in params)
     ? await fetchLastfmShared(method, params, cache)
     : await fetchLastfmCached(method, params, cache);
   if (!result.ok) throw new LastfmError(result.code);
@@ -345,6 +386,22 @@ export async function getQuickTopGenres(
   );
 }
 
+/** Quantas faixas mostrar em "Tocadas recentemente". */
+export const RECENT_LIMIT = 20;
+
+/**
+ * Últimas faixas da pessoa, com a que está tocando agora (se houver).
+ * 1 chamada, guardada 1 minuto: o bastante para não repetir a consulta a cada visita.
+ */
+export async function getRecentTracks(username: string): Promise<RecentTracksResponse> {
+  const raw = await callLastfm(
+    "user.getRecentTracks",
+    { user: username, limit: String(RECENT_LIMIT) },
+    "live",
+  );
+  return { user: username, tracks: normalizeRecentTracks(raw, RECENT_LIMIT) };
+}
+
 /** Scrobbles por página (máximo documentado do `user.getRecentTracks`). */
 const SCROBBLES_PER_PAGE = 200;
 
@@ -437,6 +494,19 @@ export async function getAlbumInfo(
   }
 }
 
+/** Quantos resultados pedir ao Last.fm: sobra para tirar as repetições e ainda mostrar 12. */
+const SEARCH_FETCH = 30;
+export const SEARCH_RESULTS = 12;
+
+/**
+ * Busca de discos do Caixote (`album.search`, acha pelo nome do disco e do artista), já sem as
+ * repetições. Não depende de quem pede: 1 dia no cache dividido entre os servidores.
+ */
+export async function searchAlbums(query: string): Promise<AlbumSearchItem[]> {
+  const raw = await callLastfm("album.search", { album: query, limit: String(SEARCH_FETCH) }, "day");
+  return normalizeAlbumSearch(raw, SEARCH_RESULTS);
+}
+
 /** Capa de um álbum (`album.getInfo`), reaproveitando o mesmo cache de 30 dias. */
 export async function getAlbumCover(artist: string, album: string): Promise<string | null> {
   return (await getAlbumInfo(artist, album)).imageUrl;
@@ -458,6 +528,376 @@ export async function getArtistStats(
     }
     throw err;
   }
+}
+
+// ---------- fichas (artista, música, álbum) ----------
+
+/** Fila de no máximo `max` chamadas ao mesmo tempo para uma ficha (regra do projeto: 3 a 4). */
+function createLimiter(max: number) {
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  return async <T>(fn: () => Promise<T>): Promise<T> => {
+    if (active >= max) await new Promise<void>((resolve) => waiting.push(resolve));
+    active++;
+    try {
+      return await fn();
+    } finally {
+      active--;
+      waiting.shift()?.();
+    }
+  };
+}
+type Limiter = ReturnType<typeof createLimiter>;
+
+/**
+ * Quantas páginas de 1.000 ler de cada top. O Last.fm entrega no máximo 1.000 itens por página:
+ * quem tem 15 mil músicas diferentes tem 16 páginas. 5 páginas de músicas cobrem tudo o que a
+ * pessoa ouviu umas 5 vezes ou mais; o que fica de fora é perguntado um a um quando precisa.
+ */
+const PROFILE_PAGES: Record<TopType, number> = { tracks: 5, albums: 2, artists: 3 };
+/**
+ * Quando um álbum tem faixas que não estão nas 5 páginas, lê o top de músicas de sempre até
+ * aqui (20 mil músicas). As páginas ficam 1 hora em cache e servem para as próximas fichas.
+ * Perguntar faixa por faixa não serve: o histórico guarda "Heaven Baby (feat. ZAYN)", e o
+ * track.getInfo de "Heaven Baby" (nome da Deezer) responde 0.
+ */
+const ALBUM_TRACK_PAGES = 20;
+
+type PeriodList<T> = { period: StandingPeriod; items: T[]; complete: boolean };
+
+/**
+ * Página curta lida antes das de 1.000 quando a ficha só procura um item (a posição do artista,
+ * da música ou do álbum): 200 itens vêm em ~0,5 s e ~160 KB, contra ~2,5 s e ~800 KB de uma
+ * página de 1.000. Quem a pessoa abre na Visão geral quase sempre está aqui.
+ */
+const PROFILE_PROBE_LIMIT = 200;
+
+type ListOptions<T> = {
+  /** Até quantas páginas de 1.000 ler (padrão: PROFILE_PAGES do tipo). */
+  maxPages?: number;
+  /** Já achou o que precisava nestes itens (em ordem de plays): não lê as próximas páginas. */
+  enough?: (items: T[]) => boolean;
+  /** Ler antes a página curta (PROFILE_PROBE_LIMIT) e parar nela se `enough` for verdade. */
+  probe?: boolean;
+};
+
+/**
+ * Top de artistas, músicas ou álbuns de um período da tabela "Ao longo do tempo", lendo até
+ * `maxPages` páginas (a 1ª diz quantas são), e se a lista ficou completa. Com `enough`, para
+ * assim que achar o que precisa (a lista volta incompleta). O mês anterior vem do gráfico (uma
+ * chamada só, lista inteira). Falha devolve null: a parte fica vazia na ficha.
+ */
+async function userPeriodList<T extends TopItem>(
+  gate: Limiter,
+  username: string,
+  type: TopType,
+  period: StandingPeriod,
+  lastMonth: { from: number; to: number } | null,
+  { maxPages = PROFILE_PAGES[type], enough, probe = false }: ListOptions<T> = {},
+): Promise<PeriodList<T> | null> {
+  try {
+    if (period === "lastMonth") {
+      if (!lastMonth) return null;
+      const chart = await gate(() => getChart(username, type, lastMonth.from, lastMonth.to, Number.MAX_SAFE_INTEGER));
+      return { period, items: chart.items as T[], complete: chart.items.length >= chart.totalItems };
+    }
+    const page = (n: number, limit = PROFILE_TOP_LIMIT) =>
+      gate(() =>
+        callLastfm(
+          TOP_METHODS[type],
+          { user: username, period, limit: String(limit), page: String(n) },
+          period === "overall" ? "hour" : "short",
+        ),
+      );
+    if (probe && enough) {
+      const short = normalizeTop(type, await page(1, PROFILE_PROBE_LIMIT));
+      const items = short.items as T[];
+      const complete = items.length >= short.total;
+      if (complete || enough(items)) return { period, items, complete };
+    }
+    const first = normalizeTop(type, await page(1));
+    const total = first.total;
+    if (enough?.(first.items as T[])) {
+      return { period, items: first.items as T[], complete: first.items.length >= total };
+    }
+    const pages = Math.min(Math.ceil(total / PROFILE_TOP_LIMIT), maxPages);
+    const rest = await Promise.all(Array.from({ length: Math.max(pages - 1, 0) }, (_, i) => page(i + 2)));
+    const items = [...first.items, ...rest.flatMap((raw) => normalizeTop(type, raw).items)] as T[];
+    return { period, items, complete: items.length >= total };
+  } catch {
+    return null;
+  }
+}
+
+/** Plays e posição em cada linha da tabela, a partir das listas dos 5 períodos. */
+function standingsFrom<T extends TopItem>(
+  lists: (PeriodList<T> | null)[],
+  isThis: (item: T) => boolean,
+  userPlays: number | null,
+): ArtistStanding[] {
+  const standings = lists
+    .filter((l): l is PeriodList<T> => l !== null)
+    .map((l) => ({ period: l.period, ...standingOf(l.items, l.complete, isThis) }));
+  // "Sempre" fora das páginas lidas: os plays vêm da ficha do Last.fm (a posição fica sem saber).
+  const overall = standings.find((x) => x.period === "overall");
+  if (overall && overall.plays === null) overall.plays = userPlays;
+  return standings;
+}
+
+/**
+ * As listas dos 5 períodos para achar um item (`isThis`): cada uma começa pela página curta e só
+ * lê as de 1.000 se ele não estiver nela. `enough` pede mais de uma lista (ex.: mais músicas do
+ * mesmo artista na de sempre).
+ */
+const periodLists = <T extends TopItem>(
+  gate: Limiter,
+  username: string,
+  type: TopType,
+  lastMonth: { from: number; to: number } | null,
+  isThis: (item: T) => boolean,
+  enough: (items: T[], period: StandingPeriod) => boolean = (items) => items.some(isThis),
+) =>
+  Promise.all(
+    STANDING_PERIODS.map((period) =>
+      userPeriodList<T>(gate, username, type, period, lastMonth, { probe: true, enough: (items) => enough(items, period) }),
+    ),
+  );
+
+/** Quantas chamadas ao Last.fm uma ficha faz ao mesmo tempo (regra do projeto: 3 a 4). */
+const PROFILE_CONCURRENCY = 4;
+
+/**
+ * Já tem as favoritas do artista nesta parte do top (em ordem de plays): `max` itens dele, ou
+ * os plays dos itens achados já somam tudo o que a pessoa ouviu dele (não sobra nenhum).
+ */
+function enoughOfArtist<T extends { artist: string; playcount: number }>(
+  names: readonly string[],
+  max: number,
+  userPlays: number | null,
+) {
+  return (items: T[]) => {
+    const found = itemsOfArtist(items, names, max);
+    if (found.length >= max) return true;
+    return userPlays !== null && found.reduce((n, item) => n + item.playcount, 0) >= userPlays;
+  };
+}
+
+/**
+ * Ficha de um artista para um usuário, em duas partes: `profile` (plays desde sempre, alcance,
+ * tags, parecidos e posição em cada período) e `favorites`, uma promessa com as músicas e
+ * álbuns dele no top de sempre da pessoa, que pode levar mais (páginas de 1.000). A rota
+ * manda a 1ª parte assim que fica pronta e a 2ª depois.
+ * As listas param assim que acham o artista (e as favoritas dele): para quem está no topo,
+ * bastam páginas curtas e uma de 1.000. Quem a pessoa nunca ouviu não lê lista nenhuma.
+ * Tudo passa pela mesma fila; as listas da tabela entram primeiro, para a 1ª parte sair logo.
+ */
+export async function getArtistProfile(
+  username: string,
+  artist: string,
+  lastMonth: { from: number; to: number } | null,
+): Promise<{ profile: ArtistProfile; favorites: Promise<ArtistFavorites> }> {
+  const gate = createLimiter(PROFILE_CONCURRENCY);
+  const info = normalizeArtistUserInfo(
+    await gate(() => callLastfm("artist.getInfo", { artist, username, autocorrect: "1" })),
+  );
+  const names = [artist, info.name];
+  const isThis = (a: TopArtist) => sameArtist(names)(a.name);
+  const base = {
+    artist: info.name || artist,
+    userPlays: info.userPlays,
+    listeners: info.listeners,
+    globalPlays: info.globalPlays,
+    tags: profileTags(info.tags, names),
+    similar: info.similar.slice(0, PROFILE_SIMILAR),
+  };
+  // Nunca ouviu (ex.: um "Parecido"): 0 em todos os períodos, sem favoritas.
+  if (info.userPlays === 0) {
+    return {
+      profile: { ...base, standings: STANDING_PERIODS.map((period) => ({ period, plays: 0, rank: null })) },
+      favorites: Promise.resolve({ period: "overall", tracks: [], albums: [] }),
+    };
+  }
+  const standings = periodLists<TopArtist>(gate, username, "artists", lastMonth, isThis);
+  // userPeriodList nunca rejeita (falha vira null), então esta promessa também não.
+  const favorites = Promise.all([
+    userPeriodList<TopTrack>(gate, username, "tracks", "overall", null, {
+      enough: enoughOfArtist(names, PROFILE_TRACKS, info.userPlays),
+    }),
+    userPeriodList<TopAlbum>(gate, username, "albums", "overall", null, {
+      enough: enoughOfArtist(names, PROFILE_ALBUMS, info.userPlays),
+    }),
+  ]).then(([tracks, albums]): ArtistFavorites => ({
+    period: "overall",
+    tracks: itemsOfArtist(tracks?.items ?? [], names, PROFILE_TRACKS).map((t) => ({ name: t.name, plays: t.playcount })),
+    albums: itemsOfArtist(albums?.items ?? [], names, PROFILE_ALBUMS).map((a) => ({
+      name: a.name,
+      plays: a.playcount,
+      imageUrl: a.imageUrl ?? null,
+    })),
+  }));
+  return { profile: { ...base, standings: standingsFrom(await standings, isThis, info.userPlays) }, favorites };
+}
+
+/**
+ * Ficha de uma música para um usuário: plays desde sempre, alcance, duração, álbum, posição
+ * em cada período (no top de músicas) e as outras músicas do mesmo artista no top de sempre.
+ */
+export async function getTrackProfile(
+  username: string,
+  artist: string,
+  track: string,
+  lastMonth: { from: number; to: number } | null,
+): Promise<TrackProfile> {
+  const gate = createLimiter(PROFILE_CONCURRENCY);
+  const raw = await gate(() => callLastfm("track.getInfo", { artist, track, username, autocorrect: "1" }));
+  const info = normalizeTrackUserInfo(raw);
+  const artists = [artist, info.artist];
+  const isThis = sameTrack([track, info.name], artists);
+  // Na lista de sempre, além da música, as outras do artista para "Mais de {artista}".
+  const lists = await periodLists<TopTrack>(gate, username, "tracks", lastMonth, isThis, (items, period) =>
+    items.some(isThis) &&
+    (period !== "overall" || itemsOfArtist(items, artists, PROFILE_TRACKS + 1).length > PROFILE_MORE_TRACKS),
+  );
+  const overall = lists.find((l) => l?.period === "overall");
+  return {
+    track: info.name || track,
+    artist: info.artist || artist,
+    album: normalizeTrackAlbum(raw)?.title ?? null,
+    userPlays: info.userPlays,
+    listeners: info.listeners,
+    globalPlays: info.globalPlays,
+    durationSec: normalizeTrackDuration(raw),
+    tags: profileTags(info.tags, artists),
+    standings: standingsFrom(lists, isThis, info.userPlays),
+    moreByArtist: itemsOfArtist(overall?.items ?? [], artists, PROFILE_TRACKS + 1)
+      .filter((t) => !isThis(t))
+      .slice(0, PROFILE_MORE_TRACKS)
+      .map((t) => ({ name: t.name, plays: t.playcount })),
+  };
+}
+
+/** Músicas e álbuns de um artista que a pessoa mais ouviu num período. */
+export async function getArtistFavorites(
+  username: string,
+  artist: string,
+  period: StandingPeriod,
+  lastMonth: { from: number; to: number } | null,
+): Promise<ArtistFavorites> {
+  const gate = createLimiter(PROFILE_CONCURRENCY);
+  const [tracks, albums] = await Promise.all([
+    userPeriodList<TopTrack>(gate, username, "tracks", period, lastMonth, {
+      enough: enoughOfArtist([artist], PROFILE_TRACKS, null),
+    }),
+    userPeriodList<TopAlbum>(gate, username, "albums", period, lastMonth, {
+      enough: enoughOfArtist([artist], PROFILE_ALBUMS, null),
+    }),
+  ]);
+  return {
+    period,
+    tracks: itemsOfArtist(tracks?.items ?? [], [artist], PROFILE_TRACKS).map((t) => ({ name: t.name, plays: t.playcount })),
+    albums: itemsOfArtist(albums?.items ?? [], [artist], PROFILE_ALBUMS).map((a) => ({
+      name: a.name,
+      plays: a.playcount,
+      imageUrl: a.imageUrl ?? null,
+    })),
+  };
+}
+
+/** Faixas de um álbum na ordem do disco: do Last.fm e, se ele não tiver (lançamentos recentes), da Deezer. */
+async function albumInfoAndTracks(gate: Limiter, username: string, artist: string, album: string) {
+  const info = normalizeAlbumUserInfo(
+    await gate(() => callLastfm("album.getInfo", { artist, album, username, autocorrect: "1" })),
+  );
+  const who = info.artist || artist;
+  const tracks =
+    info.tracks.length > 0 ? info.tracks : await getDeezerAlbumTracks(who, info.name || album).catch(() => []);
+  return { info, who, tracks };
+}
+
+/**
+ * Plays de cada faixa do disco num período, achados no top de músicas daquele período (com os
+ * nomes escritos de outro jeito também, `albumTrackPlays`). Em "Sempre", se faltar alguma faixa,
+ * lê o top inteiro (até ALBUM_TRACK_PAGES) e, se ainda faltar, pergunta uma a uma.
+ */
+async function albumTrackPlaysIn(
+  gate: Limiter,
+  username: string,
+  artists: string[],
+  who: string,
+  albumTracks: { name: string; durationSec: number | null }[],
+  period: StandingPeriod,
+  lastMonth: { from: number; to: number } | null,
+): Promise<(number | null)[]> {
+  if (albumTracks.length === 0) return [];
+  let list = await userPeriodList<TopTrack>(gate, username, "tracks", period, lastMonth);
+  let plays = albumTrackPlays(albumTracks, list?.items ?? [], artists, list?.complete ?? false);
+  if (period !== "overall") return plays;
+
+  if (plays.includes(null) && list && !list.complete) {
+    list = await userPeriodList<TopTrack>(gate, username, "tracks", "overall", null, { maxPages: ALBUM_TRACK_PAGES });
+    plays = albumTrackPlays(albumTracks, list?.items ?? [], artists, list?.complete ?? false);
+  }
+  const missing = plays
+    .map((p, i) => (p === null ? i : -1))
+    .filter((i) => i >= 0)
+    .slice(0, PROFILE_ALBUM_LOOKUPS);
+  const found = await Promise.all(
+    missing.map((i) =>
+      gate(() => callLastfm("track.getInfo", { artist: who, track: albumTracks[i].name, username, autocorrect: "1" }))
+        .then((r) => normalizeTrackUserInfo(r).userPlays)
+        .catch(() => null),
+    ),
+  );
+  missing.forEach((i, j) => {
+    plays[i] = found[j];
+  });
+  return plays;
+}
+
+/**
+ * Ficha de um álbum para um usuário: plays desde sempre, alcance, posição em cada período e as
+ * faixas do disco com os plays de sempre de cada uma.
+ */
+export async function getAlbumProfile(
+  username: string,
+  artist: string,
+  album: string,
+  lastMonth: { from: number; to: number } | null,
+): Promise<AlbumProfile> {
+  const gate = createLimiter(PROFILE_CONCURRENCY);
+  const { info, who, tracks: albumTracks } = await albumInfoAndTracks(gate, username, artist, album);
+  const artists = [artist, info.artist];
+  const isThisAlbum = sameTrack([album, info.name], artists);
+  const [albumLists, plays] = await Promise.all([
+    periodLists<TopAlbum>(gate, username, "albums", lastMonth, isThisAlbum),
+    albumTrackPlaysIn(gate, username, artists, who, albumTracks, "overall", null),
+  ]);
+
+  return {
+    album: info.name || album,
+    artist: who,
+    imageUrl: info.imageUrl,
+    userPlays: info.userPlays,
+    listeners: info.listeners,
+    globalPlays: info.globalPlays,
+    tags: profileTags(info.tags, artists),
+    standings: standingsFrom(albumLists, isThisAlbum, info.userPlays),
+    tracks: albumTracks.map((t, i) => ({ ...t, plays: plays[i] })),
+  };
+}
+
+/** Faixas de um álbum com os plays de um período (a escolha de período da ficha do álbum). */
+export async function getAlbumTracks(
+  username: string,
+  artist: string,
+  album: string,
+  period: StandingPeriod,
+  lastMonth: { from: number; to: number } | null,
+): Promise<AlbumTracks> {
+  const gate = createLimiter(PROFILE_CONCURRENCY);
+  const { info, who, tracks } = await albumInfoAndTracks(gate, username, artist, album);
+  const plays = await albumTrackPlaysIn(gate, username, [artist, info.artist], who, tracks, period, lastMonth);
+  return { period, tracks: tracks.map((t, i) => ({ ...t, plays: plays[i] })) };
 }
 
 /**

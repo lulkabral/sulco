@@ -8,6 +8,8 @@ const getUserInfoMock = vi.fn();
 const getChartMock = vi.fn();
 const getTrackInfoMock = vi.fn();
 const getDeezerTrackCoverMock = vi.fn();
+const searchAlbumsMock = vi.fn();
+const getDeezerAlbumCoverMock = vi.fn();
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/lastfm/client", async () => {
@@ -17,6 +19,7 @@ vi.mock("@/lib/lastfm/client", async () => {
     getUserInfo: (...args: unknown[]) => getUserInfoMock(...args),
     getChart: (...args: unknown[]) => getChartMock(...args),
     getTrackInfo: (...args: unknown[]) => getTrackInfoMock(...args),
+    searchAlbums: (...args: unknown[]) => searchAlbumsMock(...args),
   };
 });
 vi.mock("@/lib/deezer-client", async () => {
@@ -24,6 +27,7 @@ vi.mock("@/lib/deezer-client", async () => {
   return {
     ...actual,
     getDeezerTrackCover: (...args: unknown[]) => getDeezerTrackCoverMock(...args),
+    getDeezerAlbumCover: (...args: unknown[]) => getDeezerAlbumCoverMock(...args),
   };
 });
 vi.mock("@/lib/preview/server", () => ({
@@ -45,6 +49,8 @@ describe("GET /api/lastfm/[endpoint]", () => {
     getChartMock.mockReset();
     getTrackInfoMock.mockReset();
     getDeezerTrackCoverMock.mockReset();
+    searchAlbumsMock.mockReset();
+    getDeezerAlbumCoverMock.mockReset();
   });
 
   it("devolve 404 para endpoints fora da lista fechada (inclusive chaves de protótipo)", async () => {
@@ -60,12 +66,19 @@ describe("GET /api/lastfm/[endpoint]", () => {
       "user",
       "top",
       "scrobbles",
+      "recent",
       "chart",
       "tags",
       "tag",
       "album",
+      "album-search",
       "artist",
       "artist-stats",
+      "artist-profile",
+      "track-profile",
+      "artist-favorites",
+      "album-profile",
+      "album-tracks",
       "track",
       "beatback",
     ];
@@ -75,6 +88,15 @@ describe("GET /api/lastfm/[endpoint]", () => {
       const body = (await res.json()) as { error?: { code?: string } };
       expect(body.error?.code).toBe("BAD_REQUEST");
     }
+  });
+
+  it("artist-profile exige artista e recusa mês anterior inválido", async () => {
+    expect((await call("artist-profile", "user=rj")).status).toBe(400);
+    expect((await call("artist-profile", "user=rj&artist=Kelela&from=10")).status).toBe(400);
+    expect((await call("track-profile", "user=rj&artist=Kelela")).status).toBe(400);
+    expect((await call("album-profile", "user=rj&artist=Kelela")).status).toBe(400);
+    expect((await call("artist-favorites", "user=rj&artist=Kelela&period=3month")).status).toBe(400);
+    expect((await call("album-tracks", "user=rj&artist=Kelela&album=Raven&period=3month")).status).toBe(400);
   });
 
   it("aplica cache curto no navegador (max-age=300) nas respostas curtas", async () => {
@@ -168,5 +190,37 @@ describe("GET /api/lastfm/[endpoint]", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { imageUrl: string | null };
     expect(body.imageUrl).toContain("dzcdn.net");
+  });
+
+  it("album-search recusa busca curta demais", async () => {
+    for (const q of ["", "q=a", "q=%20%20"]) {
+      const res = await call("album-search", q);
+      expect(res.status).toBe(400);
+    }
+    expect(searchAlbumsMock).not.toHaveBeenCalled();
+  });
+
+  it("album-search normaliza a busca, completa capa faltante na Deezer e guarda 1 dia", async () => {
+    searchAlbumsMock.mockResolvedValue([
+      { album: "LUX", artist: "ROSALÍA", imageUrl: "https://lastfm.freetls.fastly.net/i/u/300x300/a.png" },
+      { album: "Raro", artist: "Alguém", imageUrl: null },
+    ]);
+    getDeezerAlbumCoverMock.mockResolvedValue("https://cdn-images.dzcdn.net/images/cover/x/1000x1000.jpg");
+    const res = await call("album-search", "q=%20LUX%20%20Rosal%C3%ADa%20");
+    expect(res.status).toBe(200);
+    expect(searchAlbumsMock).toHaveBeenCalledWith("lux rosalía");
+    expect(getDeezerAlbumCoverMock).toHaveBeenCalledTimes(1);
+    expect(getDeezerAlbumCoverMock).toHaveBeenCalledWith("Alguém", "Raro");
+    const body = await res.json();
+    expect(body.query).toBe("lux rosalía");
+    expect(body.results[1].imageUrl).toBe("https://cdn-images.dzcdn.net/images/cover/x/1000x1000.jpg");
+    expect(res.headers.get("cache-control")).toContain("s-maxage=86400");
+  });
+
+  it("album-search devolve o erro do Last.fm", async () => {
+    searchAlbumsMock.mockRejectedValue(new LastfmError("RATE_LIMITED"));
+    const res = await call("album-search", "q=lux");
+    expect(res.status).toBe(429);
+    expect((await res.json()).error.code).toBe("RATE_LIMITED");
   });
 });

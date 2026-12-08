@@ -21,18 +21,20 @@ export type Palette = {
 };
 
 export const PALETTES: readonly Palette[] = [
+  // Preto (08/12/2026, no lugar do Âmbar, a pedido do dono): fundo preto puro, texto branco e
+  // destaque em cinza bem claro, sem cor. É a primeira e a padrão.
   {
-    id: "ambar",
-    name: "Âmbar",
-    room: "#15120F",
-    card: "#221D19",
-    card2: "#2C2621",
-    line: "#3A322C",
-    ink: "#F4EEE6",
-    inkSoft: "#B5ABA0",
-    inkFaint: "#958B7F",
-    accent: "#E8A13A",
-    accentInk: "#2A1A05",
+    id: "preto",
+    name: "Preto",
+    room: "#000000",
+    card: "#141414",
+    card2: "#1E1E1E",
+    line: "#2E2E2E",
+    ink: "#FFFFFF",
+    inkSoft: "#B5B5B5",
+    inkFaint: "#8F8F8F",
+    accent: "#E8E8E8",
+    accentInk: "#000000",
   },
   {
     id: "meia-noite",
@@ -100,17 +102,17 @@ export const PALETTES: readonly Palette[] = [
     accentInk: "#0E1613",
   },
   {
-    id: "rosa",
-    name: "Rosa",
-    room: "#FF6BB9",
-    card: "#FF82C4",
-    card2: "#FF99CF",
-    line: "#DC4A98",
-    ink: "#160610",
-    inkSoft: "#420F2B",
-    inkFaint: "#521638",
-    accent: "#4D0530",
-    accentInk: "#FFEAF5",
+    id: "tomate",
+    name: "Tomate",
+    room: "#8F2414",
+    card: "#9C2918",
+    card2: "#A82F1D",
+    line: "#B0412E",
+    ink: "#FFF4EA",
+    inkSoft: "#FFD3C4",
+    inkFaint: "#F6B7A4",
+    accent: "#FFE07A",
+    accentInk: "#3A0A02",
   },
   {
     id: "menta",
@@ -156,7 +158,7 @@ export const PALETTES: readonly Palette[] = [
 /** Paleta que nasce da capa do álbum nº 1 (calculada em `paletteFromColor`). */
 export const COVER_PALETTE_ID = "capa";
 
-export const DEFAULT_PALETTE_ID = "ambar";
+export const DEFAULT_PALETTE_ID = "preto";
 
 export function paletteById(id: string): Palette {
   return PALETTES.find((p) => p.id === id) ?? PALETTES[0];

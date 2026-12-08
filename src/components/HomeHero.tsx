@@ -6,8 +6,10 @@ import { loadImage } from "@/lib/canvas/image";
 import { coverUrl } from "@/lib/grid/layout";
 import type { Rgb } from "@/lib/recap/palettes";
 import type { TrendingCover } from "@/lib/trending";
-import { SHELF_MAX } from "@/lib/showcase";
+import { SHELF_MAX, SHOWCASE_MAX } from "@/lib/showcase";
 import { assignVinylFinishes, sampleCoverRgb } from "@/lib/vinyl-color";
+import { HomeOverviewPreview } from "./HomeOverviewPreview";
+import { HomeCaixoteBanner } from "./HomeCaixoteBanner";
 import { HomePosterPreview } from "./HomePosterPreview";
 import { Marquee } from "./Marquee";
 import { NoLastfmGuide } from "./NoLastfmGuide";
@@ -19,13 +21,17 @@ type Props = {
   caption: string;
 };
 
-/** Quantas capas da vitrine amostram cor para o vinil colorido (cobre os 6 discos + eventual reserva). */
-const VINYL_SAMPLE_LIMIT = 9;
+/** Quantas capas da vitrine amostram cor para o vinil colorido (todos os discos da prateleira). */
+const VINYL_SAMPLE_LIMIT = SHOWCASE_MAX;
+
+/** O palco começa em "Ver" (um pedaço da Visão geral); "Postar" mostra os pôsteres. */
+type StageMode = "see" | "post";
 
 /** O formulário, a prateleira e a prévia compartilham o disco em destaque. */
 export function HomeHero({ covers, caption }: Props) {
   const { t } = useI18n();
   const [activeIndex, setActiveIndex] = useState(0);
+  const [mode, setMode] = useState<StageMode>("see");
   const [images, setImages] = useState<(HTMLImageElement | null)[]>(() => covers.map(() => null));
   const [coverRgbs, setCoverRgbs] = useState<(Rgb | null)[]>(() =>
     covers.slice(0, VINYL_SAMPLE_LIMIT).map(() => null),
@@ -96,17 +102,31 @@ export function HomeHero({ covers, caption }: Props) {
             vinylColors={vinylColors}
             onSelect={setActiveIndex}
           />
+          <HomeCaixoteBanner covers={covers} id="caixote-teaser-m" className="lg:hidden" />
         </div>
 
         <div className="w-full lg:max-w-[32rem] lg:justify-self-end">
           {hasCovers ? (
-            <HomePosterPreview
-              covers={covers}
-              images={images}
-              offset={activeIndex}
-              vinylColor={activeVinylColor}
-              onNext={nextDisc}
-            />
+            <div
+              id="palco"
+              tabIndex={-1}
+              className="relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-stage-line bg-stage p-3.5 text-stage-ink sm:p-5"
+            >
+              <StageModes mode={mode} onChange={setMode} />
+              <div hidden={mode !== "see"}>
+                <HomeOverviewPreview covers={covers} activeIndex={activeIndex} vinylColors={vinylColors} />
+              </div>
+              {/* Fica montado escondido para não perder o formato e a cor escolhidos. */}
+              <div hidden={mode !== "post"}>
+                <HomePosterPreview
+                  covers={covers}
+                  images={images}
+                  offset={activeIndex}
+                  vinylColor={activeVinylColor}
+                  onNext={nextDisc}
+                />
+              </div>
+            </div>
           ) : (
             <div className="relative overflow-hidden rounded-[26px] border border-stage-line bg-stage p-5 text-stage-ink shadow-xl">
               <div aria-hidden className="flex flex-col gap-3 py-6">
@@ -119,5 +139,55 @@ export function HomeHero({ covers, caption }: Props) {
       </div>
     </section>
 
+  );
+}
+
+/** Chave Ver | Postar no topo do palco. */
+function StageModes({ mode, onChange }: { mode: StageMode; onChange: (mode: StageMode) => void }) {
+  const { t } = useI18n();
+  const options: { id: StageMode; label: string; icon: string }[] = [
+    { id: "see", label: t.home.stageSee, icon: "M4 19V9M10 19V5M16 19v-7" },
+    {
+      id: "post",
+      label: t.home.stagePost,
+      icon: "M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M7 12H6a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2h-1",
+    },
+  ];
+  return (
+    <div
+      role="group"
+      aria-label={t.home.stageModes}
+      className="grid grid-cols-2 gap-1 rounded-full border border-stage-line bg-stage-card p-1"
+    >
+      {options.map((o) => {
+        const active = mode === o.id;
+        return (
+          <button
+            key={o.id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(o.id)}
+            className={
+              "flex min-h-11 items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors duration-200 ease-smooth " +
+              (active ? "bg-stage-ink text-stage" : "text-stage-soft hover:text-stage-ink")
+            }
+          >
+            <svg
+              aria-hidden
+              viewBox="0 0 24 24"
+              className="size-4 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d={o.icon} />
+            </svg>
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }

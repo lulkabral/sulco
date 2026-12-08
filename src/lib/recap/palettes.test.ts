@@ -45,8 +45,10 @@ describe("paletas prontas", () => {
     expect(contrastRatio(p.accentInk, p.accent)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("id desconhecido vira a primeira (Âmbar)", () => {
-    expect(paletteById("nao-existe").id).toBe("ambar");
+  it("id desconhecido (ou o Âmbar, que saiu) vira a primeira (Preto)", () => {
+    expect(PALETTES[0].id).toBe("preto");
+    expect(paletteById("nao-existe").id).toBe("preto");
+    expect(paletteById("ambar").id).toBe("preto");
     expect(paletteById("vinho").name).toBe("Vinho");
   });
 });

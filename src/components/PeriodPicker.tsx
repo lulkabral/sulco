@@ -78,7 +78,7 @@ export function ChooseAnotherPeriod() {
       type="button"
       aria-haspopup="dialog"
       aria-controls="profile-period-picker"
-      className="mt-3 min-h-11 font-bold text-terra-text underline underline-offset-4"
+      className="mt-3 inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-bold text-ink transition-colors duration-200 ease-smooth hover:border-ink-faint hover:bg-card-2"
       onClick={() => {
         const dialog = document.getElementById("profile-period-picker");
         if (dialog instanceof HTMLDialogElement) dialog.showModal();

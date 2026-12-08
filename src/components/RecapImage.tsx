@@ -269,7 +269,7 @@ export function RecapImage(props: Props) {
                   aria-label={isActive && !snapshot ? altText : undefined}
                   aria-hidden={!isActive || Boolean(snapshot) ? true : undefined}
                   className={
-                    "absolute inset-0 block size-full rounded-2xl bg-stage-card shadow-2xl shadow-black/60 ring-1 ring-white/10 transition-[opacity,transform] ease-smooth motion-reduce:transition-none " +
+                    "absolute inset-0 block size-full rounded-2xl bg-stage-card shadow-2xl shadow-black/60 ring-1 ring-stage-line transition-[opacity,transform] ease-smooth motion-reduce:transition-none " +
                     (isActive
                       ? "z-10 scale-100 opacity-100 duration-300"
                       : "pointer-events-none z-0 scale-[0.97] opacity-0 duration-200")
@@ -312,13 +312,13 @@ export function RecapImage(props: Props) {
               {/* Pílula deslizante 2D no celular e tablet (2×2) */}
               <span
                 aria-hidden
-                className="pointer-events-none absolute left-1 top-1 z-0 h-[calc(50%-0.25rem)] w-[calc(50%-0.25rem)] rounded-xl bg-amber shadow-sm transition-transform duration-300 ease-smooth motion-reduce:transition-none lg:hidden"
+                className="pointer-events-none absolute left-1 top-1 z-0 h-[calc(50%-0.25rem)] w-[calc(50%-0.25rem)] rounded-xl bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none lg:hidden"
                 style={{ transform: `translate(${layoutCol * 100}%, ${layoutRow * 100}%)` }}
               />
               {/* Pílula deslizante em linha única no computador (4×1) */}
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-y-1 left-1 z-0 hidden w-[calc(25%-0.125rem)] rounded-full bg-amber shadow-sm transition-transform duration-300 ease-smooth motion-reduce:transition-none lg:block"
+                className="pointer-events-none absolute inset-y-1 left-1 z-0 hidden w-[calc(25%-0.125rem)] rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none lg:block"
                 style={{ transform: `translateX(${layoutIndex * 100}%)` }}
               />
               {RECAP_LAYOUTS.map((l) => (
@@ -329,7 +329,7 @@ export function RecapImage(props: Props) {
                   onClick={() => selectLayout(l.id)}
                   className={
                     "relative z-10 whitespace-nowrap rounded-xl px-2.5 py-2 text-center text-sm font-bold transition-colors duration-200 ease-smooth lg:rounded-full " +
-                    (prefs.layout === l.id ? "text-amber-ink" : "text-stage-soft hover:text-stage-ink")
+                    (prefs.layout === l.id ? "text-stage" : "text-stage-soft hover:text-stage-ink")
                   }
                 >
                   {t.recap.layouts[l.id]}
@@ -391,7 +391,7 @@ export function RecapImage(props: Props) {
                     onClick={() => choose({ numbers: mode })}
                     className={
                       "min-w-0 truncate rounded-xl px-1 py-2 text-center text-sm font-bold transition-colors duration-200 ease-smooth lg:rounded-full " +
-                      (prefs.numbers === mode ? "bg-amber text-amber-ink" : "text-stage-soft hover:text-stage-ink")
+                      (prefs.numbers === mode ? "bg-stage-ink text-stage" : "text-stage-soft hover:text-stage-ink")
                     }
                   >
                     {t.recap.numbersModes[mode]}
@@ -414,13 +414,13 @@ export function RecapImage(props: Props) {
               />
               <span
                 aria-hidden
-                className="relative h-6 w-11 shrink-0 rounded-full bg-white/20 ring-1 ring-white/15 transition-colors duration-200 ease-smooth peer-checked:bg-amber peer-checked:ring-amber peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-amber after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-stage-ink after:transition-[transform,background-color] after:duration-200 after:ease-smooth peer-checked:after:translate-x-5 peer-checked:after:bg-amber-ink"
+                className="relative h-6 w-11 shrink-0 rounded-full bg-stage-line ring-1 ring-stage-line transition-colors duration-200 ease-smooth peer-checked:bg-stage-ink peer-checked:ring-stage-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stage-ink after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-stage-ink after:transition-[transform,background-color] after:duration-200 after:ease-smooth peer-checked:after:translate-x-5 peer-checked:after:bg-stage"
               />
             </label>
           </div>
 
           <div className="text-sm">
-            <p className="border-b border-stage-line pb-2 text-xs font-bold uppercase tracking-[0.12em] text-amber">
+            <p className="border-b border-stage-line pb-2 text-xs font-bold uppercase tracking-[0.12em] text-stage-ink">
               {periodLabel}
             </p>
             <dl className="divide-y divide-stage-line border-b border-stage-line">

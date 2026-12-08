@@ -1,21 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { THEME } from "../theme";
 import { contrastRatio, paletteById, paletteFromColor } from "./palettes";
-import { AA, DEFAULT_UI_ACCENT, uiAccentFor } from "./ui-accent";
+import { AA, DEFAULT_UI_ACCENT, DEFAULT_UI_ACCENT_LIGHT, LIGHT_BACKGROUNDS, uiAccentFor, uiAccentLightFor } from "./ui-accent";
 
 describe("uiAccentFor", () => {
-  it("âmbar é o padrão do site", () => {
-    expect(uiAccentFor(paletteById("ambar"))).toEqual(DEFAULT_UI_ACCENT);
+  it("Preto (padrão) usa o destaque do site", () => {
+    expect(uiAccentFor(paletteById("preto"))).toEqual(DEFAULT_UI_ACCENT);
   });
 
   it("paletas escuras levam o destaque delas para a interface", () => {
-    for (const id of ["meia-noite", "vinho", "lilas", "esmeralda"]) {
+    for (const id of ["meia-noite", "vinho", "lilas", "esmeralda", "tomate"]) {
       expect(uiAccentFor(paletteById(id))?.accent).toBe(paletteById(id).accent);
     }
   });
 
   it("paletas claras levam a cor do cartão para a interface com contraste AA", () => {
-    for (const id of ["papel", "rosa", "menta", "ceu", "solar"]) {
+    for (const id of ["papel", "menta", "ceu", "solar"]) {
       const p = paletteById(id);
       const ui = uiAccentFor(p);
       expect(ui).not.toBeNull();
@@ -30,7 +30,7 @@ describe("uiAccentFor", () => {
   });
 
   it("paleta sem contraste suficiente volta ao âmbar (null)", () => {
-    const darkLowContrast = { ...paletteById("ambar"), id: "custom", room: "#1B1714", accent: "#3A322C" };
+    const darkLowContrast = { ...paletteById("preto"), id: "custom", room: "#1B1714", accent: "#3A322C" };
     expect(uiAccentFor(darkLowContrast)).toBeNull();
   });
 
@@ -44,5 +44,26 @@ describe("uiAccentFor", () => {
       expect(contrastRatio(ui.ink, ui.accent)).toBeGreaterThanOrEqual(AA);
       expect(contrastRatio(ui.ink, ui.hover)).toBeGreaterThanOrEqual(AA);
     }
+  });
+});
+
+describe("uiAccentLightFor", () => {
+  it("Preto usa o âmbar escuro do modo claro", () => {
+    expect(uiAccentLightFor(paletteById("preto"))).toEqual(DEFAULT_UI_ACCENT_LIGHT);
+  });
+
+  it("toda cor, de paleta ou de capa, fica legível no papel", () => {
+    const palettes = ["meia-noite", "vinho", "lilas", "esmeralda", "papel", "tomate", "menta", "ceu", "solar"].map(paletteById);
+    for (let r = 0; r <= 255; r += 51) for (let g = 0; g <= 255; g += 51) for (let b = 0; b <= 255; b += 51) palettes.push(paletteFromColor({ r, g, b }));
+    for (const p of palettes) {
+      const ui = uiAccentLightFor(p);
+      for (const bg of LIGHT_BACKGROUNDS) expect(contrastRatio(ui.accent, bg)).toBeGreaterThanOrEqual(AA);
+      expect(contrastRatio(ui.ink, ui.accent)).toBeGreaterThanOrEqual(AA);
+      expect(contrastRatio(ui.ink, ui.hover)).toBeGreaterThanOrEqual(AA);
+    }
+  });
+
+  it("o padrão do modo claro passa no AA", () => {
+    for (const bg of LIGHT_BACKGROUNDS) expect(contrastRatio(DEFAULT_UI_ACCENT_LIGHT.accent, bg)).toBeGreaterThanOrEqual(AA);
   });
 });

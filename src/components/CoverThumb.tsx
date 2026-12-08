@@ -80,7 +80,7 @@ export function CoverThumb({ name, image, shape, lookup, size = "md" }: Props) {
       <span
         ref={placeholderRef}
         aria-hidden
-        className={`${box} flex items-center justify-center font-extrabold uppercase ${size === "sm" ? "bg-stage text-amber" : "bg-card-2 text-terra-text"}`}
+        className={`${box} flex items-center justify-center font-extrabold uppercase ${size === "sm" ? "bg-stage text-stage-soft" : "bg-card-2 text-terra-text"}`}
       >
         {name.charAt(0)}
       </span>

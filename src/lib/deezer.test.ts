@@ -4,8 +4,14 @@ import {
   isAllowedDeezerImageUrl,
   isExactArtistMatch,
   normalizeMatchText,
+  normalizeDeezerTracks,
   pickDeezerAlbumCover,
+  pickDeezerAlbumId,
   pickDeezerArtistPicture,
+  pickDeezerArtist,
+  deezerImageHash,
+  albumIdWithImage,
+  albumMainArtistId,
   pickDeezerTrackCover,
   simplifySearchTitle,
   stripEditionSuffix,
@@ -107,5 +113,64 @@ describe("deezer images", () => {
     };
     expect(pickDeezerTrackCover(raw, "Matthevas", "Jogada Falsa")).toBe(validCover);
     expect(pickDeezerTrackCover(raw, "Outro", "Jogada Falsa")).toBeNull();
+  });
+});
+
+describe("pickDeezerAlbumId", () => {
+  const raw = {
+    data: [
+      { id: 1, title: "Starrgirl (Sped Up)", record_type: "single", artist: { name: "Ayra Starr" } },
+      { id: 1048286672, title: "Starrgirl", record_type: "album", artist: { name: "Ayra Starr" } },
+      { id: 3, title: "Starrgirl", record_type: "album", artist: { name: "Outra Pessoa" } },
+    ],
+  };
+  it("escolhe o álbum do artista certo, com o título mais parecido", () => {
+    expect(pickDeezerAlbumId(raw, "Ayra Starr", "STARRGIRL")).toBe(1048286672);
+  });
+  it("sem correspondência, null", () => {
+    expect(pickDeezerAlbumId(raw, "Ayra Starr", "Outro Disco")).toBeNull();
+  });
+});
+
+describe("normalizeDeezerTracks", () => {
+  it("lê título e duração, na ordem", () => {
+    expect(normalizeDeezerTracks({ data: [{ title: "Dangerous", duration: 126 }, { title: "", duration: 1 }, { title: "Amazing", duration: 0 }] })).toEqual([
+      { name: "Dangerous", durationSec: 126 },
+      { name: "Amazing", durationSec: null },
+    ]);
+  });
+
+  describe("foto que é capa de disco de outra pessoa", () => {
+    const hash = "de69daad4c6c7c64be85837fdc5fb189";
+    const picture = `https://cdn-images.dzcdn.net/images/artist/${hash}/500x500-000000-80-0-0.jpg`;
+
+    it("lê o código da imagem nos endereços de foto e de capa", () => {
+      expect(deezerImageHash(picture)).toBe(hash);
+      expect(deezerImageHash(`https://cdn-images.dzcdn.net/images/cover/${hash.toUpperCase()}/250x250-000000-80-0-0.jpg`)).toBe(hash);
+      expect(deezerImageHash("https://exemplo.com/foto.jpg")).toBeNull();
+    });
+
+    it("devolve o id do artista escolhido", () => {
+      const raw = { data: [{ id: 129163892, name: "Katy da Voz e as abusadas", nb_fan: 2041, picture_big: picture }] };
+      expect(pickDeezerArtist(raw, "Katy da Voz e as abusadas")).toEqual({ id: 129163892, url: picture });
+    });
+
+    it("acha o disco com a mesma imagem (pelo md5_image ou pela capa)", () => {
+      const albums = {
+        data: [
+          { id: 1, md5_image: "3ee987f00b39ebd1bce9fe992adcd99e" },
+          { id: 1148298301, cover_big: `https://cdn-images.dzcdn.net/images/cover/${hash}/500x500-000000-80-0-0.jpg` },
+        ],
+      };
+      expect(albumIdWithImage(albums, hash)).toBe(1148298301);
+      expect(albumIdWithImage({ data: [{ id: 2, md5_image: hash }] }, hash)).toBe(2);
+      expect(albumIdWithImage(albums, "0".repeat(32))).toBeNull();
+      expect(albumIdWithImage(null, hash)).toBeNull();
+    });
+
+    it("lê o artista principal do disco", () => {
+      expect(albumMainArtistId({ artist: { id: 1180968, name: "Lexa" } })).toBe(1180968);
+      expect(albumMainArtistId({})).toBeNull();
+    });
   });
 });

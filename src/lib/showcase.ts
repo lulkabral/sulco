@@ -5,12 +5,14 @@
  */
 
 /**
- * Até 9 álbuns: os 6 primeiros são os discos da faixa (e da prévia do link); os 3 seguintes
- * só completam a grade 3x3 de amostra no palco, para ela não repetir capa.
+ * Até 12 álbuns, todos viram discos na prateleira da página inicial. A grade 3x3 de amostra
+ * do palco usa os 9 primeiros (com menos de 9, repete capa).
  */
-export const SHOWCASE_MAX = 9;
-/** Quantos álbuns viram discos na faixa da página inicial. */
-export const SHELF_MAX = 6;
+export const SHOWCASE_MAX = 12;
+/** Quantos álbuns viram discos na faixa da página inicial (todos os da vitrine). */
+export const SHELF_MAX = SHOWCASE_MAX;
+/** Com menos que isso, a grade 3x3 de amostra do palco repete capas. */
+export const SHOWCASE_GRID = 9;
 
 /** Legenda da vitrine (cabeçalho da prateleira): no máximo 5 palavras (docs/MARCA.md). */
 export const HAND_MAX_WORDS = 5;
@@ -24,7 +26,7 @@ export type ShowcaseItem = { artist: string; album: string };
 /** `caption`: legenda em português; `captionEn`/`captionEs`: opcionais (sem elas, vale a padrão de cada língua). */
 export type Showcase = { caption: string; captionEn: string; captionEs: string; items: ShowcaseItem[] };
 
-/** Lê e limpa o JSON da vitrine. Item sem artista ou sem álbum fica de fora; passa de 6, corta. */
+/** Lê e limpa o JSON da vitrine. Item sem artista ou sem álbum fica de fora; passa de SHOWCASE_MAX, corta. */
 export function parseShowcase(data: unknown): Showcase {
   const d = (data ?? {}) as { legenda?: unknown; legenda_en?: unknown; legenda_es?: unknown; itens?: unknown };
   const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");

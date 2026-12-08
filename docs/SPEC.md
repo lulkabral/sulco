@@ -25,10 +25,21 @@ Direção "Hi-Fi / catálogo de vinil" desde 18/11/2026 (regras em `docs/MARCA.m
 
 ### 2. Página do usuário (`/u/[username]`)
 
-- Cabeçalho (desde 17/11/2026): faixa com as capas mais ouvidas do último ano **passando**, com cara de colagem (borda clara, cada capa um pouco torta, fita em algumas; 1 chamada `user.getTopAlbums` com `12month`, com cache). O avatar é o selo de um **disco de vinil girando**: um aro fino de vinil em volta da foto (gira o disco, a foto fica parada; para com "reduzir movimento"). O disco avança sobre a faixa; ao lado, o username grande (link para o perfil no Last.fm) e os números em etiquetas ("70.182 scrobbles", "desde 2019").
+- Cabeçalho (desde 17/11/2026): faixa com as capas mais ouvidas do último ano **passando**, com cara de colagem (borda clara, cada capa um pouco torta, fita em algumas; 1 chamada `user.getTopAlbums` com `12month`, com cache). O avatar é o selo de um **disco de vinil girando**: um aro fino de vinil em volta da foto (gira o disco, a foto fica parada; para com "reduzir movimento"). O disco avança sobre a faixa; ao lado, o username grande (sem link: desde 05/12/2026 o perfil não manda a pessoa para o Last.fm) e os números em etiquetas ("70.182 scrobbles", "desde 2019").
 - Abas e período numa linha só: **Recap | Grade** e um botão com o período atual ("30 dias ▾", "out 2026 ▾"), com visual de adesivo. Ele abre a escolha de período (os 6 períodos do Last.fm + o calendário de mês ou ano): no celular, uma gaveta que sobe de baixo; no computador, uma janela no meio. Usa o `<dialog>` do navegador (foco preso, Esc fecha, foco volta ao botão); fecha também ao tocar fora ou ao escolher. Assim o recap aparece já na primeira tela do celular (antes começava a 638 px; agora a ~420 px).
-- Duas abas: **Recap** e **Grade**, num seletor com ícones e um destaque âmbar que desliza para a aba escolhida assim que a pessoa toca (sem esperar o servidor). Trocar de aba não recarrega os dados do período.
-- Listas em texto dos tops (artistas, músicas, álbuns), que servem de conferência e de versão acessível da imagem.
+- Quatro abas (05/12/2026): **Visão geral | Recap | Grade | Tops**, num seletor com ícones e um destaque que desliza para a aba escolhida assim que a pessoa toca (sem esperar o servidor). A Visão geral é a que abre sem `?tab=` no endereço; as outras três são para criar imagens e mostram só o editor (as listas "O que mais tocou" saíram delas). No celular, as abas ocupam a linha toda e o botão do período desce para a linha de baixo.
+- **Visão geral** (`src/components/overview/`, contas em `src/lib/overview.ts`, com teste): as estatísticas do período para a pessoa ver tudo aqui, sem ir ao Last.fm.
+  - **Agora:** a música tocando (ou a última) com a capa e um vinil colorido saindo por trás (cor que contrasta com a capa, `pickVinylFinish`; selo creme com a marca; gira se está tocando), e as 4 seguintes; "Ver as 20 últimas". Tocar na capa ou no nome da música abre a ficha da música; tocar no nome do artista abre a ficha completa do artista.
+  - **Em números:** scrobbles, artistas diferentes e média por dia. Em períodos de até 31 dias, também o dia a dia (barras que se tocam para ver o dia e o artista mais ouvido) e a hora favorita. Para isso busca os scrobbles do período, no máximo 25 páginas; acima disso ou em períodos longos, mostra só os números e um aviso.
+  - **Destaques:** cartões que deslizam: peso do nº 1, maior subida, música em repeat no mesmo dia (3 vezes ou mais), maior dia, estreia mais alta e artistas novos no top 10. Só entra o que tem dado.
+  - **Artistas** (nº 1 em foto grande, 2–5 em blocos, 6–10 em linhas, até 20), **Álbuns** (grade de 9, até 25), **Músicas** (10, até 20), **Gêneros** (barra e legenda) e **Criar imagem** (atalhos para as outras abas). Posição e nome ficam embaixo da foto ou capa, nunca por cima; "novo no top" é a bolinha azul.
+  - **Ficha:** tocar em artista, música, álbum, dia ou destaque abre uma gaveta (`<dialog>`) com a imagem inteira sobre um fundo borrado dela mesma, plays, % do período, em quantos dias, quando ouviu, as músicas e álbuns daquele artista e a primeira e a última vez. Em períodos longos, mostra o que os tops dizem.
+  - **Ficha do artista** (`ArtistSheet.tsx`, contas em `src/lib/artist-profile.ts`, com teste; rota `/api/lastfm/artist-profile`): nesta ordem: gêneros em etiquetas; cartão grande com os plays da pessoa desde sempre, ouvintes e plays no mundo e "1 em cada N plays"; **Suas favoritas** com a escolha do período (Sempre, 12 meses, mês anterior, 30 dias, 7 dias; "Sempre" vem na ficha e os outros são buscados ao tocar, rota `/api/lastfm/artist-favorites`), músicas com barra e depois as capas dos álbuns que deslizam; tocar numa música ou num álbum abre a ficha dele; **Ao longo do tempo** (7 dias, 30 dias, mês anterior, 12 meses e sempre, com plays, posição e barra; a linha do período aberto fica destacada); **Neste período** (números, dia a dia e primeira e última vez); **Parecidos** (fotos redondas que abrem a ficha daquele artista, mesmo fora do período). Quem nunca ouviu o artista vê "Você ainda não ouviu" no lugar do número e sem a tabela.
+  - **Ficha da música** (`TrackSheet.tsx`, rota `/api/lastfm/track-profile`), na mesma ordem: capa, artista (que abre a ficha do artista) e álbum, gêneros; cartão com os plays desde sempre, ouvintes e plays no mundo, "cerca de X ouvindo esta música" (plays × duração) e "1 em cada N plays"; **Mais de {artista}** (até 5 outras músicas do artista no top de sempre, que abrem a ficha delas); **Ao longo do tempo** (posição no top de músicas); **Neste período**. Vale para músicas do top, das últimas tocadas e abertas pelo nome. Percentual abaixo de 0,5% aparece como "<1%".
+  - **Voltar entre fichas:** uma ficha aberta de dentro de outra (ex.: o álbum na ficha do artista) empilha; o botão de voltar (só a setinha, redondo, preso no topo como o ✕) volta para a anterior no mesmo ponto da rolagem, e o ✕ fecha tudo. Abrir pela página começa a pilha de novo.
+  - **Ficha do álbum** (`AlbumSheet.tsx`, rota `/api/lastfm/album-profile`): capa, artista (abre a ficha dele) e gêneros; cartão com os plays de sempre, "cerca de X ouvindo este álbum", "Você ouviu X de Y faixas" e "1 em cada N"; **Sua faixa favorita** em destaque (capa, número da faixa, plays e % dos plays do álbum); **Faixas** na ordem do disco com os plays de sempre de cada uma (a favorita em destaque, as não ouvidas apagadas); **Ao longo do tempo**; **Neste período**. Abre pela lista de álbuns da Visão geral e pelos álbuns da ficha do artista. Se o Last.fm não tiver a lista de faixas, ela vem da Deezer. As faixas e a favorita têm a escolha de período (Sempre, 12 meses, mês anterior, 30 dias, 7 dias; rota `/api/lastfm/album-tracks`); aberta pelas favoritas do artista, a ficha começa no período escolhido lá, e senão em "Sempre". O cartão de cima é sempre desde sempre.
+  - **Neste período** fora do top da página: quando o item não está entre os que a página mostra, a ficha usa a linha do período em "Ao longo do tempo" (plays e posição), em vez de dizer que não tocou.
+  - A comparação com o período anterior (setas e bolinha azul) só é buscada na Visão geral.
 
 ## Identidade visual: "Sala escura"
 
@@ -79,7 +90,7 @@ Conteúdo da imagem:
 A pessoa escolhe, em cima da prévia (a escolha fica guardada só no navegador dela, em `localStorage`):
 
 - **Formato:** Toca-discos (padrão: vinil com a capa nº 1 como selo e capas empilhadas), Mosaico (colagem de 9 capas), Lineup (pôster de festival com até 15 artistas) ou Clássico (fileira de capas e cartões).
-- **Cor:** paletas prontas (Âmbar, Meia-noite, Vinho, Papel, Lilás) ou "Cor da capa", tirada da capa nº 1. Cada paleta define fundo, cartões, texto e destaque juntos, com contraste testado.
+- **Cor:** paletas prontas (Preto, Meia-noite, Vinho, Papel, Lilás e outras; o Preto entrou no lugar do Âmbar em 08/12/2026) ou "Cor da capa", tirada da capa nº 1. Cada paleta define fundo, cartões, texto e destaque juntos, com contraste testado.
 - **Mostrar scrobbles e minutos** (antes "Mostrar números"): desligado por padrão. Fica num cartão com borda, que fica âmbar quando ligado.
 
 Código: `src/lib/recap/` (um arquivo por formato em `layouts/`).
@@ -101,7 +112,7 @@ Regras:
 - Músicas e Álbuns mostram a capa em miniatura quadrada. A capa da música vem dos scrobbles (mês fechado) ou de `track.getInfo` (demais períodos, buscada no navegador depois que a lista aparece).
 - Gêneros: cada gênero é uma faixa que se enche de âmbar conforme o peso, com os até 3 artistas que mais puxaram aquele gênero (nomes e bolinhas sobrepostas). Sem números.
 
-A paleta padrão (Âmbar) é a identidade visual do site (ver "Identidade visual"). (Na fase 4 a imagem era "Encarte", em papel creme; virou a paleta "Papel".)
+A paleta padrão é o Preto desde 08/12/2026 (antes, o Âmbar), no Recap e nos Tops; a interface do perfil continua com o destaque âmbar do site quando ela está escolhida. (Na fase 4 a imagem era "Encarte", em papel creme; virou a paleta "Papel".)
 
 ## Recurso 2: Grade de álbuns
 
@@ -147,6 +158,40 @@ Descartar antes de escolher as 5 mais fortes evita que lixo forte ("the voice": 
 - Setas de subiu e caiu: comparam com o mesmo número de dias logo antes.
 - Código: `src/lib/day-range.ts` (com teste), `DayRangePicker`, `PeriodCalendar`.
 
+## Tocadas recentemente
+
+- Desde 05/12/2026 fica no cartão **Agora** da Visão geral (ver acima): as 20 últimas faixas (eram 10 até 05/12/2026), com capa, nome, artista e quando tocou ("agora há pouco", "há 5 min.", "há 3 h" ou "02/12, 13:21"). Mostra 5 e abre as 20 com um botão.
+- Se a pessoa estiver ouvindo algo, o topo mostra "Tocando agora" e o vinil colorido girando (parado com "reduzir movimento").
+- Não depende do período escolhido. Busca uma vez (`/api/lastfm/recent`, 1 minuto de cache) e não se atualiza sozinha. Se der erro, a seção some, sem mensagem.
+- Sem link para o Last.fm: tocar numa faixa abre a ficha dela no próprio site.
+- Código: `NowCard` (em `src/components/overview/`), `src/lib/recent-time.ts` (com teste), `normalizeRecentTracks`.
+
+## Caixote (07/12/2026)
+
+Top de álbuns montado à mão, na página `/caixote` (EN "Crate", ES "Cajón"). Não precisa de Last.fm.
+
+- **Arranjos:** grade de 3×3, 4×4, 5×5, 7×7 e 10×10, e Degraus de 25 e 40 (fileiras com a mesma largura, capas maiores em cima).
+- **Formatos (desde 08/12/2026):** "Quadrado" (padrão; na verdade ajustado, como o Topster: 1080 de largura e a altura que o conteúdo pede, sem faixas vazias) e Retrato 4:5 (1080 × 1350), baixados em 2x. O quadrado fixo de 1080 × 1080 saiu. Sem Stories, por decisão do dono.
+- **Nomes dos discos:** ao lado das capas (até 25; com mais, vão para baixo), embaixo, ou sem nomes. Os números ficam só na lista, nunca em cima da capa.
+- **Espaço entre as capas:** colado, fino ou largo.
+- **Fundo:** Preto (padrão desde 08/12/2026: fundo preto puro, texto branco, números em cinza), as outras paletas do recap, ou uma imagem da pessoa (cobre o fundo, com Escurecer e Desfocar; o texto fica claro ou escuro conforme a imagem).
+- **Título** opcional (até 40 letras) e rodapé só com o endereço do site (o logo saiu em 08/12/2026, a pedido do dono).
+- **Como mexer:**
+  - Tocar num espaço vazio abre "Adicionar disco"; tocar numa capa seleciona e o próximo toque troca de lugar.
+  - No computador também dá para arrastar; no teclado, setas, Enter, Delete e Esc.
+  - Desfazer e Esvaziar.
+- **Adicionar disco:**
+  - Buscar no Last.fm: rota `/api/lastfm/album-search`, `album.search`.
+  - Puxar o top de álbuns de um username, de 30 dias a todo o tempo: preenche só os vazios, sem repetir.
+  - Enviar uma capa: cortada no quadrado, até 1000 px.
+- **Guardado só no aparelho:** um caixote por aparelho, no `localStorage` (`sulco:caixote`). As imagens enviadas ficam no IndexedDB, e as que não são mais usadas são apagadas. Nada vai ao servidor, e não há link para compartilhar.
+- **Entradas (com destaque, pedido do dono em 07/12/2026):**
+  - **Página inicial:** faixa própria com uma mini grade 3×3 das capas da vitrine, "Novo · Caixote", "Monte seu top de álbuns." e o botão "Montar meu caixote". No celular fica logo depois da prateleira "em evidência" (antes do palco); no computador, embaixo do topo, na largura toda (`HomeCaixoteBanner`).
+  - **Aba Caixote no perfil** (5ª aba, `?tab=caixote`): o editor inteiro, com o mesmo caixote do `/caixote`. Desde 08/12/2026 não busca nada do Last.fm nem sugere o top do período: começa vazio (ou com o que a pessoa já montou neste aparelho) e não mostra o botão de período.
+  - **Aba Grade:** "Levar para o caixote" leva as capas que aparecem na grade para a aba Caixote do mesmo período (pelo `sessionStorage`). Com o caixote vazio, entram direto, na menor grade em que cabem; com discos, a pessoa escolhe.
+  - As abas do perfil passaram a ter a largura do próprio nome (as 5 cabem em 360 px, também em espanhol), com o destaque na aba ativa, sem deslizar.
+- **Código:** `src/lib/caixote/` (`layout`, `theme`, `store` com teste; `draw`, `blobs`) e `src/components/caixote/`. Bancada em `/caixote/lab` (só no `npm run dev`).
+
 ## Estados que toda tela precisa tratar
 
 - Carregando: disco de vinil girando (parado com "reduzir movimento"), com barra de progresso quando houver várias chamadas.
@@ -178,6 +223,7 @@ O que o site faz e deve continuar fazendo:
 - Não guarda o que cada pessoa pesquisou. O cache guarda respostas da API por tempo limitado, sem ligação com quem pediu.
 - Gera as imagens no aparelho da pessoa.
 - Lembra as escolhas da imagem (formato, cor, números) só no navegador da pessoa (`localStorage`), sem cookie e sem enviar ao servidor.
+- O Caixote e as imagens enviadas para ele ficam só no navegador (`localStorage` e IndexedDB).
 
 A página `/privacidade` diz exatamente isso, em linguagem simples.
 

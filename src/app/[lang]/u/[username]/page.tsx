@@ -5,23 +5,18 @@ import { artistPictures } from "@/lib/artist-image";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AccentScope } from "@/components/AccentScope";
-import { AlbumTopList } from "@/components/AlbumTopList";
 import { ErrorState } from "@/components/ErrorState";
-import { GenreList } from "@/components/GenreList";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { LogoLink } from "@/components/Logo";
-import { PeriodHighlights } from "@/components/PeriodHighlights";
 import { PeriodSelector } from "@/components/PeriodSelector";
-import { ProfileLists } from "@/components/ProfileLists";
 import { ListsSkeleton, ProfileSkeleton } from "@/components/ProfileSkeleton";
 import { ProfileTabs } from "@/components/ProfileTabs";
 import { QuickUserSwitch } from "@/components/QuickUserSwitch";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { TopList } from "@/components/TopList";
 import { UserHeader } from "@/components/UserHeader";
 import { getI18n } from "@/i18n/server";
 import { GENRE_ARTISTS } from "@/lib/genres";
-import { getChart, getQuickTopGenres, getScrobbleTotal, getTop, getTopGenres, getUserInfo } from "@/lib/lastfm/client";
+import { getChart, getScrobbleTotal, getTop, getTopGenres, getUserInfo } from "@/lib/lastfm/client";
 import { LastfmError } from "@/lib/lastfm/errors";
 import type { ErrorCode, TopAlbum, TopArtist, TopTrack } from "@/lib/lastfm/types";
 import { validateUsername } from "@/lib/lastfm/validate";
@@ -35,17 +30,14 @@ import {
   type UiPeriod,
 } from "@/lib/periods";
 import {
-  computeGenreRankChanges,
   computeRankChanges,
   PREV_CHART_LIMIT,
-  PREV_GENRE_ARTISTS,
-  PREV_GENRE_LIMIT,
   previousUiPeriodRange,
   rankKey,
 } from "@/lib/rank-change";
 import { dayRangeLabel, isDayRangeAllowed } from "@/lib/day-range";
 import { currentMonthsSince, currentYearsSince, monthLabel, parseYearId, yearLabel } from "@/lib/months";
-import { parseTab, userPageHref, type Tab } from "@/lib/tabs";
+import { parseTab, type Tab } from "@/lib/tabs";
 import { parseTopsCard, type TopsCardKind } from "@/lib/tops-card/prefs";
 
 // Cada aba do palco e a vista de mês/ano carregam sob demanda para o navegador só baixar o que está aberto.
@@ -54,9 +46,12 @@ const AlbumGrid = dynamic(() => import("@/components/AlbumGrid").then((m) => m.A
 const MonthView = dynamic(() => import("@/components/MonthView").then((m) => m.MonthView), { loading: stageLoading });
 const RecapImage = dynamic(() => import("@/components/RecapImage").then((m) => m.RecapImage), { loading: stageLoading });
 const TopsImage = dynamic(() => import("@/components/TopsImage").then((m) => m.TopsImage), { loading: stageLoading });
+const CaixoteEditor = dynamic(() => import("@/components/caixote/CaixoteEditor").then((m) => m.CaixoteEditor), {
+  loading: stageLoading,
+});
+const Overview = dynamic(() => import("@/components/overview/Overview").then((m) => m.Overview), { loading: stageLoading });
 
-/** Quantos itens abrem por padrão nas listas; o botão "Ver até o #20" expande até EXPANDED_LIMIT. */
-const LIST_LIMIT = 10;
+/** Itens das listas da Visão geral e dos cards de Tops. */
 const EXPANDED_LIMIT = 20;
 /** Álbuns buscados: o bastante para a grade 5x5. */
 const ALBUM_LIMIT = 25;
@@ -133,14 +128,19 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/[lang]/u/[user
 
   let user;
   let covers: string[] = [];
+  let topArtist: string | null = null;
   try {
     // 2 chamadas juntas: dados do usuário e capas do último ano para a faixa do topo
     // (a faixa não muda ao trocar de período). Pede ALBUM_LIMIT (25) para bater no mesmo
     // cache de TopLists quando o período escolhido for "Último ano".
-    const [info, topAlbums] = await Promise.all([
+    // A 3ª chamada (artistas dos últimos 30 dias) é a mesma do período padrão: o cache é dividido
+    // com TopLists. Ela dá a linha "Quem mais tocou nos últimos 30 dias" no topo.
+    const [info, topAlbums, recentArtists] = await Promise.all([
       getUserInfo(username.value),
       getTop(username.value, "albums", "12month", ALBUM_LIMIT).catch(() => null),
+      getTop(username.value, "artists", "1month", GENRE_ARTISTS).catch(() => null),
     ]);
+    topArtist = ((recentArtists?.items ?? []) as TopArtist[])[0]?.name ?? null;
     user = info;
     covers = ((topAlbums?.items ?? []) as TopAlbum[])
       .slice(0, HEADER_COVERS)
@@ -178,20 +178,27 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/[lang]/u/[user
   return (
     // O destaque do palco segue a paleta escolhida para a imagem (quando passa no contraste).
     <AccentScope tab={tab}>
-      <UserHeader user={user} covers={covers} />
-      {/* Abas e período numa linha só (o calendário fica guardado na gaveta do botão de período). */}
-      <div className="flex items-center gap-2.5">
+      <UserHeader user={user} covers={covers} topArtist={topArtist} />
+      {/* Abas e período (o calendário fica guardado na gaveta do botão de período). No celular, as 4 abas
+          ocupam a linha toda e o período desce para a linha de baixo. */}
+      <div className="flex flex-wrap items-center gap-2.5">
         <ProfileTabs username={user.username} current={tab} period={chosenPeriod} />
-        <PeriodSelector
-          username={user.username}
-          current={current}
-          tab={tab}
-          months={months}
-          years={years}
-          registeredAt={user.registeredAt}
-        />
+        {/* O Caixote não depende de período: a pessoa monta do zero. */}
+        {tab !== "caixote" && (
+          <PeriodSelector
+            username={user.username}
+            current={current}
+            tab={tab}
+            months={months}
+            years={years}
+            registeredAt={user.registeredAt}
+          />
+        )}
       </div>
-      {history ? (
+      {tab === "caixote" ? (
+        // Começa vazio (ou com o que a pessoa já montou neste aparelho): nada do Last.fm aqui.
+        <CaixoteEditor />
+      ) : history ? (
         // Mês, ano ou dias escolhidos no calendário: os dados são montados no navegador (SPEC, "Mês fechado").
         <MonthView
           key={history}
@@ -212,6 +219,7 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/[lang]/u/[user
             initialCard={card}
             registeredAt={user.registeredAt}
             lifetimeTotal={user.playcount}
+            chosenPeriod={chosenPeriod}
           />
         </Suspense>
       )}
@@ -228,20 +236,22 @@ type TopListsProps = {
   registeredAt: number;
   /** Total de scrobbles da vida inteira (já vem no perfil). */
   lifetimeTotal: number;
+  /** Período escolhido pela pessoa (para os links das outras abas), ou undefined. */
+  chosenPeriod?: string;
 };
 
-async function TopLists({ username, period, tab, initialCard, registeredAt, lifetimeTotal }: TopListsProps) {
+async function TopLists({ username, period, tab, initialCard, registeredAt, lifetimeTotal, chosenPeriod }: TopListsProps) {
   const { lang, t } = await getI18n();
   const label = periodLabel(period, lang);
   // O intervalo depende da hora atual: `connection()` diz ao Next que isto roda a cada pedido.
   await connection();
   const range = currentPeriodRange(period, registeredAt);
   // Em "Todo o tempo" o total já veio no perfil: não precisa da chamada extra.
-  const needsTotal = tab === "recap" && period !== "overall";
+  const needsTotal = (tab === "recap" || tab === "overview" || tab === "tops") && period !== "overall";
 
   let artists, tracks, albums, total;
   try {
-    // Até 4 chamadas ao mesmo tempo (limite do projeto). O total só é preciso no recap.
+    // Até 4 chamadas ao mesmo tempo (limite do projeto). O total só é preciso no recap, na Visão geral e nos Tops (a porcentagem do nº 1).
     [artists, tracks, albums, total] = await Promise.all([
       // 20 artistas: a lista abre em 10 (expande até 20) e o cálculo de gêneros usa todos.
       getTop(username, "artists", period, GENRE_ARTISTS),
@@ -266,9 +276,6 @@ async function TopLists({ username, period, tab, initialCard, registeredAt, life
   const albumItems = albums.items as TopAlbum[];
   const artistItems = artists.items as TopArtist[];
   const trackItems = tracks.items as TopTrack[];
-  const artistPics = artistPictures(artistItems, albumItems, trackItems);
-  // Para as bolinhas dos gêneros: os artistas que entram no cálculo (até 20).
-  const artistPicsByName = Object.fromEntries(artistItems.map((a, i) => [a.name, artistPics[i]]));
 
   // Começa o cálculo de gêneros (até 20 buscas de tags, 3 por vez) sem esperar:
   // as listas aparecem já, e a lista de gêneros e a imagem do recap recebem a "promessa".
@@ -279,7 +286,8 @@ async function TopLists({ username, period, tab, initialCard, registeredAt, life
   // Comparação com o período anterior (em segundo plano, sem atrasar a tela).
   // Roda 1 gráfico por vez (somado às 3 de gêneros = máx. 4 simultâneas); os gêneros
   // anteriores só começam depois dos atuais, reaproveitando as tags já em cache.
-  const prevRange = previousUiPeriodRange(period, range, registeredAt);
+  // Só a Visão geral mostra as setas: nas abas de imagem, nenhuma chamada a mais.
+  const prevRange = tab === "overview" ? previousUiPeriodRange(period, range, registeredAt) : null;
   const displayedArtists = artistItems.slice(0, EXPANDED_LIMIT);
   const displayedTracks = trackItems.slice(0, EXPANDED_LIMIT);
   const displayedAlbums = albumItems.slice(0, EXPANDED_LIMIT);
@@ -346,18 +354,46 @@ async function TopLists({ username, period, tab, initialCard, registeredAt, life
           : null,
       )
     : undefined;
-  const genreChanges = prevArtistsP
-    ? Promise.all([genres, prevArtistsP]).then(async ([curr, prevArtists]) => {
-        if (!curr || curr.length === 0 || !prevArtists || prevArtists.length === 0) return null;
-        const prevGenres = await getQuickTopGenres(
-          prevArtists.slice(0, PREV_GENRE_ARTISTS).map((a) => ({ name: a.name, playcount: a.playcount })),
-          PREV_GENRE_LIMIT,
-        );
-        return prevGenres ? computeGenreRankChanges(curr, prevGenres) : null;
-      })
-    : undefined;
-
-  const cardHref = (kind: TopsCardKind) => `${userPageHref(username, "tops", period, lang, kind)}#palco`;
+  if (tab === "overview") {
+    const artistPics = artistPictures(displayedArtists, albumItems, trackItems);
+    return (
+      <Overview
+        username={username}
+        period={chosenPeriod}
+        cardPeriod={period}
+        periodLabel={label}
+        range={range}
+        total={period === "overall" ? lifetimeTotal : (total ?? 0)}
+        artistCount={artists.total}
+        artists={displayedArtists.map((a, i) => ({
+          rank: a.rank,
+          name: a.name,
+          artist: "",
+          playcount: a.playcount,
+          image: artistPics[i].image,
+          lookup: artistPics[i].lookup,
+        }))}
+        tracks={displayedTracks.map((tr) => ({
+          rank: tr.rank,
+          name: tr.name,
+          artist: tr.artist,
+          playcount: tr.playcount,
+          image: tr.imageUrl ?? null,
+          lookup: tr.imageUrl ? undefined : { type: "track", artist: tr.artist, name: tr.name },
+        }))}
+        albums={albumItems.map((al) => ({
+          rank: al.rank,
+          name: al.name,
+          artist: al.artist,
+          playcount: al.playcount,
+          image: al.imageUrl,
+          lookup: al.imageUrl ? undefined : { type: "album", artist: al.artist, name: al.name },
+        }))}
+        changes={{ artists: artistChanges, tracks: trackChanges, albums: albumChanges }}
+        genres={genres}
+      />
+    );
+  }
 
   return (
     <>
@@ -395,6 +431,7 @@ async function TopLists({ username, period, tab, initialCard, registeredAt, life
             imageUrl: al.imageUrl,
           }))}
           genres={genres}
+          total={period === "overall" ? lifetimeTotal : (total ?? null)}
         />
       ) : (
         <RecapImage
@@ -422,86 +459,6 @@ async function TopLists({ username, period, tab, initialCard, registeredAt, life
           }))}
         />
       )}
-      <ProfileLists
-        artists={
-          <TopList
-            title={t.lists.artists}
-            icon="artists"
-            shape="round"
-            variant="artists"
-            initialLimit={LIST_LIMIT}
-            changes={artistChanges}
-            cardHref={cardHref("artists")}
-            items={displayedArtists.map((a, i) => ({
-              rank: a.rank,
-              name: a.name,
-              playcount: a.playcount,
-              url: a.url,
-              image: artistPics[i].image,
-              lookup: artistPics[i].lookup,
-            }))}
-          />
-        }
-        tracks={
-          <TopList
-            title={t.lists.tracks}
-            icon="tracks"
-            variant="tracks"
-            initialLimit={LIST_LIMIT}
-            changes={trackChanges}
-            cardHref={cardHref("tracks")}
-            items={displayedTracks.map((t) => ({
-              rank: t.rank,
-              name: t.name,
-              detail: t.artist,
-              playcount: t.playcount,
-              url: t.url,
-              image: t.imageUrl ?? null,
-              lookup: { type: "track", artist: t.artist, name: t.name },
-            }))}
-          />
-        }
-        albums={
-          <AlbumTopList
-            initialLimit={LIST_LIMIT}
-            changes={albumChanges}
-            cardHref={cardHref("albums")}
-            items={displayedAlbums.map((a) => ({
-              rank: a.rank,
-              name: a.name,
-              detail: a.artist,
-              playcount: a.playcount,
-              url: a.url,
-              image: a.imageUrl,
-              lookup: { type: "album", artist: a.artist, name: a.name },
-            }))}
-          />
-        }
-        genres={<GenreList genres={genres} images={artistPicsByName} changes={genreChanges} cardHref={cardHref("genres")} />}
-        highlights={
-          <PeriodHighlights
-            artists={displayedArtists.map((a) => ({ rank: a.rank, name: a.name, playcount: a.playcount }))}
-            tracks={displayedTracks.map((tr) => ({
-              rank: tr.rank,
-              name: tr.name,
-              artist: tr.artist,
-              playcount: tr.playcount,
-            }))}
-            albums={displayedAlbums.map((al) => ({
-              rank: al.rank,
-              name: al.name,
-              artist: al.artist,
-              playcount: al.playcount,
-            }))}
-            totalScrobbles={period === "overall" ? lifetimeTotal : total}
-            changes={{
-              artists: artistChanges,
-              tracks: trackChanges,
-              albums: albumChanges,
-            }}
-          />
-        }
-      />
     </>
   );
 }

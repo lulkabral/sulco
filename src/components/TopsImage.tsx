@@ -1,7 +1,5 @@
 "use client";
 
-import { VinylColorPicker } from "@/components/VinylColorPicker";
-import { resolveVinylColor } from "@/lib/vinyl-choice";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useReportCoverPalette } from "@/components/AccentScope";
 import { ExportButtons } from "@/components/ExportButtons";
@@ -19,10 +17,10 @@ import { albumCover, findCover, trackInfo } from "@/lib/lookups";
 import { paletteFromCover } from "@/lib/recap/cover-color";
 import { COVER_PALETTE_ID, PALETTES, paletteById, type Palette } from "@/lib/recap/palettes";
 import { SITE_HOST } from "@/lib/site";
-import { drawTopsCard, type TopsCardGenre, type TopsCardItem } from "@/lib/tops-card/draw";
+import { type TopsCardGenre, type TopsCardItem } from "@/lib/tops-card/draw";
+import { drawTopsPoster } from "@/lib/tops-card/stories";
 import { albumSharePercent } from "@/lib/tops-card/insights";
 import { topsDimensions } from "@/lib/tops-card/layout";
-import { pickVinylFinish, sampleCoverRgb } from "@/lib/vinyl-color";
 import {
   parseTopsPrefs,
   readTopsPrefsRaw,
@@ -44,6 +42,8 @@ type Props = {
   tracks: Pick<TopTrack, "rank" | "name" | "artist" | "playcount" | "imageUrl">[];
   albums: Pick<TopAlbum, "rank" | "name" | "artist" | "playcount" | "imageUrl">[];
   genres: Promise<Genre[] | null>;
+  /** Total de scrobbles do período (para "X% de tudo que você ouviu"); null se não houver. */
+  total?: number | null;
 };
 
 const MAX_ITEMS = 10;
@@ -62,6 +62,7 @@ export function TopsImage({
   tracks,
   albums,
   genres,
+  total = null,
 }: Props) {
   const { lang, t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -90,6 +91,22 @@ export function TopsImage({
   const [doneKey, setDoneKey] = useState<string | null>(null);
 
   const reportCoverPalette = useReportCoverPalette();
+
+  // Duração da música nº 1, para o tempo ouvindo no card de Músicas (Stories).
+  const leadTrack = tracks[0];
+  const [leadDuration, setLeadDuration] = useState<{ key: string; sec: number | null } | null>(null);
+  const leadTrackKey = leadTrack ? `${leadTrack.artist}\u0000${leadTrack.name}` : null;
+  useEffect(() => {
+    if (kind !== "tracks" || !leadTrack || !leadTrackKey) return;
+    let cancelled = false;
+    trackInfo(leadTrack.artist, leadTrack.name, "high").then((info) => {
+      if (!cancelled) setLeadDuration({ key: leadTrackKey, sec: info.durationSec });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [kind, leadTrack, leadTrackKey]);
+  const topDurationSec = leadDuration && leadDuration.key === leadTrackKey ? leadDuration.sec : null;
 
   // Fonte
   useEffect(() => {
@@ -300,18 +317,7 @@ export function TopsImage({
     return albumSharePercent(topAlbum.playcount, matchingArtist.playcount);
   }, [kind, albums, artists]);
 
-  // Cor contrastante do vinil colorido no card de Álbuns (mesma lógica da aba Recap)
-  const leadAlbumCover = kind === "albums" && albums[0] ? (loadedImgs[`album:${albums[0].artist}\u0000${albums[0].name}`] ?? null) : null;
-  const leadAlbumSeed = `${albums[0]?.artist ?? ""}-${albums[0]?.name ?? ""}`;
-  const automaticVinylColor = useMemo(() => {
-    if (!leadAlbumCover) return null;
-    const rgb = sampleCoverRgb(leadAlbumCover);
-    return rgb ? pickVinylFinish(rgb, leadAlbumSeed).base : null;
-  }, [leadAlbumCover, leadAlbumSeed]);
-  const vinylColor = resolveVinylColor(prefs.vinylChoice, automaticVinylColor);
-
   const isGenres = kind === "genres";
-  const isAlbums = kind === "albums";
   const genresReady = !isGenres || genreList !== undefined;
   const emptyList = isGenres ? genreList !== undefined && cardGenres.length === 0 : cardItems.length === 0;
   const drawn = font !== null && genresReady && !emptyList;
@@ -323,7 +329,7 @@ export function TopsImage({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!font || !canvas || !genresReady || emptyList) return;
-    drawTopsCard(
+    drawTopsPoster(
       canvas,
       {
         username,
@@ -332,6 +338,8 @@ export function TopsImage({
         genres: cardGenres,
         siteHost: SITE_HOST,
         albumArtistSharePct,
+        periodTotal: total,
+        topDurationSec,
       },
       {
         kind,
@@ -340,7 +348,6 @@ export function TopsImage({
         palette,
         showNumbers: prefs.showNumbers,
         showUsername: prefs.showUsername,
-        vinylColor: isAlbums ? vinylColor : null,
         font,
         lang,
       },
@@ -355,8 +362,8 @@ export function TopsImage({
     cardItems,
     cardGenres,
     albumArtistSharePct,
-    isAlbums,
-    vinylColor,
+    total,
+    topDurationSec,
     kind,
     prefs,
     palette,
@@ -412,7 +419,7 @@ export function TopsImage({
                   aria-label={!snapshot ? altText : undefined}
                   aria-hidden={Boolean(snapshot) || undefined}
                   className={
-                    "block size-full rounded-2xl bg-stage-card shadow-2xl shadow-black/60 ring-1 ring-white/10 transition-opacity duration-300 ease-smooth " +
+                    "block size-full rounded-2xl bg-stage-card shadow-2xl shadow-black/60 ring-1 ring-stage-line transition-opacity duration-300 ease-smooth " +
                     (drawn ? "opacity-100" : "opacity-0")
                   }
                 />
@@ -444,7 +451,7 @@ export function TopsImage({
 
         {/* Controles */}
         <div className="flex flex-col gap-5 rounded-2xl border border-stage-line bg-stage-card p-4 sm:p-5 lg:p-6">
-          <p className="border-b border-stage-line pb-2 text-xs font-bold uppercase tracking-[0.12em] text-amber">
+          <p className="border-b border-stage-line pb-2 text-xs font-bold uppercase tracking-[0.12em] text-stage-ink">
             {periodLabel}
           </p>
 
@@ -456,12 +463,12 @@ export function TopsImage({
             <div className="relative grid grid-cols-2 rounded-2xl border border-stage-line bg-stage p-1 lg:grid-cols-4 lg:rounded-full">
               <span
                 aria-hidden
-                className="pointer-events-none absolute left-1 top-1 z-0 h-[calc(50%-0.25rem)] w-[calc(50%-0.25rem)] rounded-xl bg-amber shadow-sm transition-transform duration-300 ease-smooth motion-reduce:transition-none lg:hidden"
+                className="pointer-events-none absolute left-1 top-1 z-0 h-[calc(50%-0.25rem)] w-[calc(50%-0.25rem)] rounded-xl bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none lg:hidden"
                 style={{ transform: `translate(${kindCol * 100}%, ${kindRow * 100}%)` }}
               />
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-y-1 left-1 z-0 hidden w-[calc((100%-0.5rem)/4)] rounded-full bg-amber shadow-sm transition-transform duration-300 ease-smooth motion-reduce:transition-none lg:block"
+                className="pointer-events-none absolute inset-y-1 left-1 z-0 hidden w-[calc((100%-0.5rem)/4)] rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none lg:block"
                 style={{ transform: `translateX(${kindIndex * 100}%)` }}
               />
               {TOPS_CARD_KINDS.map((k) => (
@@ -472,7 +479,7 @@ export function TopsImage({
                   onClick={() => choose({ kind: k })}
                   className={
                     "relative z-10 cursor-pointer whitespace-nowrap rounded-xl px-2.5 py-2 text-center text-sm font-bold transition-colors duration-200 ease-smooth lg:rounded-full " +
-                    (kind === k ? "text-amber-ink" : "text-stage-soft hover:text-stage-ink")
+                    (kind === k ? "text-stage" : "text-stage-soft hover:text-stage-ink")
                   }
                 >
                   {t.tops.kinds[k]}
@@ -489,7 +496,7 @@ export function TopsImage({
             <div className="relative grid grid-cols-2 rounded-full border border-stage-line bg-stage p-1">
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-y-1 left-1 z-0 w-[calc((100%-0.5rem)/2)] rounded-full bg-amber shadow-sm transition-transform duration-300 ease-smooth motion-reduce:transition-none"
+                className="pointer-events-none absolute inset-y-1 left-1 z-0 w-[calc((100%-0.5rem)/2)] rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none"
                 style={{ transform: `translateX(${formatIndex * 100}%)` }}
               />
               {TOPS_FORMATS.map((fmt) => (
@@ -500,7 +507,7 @@ export function TopsImage({
                   onClick={() => choose({ format: fmt })}
                   className={
                     "relative z-10 cursor-pointer rounded-full px-3 py-2 text-center text-sm font-bold transition-colors duration-200 ease-smooth " +
-                    (prefs.format === fmt ? "text-amber-ink" : "text-stage-soft hover:text-stage-ink")
+                    (prefs.format === fmt ? "text-stage" : "text-stage-soft hover:text-stage-ink")
                   }
                 >
                   {fmt === "stories" ? t.tops.formatStories : t.tops.formatSquare}
@@ -522,7 +529,7 @@ export function TopsImage({
               <div className="relative grid grid-cols-2 rounded-full border border-stage-line bg-stage p-1">
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute inset-y-1 left-1 z-0 w-[calc((100%-0.5rem)/2)] rounded-full bg-amber shadow-sm transition-transform duration-300 ease-smooth motion-reduce:transition-none"
+                  className="pointer-events-none absolute inset-y-1 left-1 z-0 w-[calc((100%-0.5rem)/2)] rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none"
                   style={{ transform: `translateX(${countIndex * 100}%)` }}
                 />
                 {TOPS_COUNTS.map((cnt) => (
@@ -533,7 +540,7 @@ export function TopsImage({
                     onClick={() => choose({ count: cnt })}
                     className={
                       "relative z-10 cursor-pointer rounded-full px-3 py-2 text-center text-sm font-bold transition-colors duration-200 ease-smooth " +
-                      (prefs.count === cnt ? "text-amber-ink" : "text-stage-soft hover:text-stage-ink")
+                      (prefs.count === cnt ? "text-stage" : "text-stage-soft hover:text-stage-ink")
                     }
                   >
                     {t.tops.topN(cnt)}
@@ -575,14 +582,6 @@ export function TopsImage({
 
           {/* Switches */}
           <div className="flex flex-col gap-3">
-            {isAlbums && (
-              <VinylColorPicker
-                value={prefs.vinylChoice}
-                color={vinylColor}
-                onChange={(vinylChoice) => choose({ vinylChoice })}
-              />
-            )}
-
             {!isGenres && (
               <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-stage-line py-3">
                 <span>
@@ -598,7 +597,7 @@ export function TopsImage({
                 />
                 <span
                   aria-hidden
-                  className="relative h-6 w-11 shrink-0 rounded-full bg-white/20 ring-1 ring-white/15 transition-colors duration-200 ease-smooth peer-checked:bg-amber peer-checked:ring-amber peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-amber after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-stage-ink after:transition-[transform,background-color] after:duration-200 after:ease-smooth peer-checked:after:translate-x-5 peer-checked:after:bg-amber-ink"
+                  className="relative h-6 w-11 shrink-0 rounded-full bg-stage-line ring-1 ring-stage-line transition-colors duration-200 ease-smooth peer-checked:bg-stage-ink peer-checked:ring-stage-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stage-ink after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-stage-ink after:transition-[transform,background-color] after:duration-200 after:ease-smooth peer-checked:after:translate-x-5 peer-checked:after:bg-stage"
                 />
               </label>
             )}
@@ -617,7 +616,7 @@ export function TopsImage({
               />
               <span
                 aria-hidden
-                className="relative h-6 w-11 shrink-0 rounded-full bg-white/20 ring-1 ring-white/15 transition-colors duration-200 ease-smooth peer-checked:bg-amber peer-checked:ring-amber peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-amber after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-stage-ink after:transition-[transform,background-color] after:duration-200 after:ease-smooth peer-checked:after:translate-x-5 peer-checked:after:bg-amber-ink"
+                className="relative h-6 w-11 shrink-0 rounded-full bg-stage-line ring-1 ring-stage-line transition-colors duration-200 ease-smooth peer-checked:bg-stage-ink peer-checked:ring-stage-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stage-ink after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-stage-ink after:transition-[transform,background-color] after:duration-200 after:ease-smooth peer-checked:after:translate-x-5 peer-checked:after:bg-stage"
               />
             </label>
           </div>

@@ -95,6 +95,31 @@ export async function loadMonthScrobbles(
 }
 
 /**
+ * Scrobbles do intervalo para a Visão geral (dia a dia e fichas). Busca a 1ª página e,
+ * se o intervalo tiver mais de `maxPages` páginas, para ali e devolve null (não vale o custo).
+ * Senão, busca o resto, 3 por vez.
+ */
+export async function loadScrobblesUpTo(
+  username: string,
+  range: { from: number; to: number },
+  maxPages: number,
+  signal: AbortSignal,
+): Promise<Scrobble[] | null> {
+  const pageUrl = (page: number) =>
+    `/api/lastfm/scrobbles?${new URLSearchParams({
+      user: username,
+      from: String(range.from),
+      to: String(range.to),
+      page: String(page),
+    })}`;
+  const first = await getJson<ScrobblePage>(pageUrl(1), signal);
+  if (first.totalPages > Math.min(maxPages, MAX_SCROBBLE_PAGES)) return null;
+  const rest = Array.from({ length: Math.max(first.totalPages - 1, 0) }, (_, i) => i + 2);
+  const pages = await mapWithLimit(rest, CONCURRENCY, async (page) => (await getJson<ScrobblePage>(pageUrl(page), signal)).tracks);
+  return [...first.tracks, ...pages.flat()].filter((s) => s.playedAt > 0);
+}
+
+/**
  * Top de gêneros dos artistas (os 20 primeiros), com tags pela nossa rota, 3 por vez.
  * Artista cujas tags falharem fica de fora; se falharem todos, devolve null.
  */

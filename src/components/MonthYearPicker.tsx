@@ -101,7 +101,7 @@ export function MonthYearPicker({ username, tab, current, months, years, onPickD
                 className={
                   "block rounded-xl border py-2 text-center text-sm capitalize transition duration-200 ease-smooth active:scale-[0.98] " +
                   (active
-                    ? "border-terra bg-terra font-bold text-terra-ink"
+                    ? "border-ink bg-ink font-bold text-room"
                     : "border-line text-soft hover:border-ink-faint hover:text-ink")
                 }
               >
@@ -120,8 +120,8 @@ export function MonthYearPicker({ username, tab, current, months, years, onPickD
         className={
           "mt-2.5 block rounded-full border py-2.5 text-center text-sm font-semibold transition duration-200 ease-smooth active:scale-[0.98] " +
           (current === String(year)
-            ? "border-terra bg-terra font-bold text-terra-ink"
-            : "border-line text-ink hover:border-terra hover:text-terra-text")
+            ? "border-ink bg-ink font-bold text-room"
+            : "border-line text-ink hover:border-ink-faint hover:text-ink")
         }
       >
         {isCurrentYear ? t.periods.yearOngoing(year) : t.periods.wholeYear(year)}
@@ -134,8 +134,8 @@ export function MonthYearPicker({ username, tab, current, months, years, onPickD
           className={
             "mt-2 block w-full rounded-full border py-2.5 text-center text-sm font-semibold transition duration-200 ease-smooth active:scale-[0.98] " +
             (isDayRange
-              ? "border-terra bg-terra font-bold text-terra-ink"
-              : "border-line text-ink hover:border-terra hover:text-terra-text")
+              ? "border-ink bg-ink font-bold text-room"
+              : "border-line text-ink hover:border-ink-faint hover:text-ink")
           }
         >
           {isDayRange ? `${t.profile.pickDays} · ${shortPeriodLabel(current, years[0], lang)}` : `${t.profile.pickDays}…`}

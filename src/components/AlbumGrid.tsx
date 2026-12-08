@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import { ExportButtons } from "@/components/ExportButtons";
 import { VinylLoader } from "@/components/VinylLoader";
 import { useI18n } from "@/i18n/client";
@@ -9,6 +10,8 @@ import { useCanvasSnapshot } from "@/lib/canvas/use-snapshot";
 import { SaveHint } from "./RecapImage";
 import { drawGrid } from "@/lib/grid/draw";
 import { albumCover } from "@/lib/lookups";
+import { IMPORT_KEY, serializeImport } from "@/lib/caixote/store";
+import { userPageHref } from "@/lib/tabs";
 import {
   coverPxFor,
   coverUrl,
@@ -37,6 +40,7 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
   const prefsRaw = useSyncExternalStore(subscribePrefs, readPrefsRaw, () => null);
   const { showUsername } = useMemo(() => parsePrefs(prefsRaw), [prefsRaw]);
   const { lang, t } = useI18n();
+  const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [snapshot, takeSnapshot] = useCanvasSnapshot();
   // Capas já carregadas, por endereço: trocar opção não baixa tudo de novo.
@@ -158,6 +162,16 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
     };
   }, [albums, format, cols, showCaption, showPlays, takeSnapshot, lang]);
 
+  /** Leva as capas que aparecem na grade para a aba Caixote (pelo sessionStorage; nada vai ao servidor). */
+  function takeToCaixote() {
+    try {
+      sessionStorage.setItem(IMPORT_KEY, serializeImport(periodLabel, albums.slice(0, cols * rows)));
+    } catch {
+      // sem sessionStorage: abre o caixote mesmo assim
+    }
+    router.push(userPageHref(username, "caixote", period, lang));
+  }
+
   if (albums.length === 0) {
     return <p className="text-soft">{t.grid.empty}</p>;
   }
@@ -194,7 +208,7 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
               role={snapshot ? undefined : "img"}
               aria-label={snapshot ? undefined : altText}
               aria-hidden={snapshot ? true : undefined}
-              className="block size-full rounded-2xl bg-stage-card shadow-2xl shadow-black/60 ring-1 ring-white/10"
+              className="block size-full rounded-2xl bg-stage-card shadow-2xl shadow-black/60 ring-1 ring-stage-line"
             />
             {snapshot && (
               // Cópia em PNG por cima do canvas: no celular, segurar o dedo abre "Salvar imagem".
@@ -223,10 +237,17 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
             shareTitle={t.grid.shareTitle(periodLabel)}
             disabled={!complete}
           />
+          <button
+            type="button"
+            onClick={takeToCaixote}
+            className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-stage-line text-sm font-bold text-stage-ink transition-colors duration-200 ease-smooth hover:border-stage-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stage-ink"
+          >
+            {t.grid.toCaixote} <span aria-hidden>→</span>
+          </button>
         </div>
 
         <div className="flex flex-col gap-5 rounded-2xl border border-stage-line bg-stage-card p-4 sm:p-5 lg:p-6">
-          <p className="border-b border-stage-line pb-2 text-xs font-bold uppercase tracking-[0.12em] text-amber">
+          <p className="border-b border-stage-line pb-2 text-xs font-bold uppercase tracking-[0.12em] text-stage-ink">
             {periodLabel}
           </p>
 
@@ -237,7 +258,7 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
             <div className="relative grid grid-cols-2 rounded-full border border-stage-line bg-stage p-1">
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-y-1 left-1 z-0 w-[calc((100%-0.5rem)/2)] rounded-full bg-amber shadow-sm transition-transform duration-300 ease-smooth motion-reduce:transition-none"
+                className="pointer-events-none absolute inset-y-1 left-1 z-0 w-[calc((100%-0.5rem)/2)] rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none"
                 style={{ transform: `translateX(${formatIndex * 100}%)` }}
               />
               {formats.map((f) => (
@@ -254,7 +275,7 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
                     }}
                     className="peer sr-only"
                   />
-                  <span className="block rounded-full px-3 py-2 text-center text-sm font-bold text-stage-soft transition-colors duration-200 ease-smooth hover:text-stage-ink peer-checked:text-amber-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-amber">
+                  <span className="block rounded-full px-3 py-2 text-center text-sm font-bold text-stage-soft transition-colors duration-200 ease-smooth hover:text-stage-ink peer-checked:text-stage peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stage-ink">
                     {f.label}
                   </span>
                 </label>
@@ -273,7 +294,7 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
             >
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-y-1 left-1 z-0 rounded-full bg-amber shadow-sm transition-transform duration-300 ease-smooth motion-reduce:transition-none"
+                className="pointer-events-none absolute inset-y-1 left-1 z-0 rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none"
                 style={{
                   width: `calc((100% - 0.5rem) / ${sizeOptions.length})`,
                   transform: `translateX(${sizeIndex * 100}%)`,
@@ -289,7 +310,7 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
                     onChange={() => setSize(s)}
                     className="peer sr-only"
                   />
-                  <span className="block rounded-full px-3 py-2 text-center text-sm font-bold text-stage-soft transition-colors duration-200 ease-smooth hover:text-stage-ink peer-checked:text-amber-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-amber tabular-nums">
+                  <span className="block rounded-full px-3 py-2 text-center text-sm font-bold text-stage-soft transition-colors duration-200 ease-smooth hover:text-stage-ink peer-checked:text-stage peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stage-ink tabular-nums">
                     {s}×{stories ? storiesRows(storiesColumns(s)) : s}
                   </span>
                 </label>
@@ -315,7 +336,7 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
               />
               <span
                 aria-hidden
-                className="relative h-6 w-11 shrink-0 rounded-full bg-white/20 ring-1 ring-white/15 transition-colors duration-200 ease-smooth peer-checked:bg-amber peer-checked:ring-amber peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-amber after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-stage-ink after:transition-[transform,background-color] after:duration-200 after:ease-smooth peer-checked:after:translate-x-5 peer-checked:after:bg-amber-ink"
+                className="relative h-6 w-11 shrink-0 rounded-full bg-stage-line ring-1 ring-stage-line transition-colors duration-200 ease-smooth peer-checked:bg-stage-ink peer-checked:ring-stage-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stage-ink after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-stage-ink after:transition-[transform,background-color] after:duration-200 after:ease-smooth peer-checked:after:translate-x-5 peer-checked:after:bg-stage"
               />
             </label>
             <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-stage-line py-3">
@@ -329,7 +350,7 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
               />
               <span
                 aria-hidden
-                className="relative h-6 w-11 shrink-0 rounded-full bg-white/20 ring-1 ring-white/15 transition-colors duration-200 ease-smooth peer-checked:bg-amber peer-checked:ring-amber peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-amber after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-stage-ink after:transition-[transform,background-color] after:duration-200 after:ease-smooth peer-checked:after:translate-x-5 peer-checked:after:bg-amber-ink"
+                className="relative h-6 w-11 shrink-0 rounded-full bg-stage-line ring-1 ring-stage-line transition-colors duration-200 ease-smooth peer-checked:bg-stage-ink peer-checked:ring-stage-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stage-ink after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-stage-ink after:transition-[transform,background-color] after:duration-200 after:ease-smooth peer-checked:after:translate-x-5 peer-checked:after:bg-stage"
               />
             </label>
           </fieldset>
