@@ -4,11 +4,13 @@ import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/client";
 import { listenMinutes } from "@/lib/artist-profile";
 import { formatNumber } from "@/lib/format";
-import type { StandingPeriod, TrackProfile } from "@/lib/lastfm/types";
-import { AllTime, PeriodFallback, Skeleton, Timeline } from "./ArtistSheet";
+import type { StandingPeriod, TrackProfile, TrackStandings } from "@/lib/lastfm/types";
+import { AllTime, PeriodFallback, Skeleton, TimelinePart } from "./ArtistSheet";
 import { Meter, OvImage, type OvItem } from "./parts";
-import { profileUrl, useProfile } from "./profile-data";
+import { profileUrl, useProfilePart } from "./profile-data";
 import { Body, H4, Head, Kind, Title } from "./sheet-parts";
+
+const TRACK_PARTS = ["profile", "standings"] as const;
 
 type Props = {
   username: string;
@@ -46,11 +48,14 @@ export function TrackSheet({
 }: Props) {
   const { lang, t } = useI18n();
   const s = t.overview.sheet;
-  const profile = useProfile<TrackProfile>(profileUrl("track-profile", { user: username, artist, track: name }));
+  // A ficha chega em partes: os números primeiro, a tabela e "Mais de" depois.
+  const url = profileUrl("track-profile", { user: username, artist, track: name });
+  const profile = useProfilePart<TrackProfile>(url, TRACK_PARTS, "profile");
+  const standings = useProfilePart<TrackStandings>(url, TRACK_PARTS, "standings");
   const data = profile.status === "ready" ? profile.data : null;
   const albumName = data?.album ?? (album || null);
   const minutes = data ? listenMinutes(data.userPlays, data.durationSec) : null;
-  const more = data?.moreByArtist ?? [];
+  const more = standings.status === "ready" ? standings.data.moreByArtist : [];
 
   return (
     <>
@@ -117,10 +122,10 @@ export function TrackSheet({
           </>
         )}
 
-        {data && <Timeline standings={data.standings} current={current} />}
+        {data && <TimelinePart part={standings} current={current} />}
 
         <H4 className="mt-5">{s.thisPeriod}</H4>
-        {periodBlock ?? <PeriodFallback standings={data?.standings} current={current} />}
+        {periodBlock ?? <PeriodFallback part={standings} current={current} />}
       </Body>
     </>
   );

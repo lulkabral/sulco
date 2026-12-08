@@ -296,8 +296,8 @@ async function handleTrack(params: URLSearchParams): Promise<Response> {
 }
 
 // GET /api/lastfm/artist-profile?user=USERNAME&artist=NOME[&from=TIMESTAMP&to=TIMESTAMP]
-// Ficha do artista em NDJSON: 1ª linha {part:"profile"} (plays desde sempre, posição em cada
-// período), 2ª linha {part:"favorites"} (músicas e álbuns de sempre), que pode levar mais.
+// Ficha do artista em NDJSON: 1ª linha {part:"profile"} (plays desde sempre, alcance), depois
+// {part:"standings"} (posição em cada período) e {part:"favorites"} (músicas e álbuns de sempre).
 // from/to (opcionais) são o mês anterior no relógio da pessoa.
 async function handleArtistProfile(params: URLSearchParams): Promise<Response> {
   const user = validateUsername(params.get("user"));
@@ -317,12 +317,27 @@ async function handleArtistProfile(params: URLSearchParams): Promise<Response> {
   } catch (err) {
     return handleRouteError(err);
   }
-  // A ficha sai em 2 linhas: a 1ª já pronta, a 2ª (favoritas) quando terminar.
+  return partsResponse(result.profile, { standings: result.standings, favorites: result.favorites });
+}
+
+/**
+ * Ficha em partes (NDJSON): a 1ª linha ("profile") já pronta, e cada uma das outras assim que a
+ * promessa dela terminar (na ordem em que terminam). Uma promessa que falha manda null: a ficha
+ * mostra o erro só daquela parte.
+ * O cache é o mesmo das outras fichas.
+ */
+function partsResponse(profile: unknown, later: Record<string, Promise<unknown>>): Response {
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      controller.enqueue(encoder.encode(encodePart("profile", result.profile)));
-      controller.enqueue(encoder.encode(encodePart("favorites", await result.favorites)));
+      controller.enqueue(encoder.encode(encodePart("profile", profile)));
+      await Promise.all(
+        Object.entries(later).map(([name, promise]) =>
+          promise
+            .catch(() => null)
+            .then((data) => controller.enqueue(encoder.encode(encodePart(name, data)))),
+        ),
+      );
       controller.close();
     },
   });
@@ -369,7 +384,8 @@ async function handleArtistFavorites(params: URLSearchParams): Promise<Response>
 }
 
 // GET /api/lastfm/album-profile?user=USERNAME&artist=NOME&album=NOME[&from&to]
-// Ficha do álbum: plays desde sempre, posição em cada período e as faixas com os plays de cada uma.
+// Ficha do álbum em NDJSON: 1ª linha {part:"profile"} (plays desde sempre, alcance), depois
+// {part:"standings"} (posição em cada período) e {part:"tracks"} (faixas com os plays de cada uma).
 async function handleAlbumProfile(params: URLSearchParams): Promise<Response> {
   const user = validateUsername(params.get("user"));
   if (!user.ok) return jsonError("BAD_REQUEST", user.message);
@@ -380,15 +396,13 @@ async function handleAlbumProfile(params: URLSearchParams): Promise<Response> {
   const lastMonth = optionalLastMonth(params);
   if (!lastMonth.ok) return jsonError("BAD_REQUEST", lastMonth.message);
 
+  let result: Awaited<ReturnType<typeof getAlbumProfile>>;
   try {
-    return jsonOk(
-      await getAlbumProfile(user.value, artist.value, album.value, lastMonth.value),
-      CACHE_SECONDS.short,
-      CACHE_SECONDS.browserShort,
-    );
+    result = await getAlbumProfile(user.value, artist.value, album.value, lastMonth.value);
   } catch (err) {
     return handleRouteError(err);
   }
+  return partsResponse(result.profile, { standings: result.standings, tracks: result.tracks });
 }
 
 /** Faixas de um álbum com os plays de um período (a escolha de período da ficha do álbum). */
@@ -418,7 +432,8 @@ async function handleAlbumTracks(params: URLSearchParams): Promise<Response> {
 }
 
 // GET /api/lastfm/track-profile?user=USERNAME&artist=NOME&track=NOME[&from=TIMESTAMP&to=TIMESTAMP]
-// Ficha da música: plays desde sempre, posição em cada período e outras do mesmo artista.
+// Ficha da música em NDJSON: 1ª linha {part:"profile"} (plays desde sempre, alcance, duração),
+// depois {part:"standings"} (posição em cada período e outras do mesmo artista).
 async function handleTrackProfile(params: URLSearchParams): Promise<Response> {
   const user = validateUsername(params.get("user"));
   if (!user.ok) return jsonError("BAD_REQUEST", user.message);
@@ -433,15 +448,13 @@ async function handleTrackProfile(params: URLSearchParams): Promise<Response> {
     lastMonth = range.value;
   }
 
+  let result: Awaited<ReturnType<typeof getTrackProfile>>;
   try {
-    return jsonOk(
-      await getTrackProfile(user.value, artist.value, track.value, lastMonth),
-      CACHE_SECONDS.short,
-      CACHE_SECONDS.browserShort,
-    );
+    result = await getTrackProfile(user.value, artist.value, track.value, lastMonth);
   } catch (err) {
     return handleRouteError(err);
   }
+  return partsResponse(result.profile, { standings: result.standings });
 }
 
 /** Resolve em memória os mesmos pedidos internos que loadBeatback faz no navegador (reusando "use cache"). */

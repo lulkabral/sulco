@@ -121,8 +121,15 @@ export type StandingPeriod = (typeof STANDING_PERIODS)[number];
 export type ArtistStanding = { period: StandingPeriod; plays: number | null; rank: number | null };
 
 /**
- * Ficha de um artista para um usuário (rota /api/lastfm/artist-profile, 1ª parte do stream).
- * As favoritas de sempre vêm logo depois, na 2ª parte, como ArtistFavorites.
+ * Tabela "Ao longo do tempo" de uma ficha (parte "standings" do stream das fichas): pode levar
+ * alguns segundos (listas de 1.000 quando o item foi pouco ouvido), então vem depois do topo.
+ */
+export type ProfileStandings = { standings: ArtistStanding[] };
+
+/**
+ * Ficha de um artista para um usuário (rota /api/lastfm/artist-profile, parte "profile" do
+ * stream). Depois vêm a tabela ("standings", ProfileStandings) e as favoritas de sempre
+ * ("favorites", ArtistFavorites), cada uma quando fica pronta.
  */
 export type ArtistProfile = {
   artist: string;
@@ -132,10 +139,12 @@ export type ArtistProfile = {
   globalPlays: number | null;
   tags: string[];
   similar: string[];
-  standings: ArtistStanding[];
 };
 
-/** Ficha de uma música para um usuário (rota /api/lastfm/track-profile). */
+/**
+ * Ficha de uma música para um usuário (rota /api/lastfm/track-profile, parte "profile"). Depois
+ * vem a parte "standings" (TrackStandings), com a tabela e as outras músicas do artista.
+ */
 export type TrackProfile = {
   track: string;
   artist: string;
@@ -147,7 +156,9 @@ export type TrackProfile = {
   globalPlays: number | null;
   durationSec: number | null;
   tags: string[];
-  standings: ArtistStanding[];
+};
+
+export type TrackStandings = ProfileStandings & {
   /** Outras músicas do mesmo artista mais ouvidas pela pessoa desde sempre. */
   moreByArtist: { name: string; plays: number }[];
 };
@@ -159,13 +170,17 @@ export type ArtistFavorites = {
   albums: { name: string; plays: number; imageUrl: string | null }[];
 };
 
-/** Ficha de um álbum para um usuário (rota /api/lastfm/album-profile). */
-/** Faixas de um álbum com os plays de um período (rota album-tracks). */
+/** Faixas de um álbum com os plays de um período (rota album-tracks e parte "tracks" da album-profile). */
 export type AlbumTracks = {
   period: StandingPeriod;
   tracks: { name: string; durationSec: number | null; plays: number | null }[];
 };
 
+/**
+ * Ficha de um álbum para um usuário (rota /api/lastfm/album-profile, parte "profile"). Depois
+ * vêm a tabela ("standings", ProfileStandings) e as faixas com os plays de sempre ("tracks",
+ * AlbumTracks), cada uma quando fica pronta.
+ */
 export type AlbumProfile = {
   album: string;
   artist: string;
@@ -175,12 +190,6 @@ export type AlbumProfile = {
   listeners: number | null;
   globalPlays: number | null;
   tags: string[];
-  standings: ArtistStanding[];
-  /**
-   * Faixas na ordem do disco, com os plays de sempre da pessoa. null: fora das 1.000 músicas
-   * mais ouvidas dela (não dá para saber; quase sempre poucas vezes).
-   */
-  tracks: { name: string; durationSec: number | null; plays: number | null }[];
 };
 
 export type ScrobblePage = {

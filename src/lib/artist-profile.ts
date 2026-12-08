@@ -22,6 +22,27 @@ export function sameArtist(names: readonly string[]) {
   return (name: string) => keys.has(rankKey(name));
 }
 
+/** Separadores de artistas creditados juntos ("Beyoncé, The Weeknd", "X • Y", "X & Y", "X feat. Y"). */
+const CREDIT_SEP = /\s*(?:[,•&+/;·]|\s(?:x|feat\.?|ft\.?|featuring|with)\s)\s*/;
+const CREDIT_SEP_START = /^\s*(?:[,•&+/;·]|(?:x|feat\.?|ft\.?|featuring|with)\s)/;
+
+/**
+ * Como `sameArtist`, mas aceita também o artista creditado junto com outros, do jeito que
+ * alguns aplicativos mandam o scrobble ("Beyoncé, The Weeknd" para "6 INCH"). A página do
+ * álbum no Last.fm conta essas músicas no disco; a ficha do álbum faz o mesmo.
+ */
+export function creditsArtist(names: readonly string[]) {
+  const keys = new Set(names.filter(Boolean).map((n) => rankKey(n)));
+  return (name: string) => {
+    const k = rankKey(name);
+    if (keys.has(k)) return true;
+    for (const key of keys) {
+      if (k.startsWith(key) && CREDIT_SEP_START.test(k.slice(key.length))) return true;
+    }
+    return k.split(CREDIT_SEP).some((part) => keys.has(part.trim()));
+  };
+}
+
 /**
  * Plays e posição do artista numa lista em ordem. Fora da lista: 0 plays se a lista estiver
  * completa (não ouviu), ou null se ela foi cortada (não dá para saber).
@@ -119,8 +140,8 @@ export function looseTrackKey(name: string): string {
 }
 
 /**
- * Plays de cada faixa do disco, achados no top de músicas da pessoa (só as do artista), em
- * 3 passadas, cada música do histórico usada uma vez só:
+ * Plays de cada faixa do disco, achados no top de músicas da pessoa (só as do artista, mesmo
+ * creditado junto com outros: `creditsArtist`), em 3 passadas, cada música do histórico usada uma vez só:
  * 1. nome igual (sem "feat.");
  * 2. nome igual na chave solta ("X - Y" = "X (Y)");
  * 3. o nome mais curto começa o mais longo ("Mio Cristo" e "Mio Cristo Piange Diamanti";
@@ -133,7 +154,7 @@ export function albumTrackPlays(
   artists: readonly string[],
   complete: boolean,
 ): (number | null)[] {
-  const isArtist = sameArtist(artists);
+  const isArtist = creditsArtist(artists);
   const mine = userTracks
     .filter((t) => isArtist(t.artist))
     .map((t) => ({ key: trackKey(t.name), loose: looseTrackKey(t.name), plays: t.playcount, used: false }));
@@ -160,4 +181,15 @@ export function albumTrackPlays(
   }, false);
 
   return result.map((plays) => plays ?? (complete ? 0 : null));
+}
+
+/**
+ * Faixas do disco como o Last.fm mostra na página do álbum: só as que a pessoa ouviu, da mais
+ * para a menos ouvida (empate fica na ordem do disco). `disc` é a posição no disco (1, 2...).
+ */
+export function heardTracks<T extends { plays: number | null }>(tracks: readonly T[]): (T & { disc: number })[] {
+  return tracks
+    .map((t, i) => ({ ...t, disc: i + 1 }))
+    .filter((t) => (t.plays ?? 0) > 0)
+    .sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0) || a.disc - b.disc);
 }

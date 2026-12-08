@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { albumTrackPlays, looseTrackKey, itemsOfArtist, listenMinutes, previousMonth, profileTags, sameTrack, standingOf, trackKey } from "./artist-profile";
+import { albumTrackPlays, creditsArtist, heardTracks, looseTrackKey, itemsOfArtist, listenMinutes, previousMonth, profileTags, sameTrack, standingOf, trackKey } from "./artist-profile";
 
 const artists = [
   { name: "ROSALÍA", playcount: 120 },
@@ -138,6 +138,28 @@ describe("albumTrackPlays", () => {
     const disc = [{ name: "Hot Body" }, { name: "Who’s Dat Girl" }, { name: "Hot Body (Remix)" }, { name: "Heaven Baby" }];
     expect(albumTrackPlays(disc, hist, ["Ayra Starr"], true)).toEqual([8, 2, 1, 0]);
   });
+  it("conta a faixa com o artista creditado junto (dados reais de sarahweida, Lemonade)", () => {
+    const hist = [
+      { name: "Love Drought", artist: "Beyoncé", playcount: 71 },
+      { name: "6 INCH (FEAT. THE WEEKND)", artist: "Beyoncé, The Weeknd", playcount: 60 },
+      { name: "Pray You Catch Me", artist: "Beyoncé", playcount: 4 },
+      { name: "Daddy Lessons", artist: "Beyoncé", playcount: 2 },
+      { name: "Sandcastles", artist: "Beyoncé", playcount: 2 },
+      { name: "FORWARD (FEAT. JAMES BLAKE)", artist: "Beyoncé, James Blake", playcount: 2 },
+      { name: "Formation", artist: "Beyoncé", playcount: 1 },
+      { name: "Hold Up", artist: "Beyoncé", playcount: 1 },
+      { name: "Sorry", artist: "Beyoncé", playcount: 1 },
+      { name: "Formation", artist: "Beyoncé • Da ordem aleatória inteligente", playcount: 1 },
+      { name: "Don't Hurt Yourself (feat. Jack White)", artist: "Beyoncé, Jack White", playcount: 1 },
+      { name: "FREEDOM (FEAT. KENDRICK LAMAR)", artist: "Beyoncé, Kendrick Lamar", playcount: 1 },
+      { name: "Halo", artist: "Beyoncé, Outra Pessoa", playcount: 9 },
+    ];
+    const disc = ["Pray You Catch Me", "Hold Up", "Don't Hurt Yourself", "Sorry", "6 Inch", "Daddy Lessons", "Love Drought", "Sandcastles", "Forward", "Freedom", "All Night", "Formation", "Lemonade"].map((name) => ({ name }));
+    const plays = albumTrackPlays(disc, hist, ["Beyoncé"], true);
+    expect(plays).toEqual([4, 1, 1, 1, 60, 2, 71, 2, 2, 1, 0, 2, 0]);
+    // A soma bate com os 147 plays do álbum no Last.fm.
+    expect(plays.reduce<number>((a, b) => a + (b ?? 0), 0)).toBe(147);
+  });
   it("não junta por uma palavra só", () => {
     const hist = [{ name: "Love Song", artist: "X", playcount: 9 }];
     expect(albumTrackPlays([{ name: "Love" }], hist, ["X"], true)).toEqual([0]);
@@ -148,5 +170,49 @@ describe("looseTrackKey", () => {
   it("trata traço, parênteses e colchetes do mesmo jeito", () => {
     expect(looseTrackKey("MALAMENTE - Cap.1: Augurio")).toBe(looseTrackKey("MALAMENTE (Cap.1: Augurio)"));
     expect(looseTrackKey("Hot Body [Remix]")).toBe("hot body remix");
+  });
+});
+
+describe("creditsArtist", () => {
+  const isBey = creditsArtist(["Beyoncé"]);
+  it("aceita o artista sozinho ou creditado junto", () => {
+    for (const name of ["Beyoncé", "beyoncé", "Beyoncé, The Weeknd", "Beyoncé • X", "Beyoncé & JAY-Z", "Beyoncé feat. Shakira", "Beyoncé x Shakira", "Shakira, Beyoncé"]) {
+      expect(isBey(name), name).toBe(true);
+    }
+  });
+  it("não aceita nome que só começa igual", () => {
+    expect(isBey("Beyoncé Tribute Band")).toBe(false);
+    expect(isBey("Beyoncéx")).toBe(false);
+    expect(isBey("The Weeknd")).toBe(false);
+  });
+  it("artista com separador no próprio nome", () => {
+    const isEwf = creditsArtist(["Earth, Wind & Fire"]);
+    expect(isEwf("Earth, Wind & Fire")).toBe(true);
+    expect(isEwf("Earth, Wind & Fire, The Emotions")).toBe(true);
+    expect(isEwf("Earth")).toBe(false);
+  });
+});
+
+describe("heardTracks", () => {
+  it("só as ouvidas, da mais ouvida para a menos, empate na ordem do disco", () => {
+    const tracks = [
+      { name: "Pray You Catch Me", plays: 4 },
+      { name: "Hold Up", plays: 1 },
+      { name: "6 Inch", plays: 60 },
+      { name: "Love Drought", plays: 71 },
+      { name: "All Night", plays: 0 },
+      { name: "Sorry", plays: 1 },
+      { name: "Sem dado", plays: null },
+    ];
+    expect(heardTracks(tracks).map((t) => [t.name, t.disc])).toEqual([
+      ["Love Drought", 4],
+      ["6 Inch", 3],
+      ["Pray You Catch Me", 1],
+      ["Hold Up", 2],
+      ["Sorry", 6],
+    ]);
+  });
+  it("ninguém ouviu: lista vazia", () => {
+    expect(heardTracks([{ plays: 0 }, { plays: null }])).toEqual([]);
   });
 });

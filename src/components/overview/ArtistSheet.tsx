@@ -10,6 +10,7 @@ import {
   type ArtistFavorites,
   type ArtistProfile,
   type ArtistStanding,
+  type ProfileStandings,
   type StandingPeriod,
 } from "@/lib/lastfm/types";
 import type { RankChange } from "@/lib/rank-change";
@@ -17,8 +18,8 @@ import { Meter, OvImage, Trend, type OvItem } from "./parts";
 import { profileUrl, useProfile, useProfilePart, type ProfileState } from "./profile-data";
 import { Body, H4, Head, Kind, Title } from "./sheet-parts";
 
-/** Partes da rota artist-profile, na ordem em que chegam. */
-const ARTIST_PARTS = ["profile", "favorites"] as const;
+/** Partes da rota artist-profile, a 1ª chega antes; as outras, quando ficam prontas. */
+const ARTIST_PARTS = ["profile", "standings", "favorites"] as const;
 
 type Props = {
   username: string;
@@ -54,8 +55,9 @@ export function ArtistSheet({
   const { t } = useI18n();
   const s = t.overview.sheet;
   const url = profileUrl("artist-profile", { user: username, artist: name });
-  // A ficha chega em 2 partes: os números primeiro, as favoritas de sempre depois.
+  // A ficha chega em partes: os números primeiro, depois a tabela e as favoritas de sempre.
   const profile = useProfilePart<ArtistProfile>(url, ARTIST_PARTS, "profile");
+  const standings = useProfilePart<ProfileStandings>(url, ARTIST_PARTS, "standings");
   const favorites = useProfilePart<ArtistFavorites>(url, ARTIST_PARTS, "favorites");
   const data = profile.status === "ready" ? profile.data : null;
   const head = item ?? { name, image: null, lookup: { type: "artist" as const, artist: name, name } };
@@ -98,10 +100,10 @@ export function ArtistSheet({
           />
         )}
 
-        {data && <Timeline standings={data.standings} current={current} />}
+        {data && <TimelinePart part={standings} current={current} />}
 
         <H4 className="mt-5">{s.thisPeriod}</H4>
-        {periodBlock ?? <PeriodFallback standings={data?.standings} current={current} />}
+        {periodBlock ?? <PeriodFallback part={standings} current={current} />}
 
         {data && data.similar.length > 0 && (
           <>
@@ -183,6 +185,25 @@ export function AllTime({
   );
 }
 
+/**
+ * A tabela "Ao longo do tempo" de uma ficha que chega em partes: o título com um esqueleto
+ * enquanto a parte "standings" não chega, e nada se ela falhar.
+ */
+export function TimelinePart({ part, current }: { part: ProfileState<ProfileStandings>; current: StandingPeriod | null }) {
+  const { t } = useI18n();
+  if (part.status === "ready") return <Timeline standings={part.data.standings} current={current} />;
+  if (part.status === "error") return null;
+  return (
+    <>
+      <H4 className="mt-5">{t.overview.sheet.timeline}</H4>
+      <div aria-busy className="grid gap-1">
+        <span className="sr-only">{t.overview.sheet.historyLoading}</span>
+        <span className="block h-44 rounded-2xl bg-card-2 motion-safe:animate-pulse" />
+      </div>
+    </>
+  );
+}
+
 /** "Ao longo do tempo": plays e posição em 7 dias, 30 dias, mês anterior, 12 meses e sempre. */
 export function Timeline({ standings, current }: { standings: ArtistStanding[]; current: StandingPeriod | null }) {
   const { lang, t } = useI18n();
@@ -240,14 +261,16 @@ export function Timeline({ standings, current }: { standings: ArtistStanding[]; 
  * na tabela "Ao longo do tempo" (plays e posição). Sem a linha, diz só que está fora do top.
  */
 export function PeriodFallback({
-  standings,
+  part,
   current,
 }: {
-  standings: ArtistStanding[] | undefined;
+  part: ProfileState<ProfileStandings>;
   current: StandingPeriod | null;
 }) {
   const { lang, t } = useI18n();
   const s = t.overview.sheet;
+  if (part.status === "loading") return <span aria-hidden className="block h-16 rounded-2xl bg-card-2 motion-safe:animate-pulse" />;
+  const standings = part.status === "ready" ? part.data.standings : undefined;
   const row = current ? standings?.find((x) => x.period === current) : undefined;
   if (row && row.plays !== null && row.plays > 0) {
     return (
