@@ -597,6 +597,8 @@ export const pt = {
     inCaixote: "no caixote",
     searchCredit: "Resultados e capas do Last.fm.",
     placed: (n: number) => `Colocado no ${n}`,
+    addCover: "Enviar capa",
+    noCoverPlaced: (n: number) => `O disco ${n} não tem capa no Last.fm nem na Deezer. Toque nele e use "Enviar capa".`,
     fullToast: "O caixote está cheio. Escolha um arranjo maior.",
     username: "Username do Last.fm",
     period: "Período",

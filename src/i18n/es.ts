@@ -592,6 +592,8 @@ export const es: Dict = {
     inCaixote: "en el cajón",
     searchCredit: "Resultados y portadas de Last.fm.",
     placed: (n: number) => `Puesto en el ${n}`,
+    addCover: "Subir portada",
+    noCoverPlaced: (n: number) => `El disco ${n} no tiene portada en Last.fm ni en Deezer. Tócalo y usa "Subir portada".`,
     fullToast: "El cajón está lleno. Elige un arreglo más grande.",
     username: "Usuario de Last.fm",
     period: "Período",

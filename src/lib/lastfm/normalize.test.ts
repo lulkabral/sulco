@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   normalizeAlbumSearch,
+  artistAlbumMatch,
+  compactAlbumKey,
   countChartItems,
   normalizeAlbumCover,
   normalizeAlbumTrackCount,
@@ -589,6 +591,21 @@ describe("normalizeAlbumSearch", () => {
     expect(result.map((r) => r.artist)).toEqual(["The Marías", "Alex Turner"]);
   });
 
+  it("junta grafias que só mudam no espaço e fica com a que tem capa (busca real, 08/12/2026)", () => {
+    const result = normalizeAlbumSearch(
+      raw([
+        { name: "Computaria", artist: "RVS Prod" },
+        { name: "Computaria SoundSystem", artist: "Marcelinho MeteBala" },
+        { name: "Computaria Sound System", artist: "Marcelinho MeteBala", img: "c.jpg" },
+      ]),
+      12,
+    );
+    expect(result.map((r) => `${r.album} | ${r.artist} | ${r.imageUrl}`)).toEqual([
+      "Computaria Sound System | Marcelinho MeteBala | c.jpg",
+      "Computaria | RVS Prod | null",
+    ]);
+  });
+
   it("mantém duplas quando não há o disco de um deles sozinho", () => {
     const result = normalizeAlbumSearch(raw([{ name: "Bookends", artist: "Simon & Garfunkel", img: "a.png" }]), 12);
     expect(result).toHaveLength(1);
@@ -612,5 +629,31 @@ describe("normalizeAlbumSearch", () => {
     expect(normalizeAlbumSearch({ results: { albummatches: { album: { name: "Só", artist: "Um" } } } }, 12)).toEqual([
       { album: "Só", artist: "Um", imageUrl: null },
     ]);
+  });
+});
+
+describe("compactAlbumKey e artistAlbumMatch", () => {
+  it("ignora espaço, pontuação, acento e maiúsculas", () => {
+    expect(compactAlbumKey("Computaria SoundSystem")).toBe(compactAlbumKey("Computaria Sound System"));
+    expect(compactAlbumKey("Él - Mal Querer!")).toBe("elmalquerer");
+    expect(compactAlbumKey("Butterfly")).not.toBe(compactAlbumKey("Butterflies"));
+  });
+
+  const top = (albums: Array<{ name: string; img?: string }>) => ({
+    topalbums: { album: albums.map((a) => ({ name: a.name, image: [{ "#text": a.img ?? "", size: "extralarge" }] })) },
+  });
+
+  it("acha a grafia com capa entre os álbuns do artista", () => {
+    const raw = top([
+      { name: "MeteBala Collection!", img: "m.jpg" },
+      { name: "Computaria SoundSystem" },
+      { name: "Computaria Sound System", img: "c.jpg" },
+    ]);
+    expect(artistAlbumMatch(raw, "Computaria SoundSystem")).toEqual({ album: "Computaria Sound System", imageUrl: "c.jpg" });
+  });
+
+  it("sem o disco com capa, null", () => {
+    expect(artistAlbumMatch(top([{ name: "Computaria SoundSystem" }, { name: "Outro", img: "o.jpg" }]), "Computaria Sound System")).toBeNull();
+    expect(artistAlbumMatch({}, "x")).toBeNull();
   });
 });

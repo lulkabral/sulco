@@ -113,7 +113,10 @@ function drawCell(
   }
 }
 
-/** Disco sem capa: o nome no meio do quadrado, como na Grade. */
+/**
+ * Disco sem capa (nem no Last.fm nem na Deezer, e a pessoa não enviou uma): o nome do disco
+ * em negrito no meio do quadrado e o artista embaixo, mais claro, como uma capa só de texto.
+ */
 function drawNoCover(ctx: Ctx, r: { x: number; y: number; w: number; h: number }, disc: CaixoteDisc, scene: CaixoteScene) {
   const side = r.w;
   if (side < 36) return;
@@ -121,16 +124,27 @@ function drawNoCover(ctx: Ctx, r: { x: number; y: number; w: number; h: number }
   const maxWidth = side - pad * 2;
   const size = Math.max(9, Math.round(side * 0.1));
   const lineHeight = size * 1.2;
+  const artistSize = Math.max(8, Math.round(size * 0.78));
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = `700 ${size}px ${scene.fonts.sans}`;
   const lines = wrapText(disc.album, maxWidth, 3, (s) => ctx.measureText(s).width);
-  let cy = r.y + r.h / 2 - ((lines.length - 1) * lineHeight) / 2;
+  ctx.font = `500 ${artistSize}px ${scene.fonts.sans}`;
+  const artist = disc.artist && side >= 72 ? wrapText(disc.artist, maxWidth, 1, (s) => ctx.measureText(s).width)[0] : null;
+  const gap = artist ? artistSize * 0.6 : 0;
+  const block = lines.length * lineHeight + (artist ? gap + artistSize * 1.2 : 0);
+  let cy = r.y + r.h / 2 - block / 2 + lineHeight / 2;
+  ctx.font = `700 ${size}px ${scene.fonts.sans}`;
   ctx.fillStyle = scene.theme.ink;
   for (const line of lines) {
     ctx.fillText(line, r.x + side / 2, cy);
     cy += lineHeight;
+  }
+  if (artist) {
+    ctx.font = `500 ${artistSize}px ${scene.fonts.sans}`;
+    ctx.fillStyle = scene.theme.soft;
+    ctx.fillText(artist, r.x + side / 2, cy - lineHeight / 2 + gap + (artistSize * 1.2) / 2);
   }
   ctx.restore();
 }

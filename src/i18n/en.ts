@@ -590,6 +590,8 @@ export const en: Dict = {
     inCaixote: "in the crate",
     searchCredit: "Results and covers from Last.fm.",
     placed: (n: number) => `Placed in ${n}`,
+    addCover: "Add cover",
+    noCoverPlaced: (n: number) => `Record ${n} has no cover on Last.fm or Deezer. Tap it and use "Add cover".`,
     fullToast: "The crate is full. Pick a bigger layout.",
     username: "Last.fm username",
     period: "Period",

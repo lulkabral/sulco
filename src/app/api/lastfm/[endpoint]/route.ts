@@ -23,6 +23,7 @@ import {
   isClosedRange,
   isGenreTag,
   searchAlbums,
+  findArtistAlbum,
 } from "@/lib/lastfm/client";
 import { errorBody, LastfmError } from "@/lib/lastfm/errors";
 import { CACHE_SECONDS, handleRouteError, jsonError, jsonOk } from "@/lib/lastfm/http";
@@ -245,10 +246,20 @@ async function handleAlbumSearch(params: URLSearchParams): Promise<Response> {
 
   try {
     const found = await searchAlbums(query.value);
+    // Sem capa: primeiro o mesmo disco nos álbuns do artista (outra grafia do nome), depois a Deezer.
     const missing = found.filter((item) => !item.imageUrl).slice(0, SEARCH_DEEZER_FILL);
-    const covers = await mapWithLimit(missing, 3, (item) => getDeezerAlbumCover(item.artist, item.album));
-    const fill = new Map(missing.map((item, i) => [item, covers[i]]));
-    const results = found.map((item) => (fill.get(item) ? { ...item, imageUrl: fill.get(item) ?? null } : item));
+    const fixes = await mapWithLimit(missing, 3, async (item) => {
+      const same = await findArtistAlbum(item.artist, item.album).catch(() => null);
+      if (same) return same;
+      const imageUrl = await getDeezerAlbumCover(item.artist, item.album);
+      return imageUrl ? { album: item.album, imageUrl } : null;
+    });
+    const fill = new Map(missing.map((item, i) => [item, fixes[i]]));
+    // As grafias repetidas já se juntaram em normalizeAlbumSearch, então trocar o nome não duplica.
+    const results = found.map((item) => {
+      const fix = fill.get(item);
+      return fix ? { ...item, album: fix.album, imageUrl: fix.imageUrl } : item;
+    });
     return jsonOk({ query: query.value, results }, CACHE_SECONDS.day, CACHE_SECONDS.day);
   } catch (err) {
     return handleRouteError(err);

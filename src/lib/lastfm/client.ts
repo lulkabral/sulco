@@ -24,6 +24,7 @@ import {
   normalizeChartTracks,
   normalizeArtistTags,
   normalizeTagInfo,
+  artistAlbumMatch,
   normalizeArtistTopCover,
   normalizeChart,
   sumChartPlays,
@@ -971,6 +972,22 @@ export async function getAlbumTracks(
   const { info, who, name } = await albumInfo(gate, username, artist, album);
   const r = await albumTracksWithPlays(gate, username, [artist, info.artist], who, name, info.tracks, period, lastMonth);
   return { period, tracks: r.tracks.map((t, i) => ({ ...t, plays: r.plays[i] })) };
+}
+
+/**
+ * O disco da busca que veio sem capa entre os 50 álbuns do artista (`artist.getTopAlbums`), com
+ * o nome escrito só com espaço ou pontuação diferente e com capa. O Last.fm cria uma cópia do
+ * álbum para cada grafia ("Computaria SoundSystem" × "Computaria Sound System") e só a principal
+ * tem capa. Cache de 30 dias; artista desconhecido devolve null.
+ */
+export async function findArtistAlbum(artist: string, album: string): Promise<{ album: string; imageUrl: string } | null> {
+  try {
+    const raw = await callLastfm("artist.getTopAlbums", { artist, limit: "50", autocorrect: "1" }, "month");
+    return artistAlbumMatch(raw, album);
+  } catch (err) {
+    if (err instanceof LastfmError && err.code === "USER_NOT_FOUND") return null;
+    throw err;
+  }
 }
 
 /**

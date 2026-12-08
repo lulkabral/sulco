@@ -10,7 +10,7 @@ import { Swatch } from "@/components/Swatch";
 import { useI18n } from "@/i18n/client";
 import { coverUrl } from "@/lib/grid/layout";
 import { loadImage, pageFontFamily, waitForFonts } from "@/lib/canvas/image";
-import { getImage, newImageId, prepareBackground, pruneImages, putImage } from "@/lib/caixote/blobs";
+import { getImage, newImageId, prepareBackground, prepareCover, pruneImages, putImage } from "@/lib/caixote/blobs";
 import { imageLuminance, renderCaixote, type CaixoteScene } from "@/lib/caixote/draw";
 import {
   ARRANGEMENT_IDS,
@@ -359,7 +359,7 @@ function Workbench() {
     const next = state.discs.slice();
     next[target] = disc;
     setDiscs(next);
-    say(c.placed(target + 1));
+    say(disc.image ? c.placed(target + 1) : c.noCoverPlaced(target + 1));
     if (dialog.replace) return setDialog(null);
     const after = firstEmpty(next, cap, target + 1);
     if (after < 0) {
@@ -476,8 +476,29 @@ function Workbench() {
   };
   const bgPreview = bgThumb && bgThumb.id === state.backgroundImageId ? bgThumb.url : null;
 
+  // --- capa enviada para um disco que não tem (ex.: não está no Last.fm nem na Deezer) ---
+  const coverInput = useRef<HTMLInputElement>(null);
+  const coverTarget = useRef<number | null>(null);
+  const putCover = async (index: number, file: File | undefined) => {
+    const disc = state.discs[index];
+    if (!file || !disc) return;
+    try {
+      const blob = await prepareCover(file);
+      const id = newImageId();
+      await putImage(id, blob);
+      const next = state.discs.slice();
+      next[index] = { ...disc, image: { kind: "local", id } };
+      setDiscs(next);
+      setSelected(null);
+    } catch {
+      say(c.uploadError);
+    }
+  };
+
   const shownLegend = effectiveLegend(state.legend, state.arrangement);
   const selDisc = selected !== null ? state.discs[selected] : null;
+  // Sem capa: o disco veio sem imagem ou ela não carregou.
+  const selNoCover = !!selDisc && (!selDisc.image || images.get(imageKey(selDisc.image)) === null);
   const alt = c.alt(filled, cap, state.title.trim());
 
   return (
@@ -552,11 +573,35 @@ function Workbench() {
             {selected !== null ? c.hintMove : c.hintIdle}
           </p>
 
+          <input
+            ref={coverInput}
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden
+            onChange={(e) => {
+              if (coverTarget.current !== null) void putCover(coverTarget.current, e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
           {selected !== null && selDisc ? (
             <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-stage-card p-2 ring-1 ring-stage-line">
               <span className="min-w-0 max-w-full flex-1 basis-40 truncate px-2 text-sm font-bold">
                 {selected + 1}. {selDisc.album}
               </span>
+              {selNoCover && (
+                <button
+                  type="button"
+                  className={btnQuiet}
+                  onClick={() => {
+                    coverTarget.current = selected;
+                    coverInput.current?.click();
+                  }}
+                >
+                  {c.addCover}
+                </button>
+              )}
               <button type="button" className={btnQuiet} onClick={() => openAdd(selected, true)}>
                 {c.swapDisc}
               </button>

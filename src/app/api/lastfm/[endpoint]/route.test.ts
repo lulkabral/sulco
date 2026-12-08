@@ -9,6 +9,7 @@ const getChartMock = vi.fn();
 const getTrackInfoMock = vi.fn();
 const getDeezerTrackCoverMock = vi.fn();
 const searchAlbumsMock = vi.fn();
+const findArtistAlbumMock = vi.fn();
 const getDeezerAlbumCoverMock = vi.fn();
 
 vi.mock("server-only", () => ({}));
@@ -20,6 +21,7 @@ vi.mock("@/lib/lastfm/client", async () => {
     getChart: (...args: unknown[]) => getChartMock(...args),
     getTrackInfo: (...args: unknown[]) => getTrackInfoMock(...args),
     searchAlbums: (...args: unknown[]) => searchAlbumsMock(...args),
+    findArtistAlbum: (...args: unknown[]) => findArtistAlbumMock(...args),
   };
 });
 vi.mock("@/lib/deezer-client", async () => {
@@ -50,6 +52,7 @@ describe("GET /api/lastfm/[endpoint]", () => {
     getTrackInfoMock.mockReset();
     getDeezerTrackCoverMock.mockReset();
     searchAlbumsMock.mockReset();
+    findArtistAlbumMock.mockReset().mockResolvedValue(null);
     getDeezerAlbumCoverMock.mockReset();
   });
 
@@ -215,6 +218,24 @@ describe("GET /api/lastfm/[endpoint]", () => {
     expect(body.query).toBe("lux rosalía");
     expect(body.results[1].imageUrl).toBe("https://cdn-images.dzcdn.net/images/cover/x/1000x1000.jpg");
     expect(res.headers.get("cache-control")).toContain("s-maxage=86400");
+  });
+
+  it("album-search troca o disco sem capa pela grafia do artista que tem capa, sem ir à Deezer", async () => {
+    searchAlbumsMock.mockResolvedValue([{ album: "Computaria SoundSystem", artist: "Marcelinho MeteBala", imageUrl: null }]);
+    findArtistAlbumMock.mockResolvedValue({
+      album: "Computaria Sound System",
+      imageUrl: "https://lastfm.freetls.fastly.net/i/u/300x300/c.jpg",
+    });
+    const res = await call("album-search", "q=computaria%20soundsystem");
+    expect(findArtistAlbumMock).toHaveBeenCalledWith("Marcelinho MeteBala", "Computaria SoundSystem");
+    expect(getDeezerAlbumCoverMock).not.toHaveBeenCalled();
+    expect((await res.json()).results).toEqual([
+      {
+        album: "Computaria Sound System",
+        artist: "Marcelinho MeteBala",
+        imageUrl: "https://lastfm.freetls.fastly.net/i/u/300x300/c.jpg",
+      },
+    ]);
   });
 
   it("album-search devolve o erro do Last.fm", async () => {
