@@ -6,7 +6,8 @@ import { loadImage } from "@/lib/canvas/image";
 import { coverUrl } from "@/lib/grid/layout";
 import type { Rgb } from "@/lib/recap/palettes";
 import type { TrendingCover } from "@/lib/trending";
-import { SHELF_MAX } from "@/lib/showcase";
+import { SHELF_MAX, SHOWCASE_MAX } from "@/lib/showcase";
+import { HomeCaixoteBanner } from "./HomeCaixoteBanner";
 import { assignVinylFinishes, sampleCoverRgb } from "@/lib/vinyl-color";
 import { HomePosterPreview } from "./HomePosterPreview";
 import { Marquee } from "./Marquee";
@@ -20,7 +21,7 @@ type Props = {
 };
 
 /** Quantas capas da vitrine amostram cor para o vinil colorido (cobre os 6 discos + eventual reserva). */
-const VINYL_SAMPLE_LIMIT = 9;
+const VINYL_SAMPLE_LIMIT = SHOWCASE_MAX;
 
 /** O formulário, a prateleira e a prévia compartilham o disco em destaque. */
 export function HomeHero({ covers, caption }: Props) {
@@ -96,6 +97,7 @@ export function HomeHero({ covers, caption }: Props) {
             vinylColors={vinylColors}
             onSelect={setActiveIndex}
           />
+          <HomeCaixoteBanner covers={covers} id="caixote-teaser-m" className="lg:hidden" />
         </div>
 
         <div className="w-full lg:max-w-[32rem] lg:justify-self-end">

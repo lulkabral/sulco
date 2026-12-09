@@ -1,4 +1,5 @@
 import { HomeBeatbackBanner } from "@/components/beatback/HomeBeatbackBanner";
+import { HomeCaixoteBanner } from "@/components/HomeCaixoteBanner";
 import { HomeHero } from "@/components/HomeHero";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { LogoLink } from "@/components/Logo";
@@ -33,6 +34,12 @@ export default async function Home() {
       <HomeBeatbackBanner />
 
       <HomeHero covers={covers} caption={caption} />
+
+      <HomeCaixoteBanner
+        covers={covers}
+        id="caixote-teaser"
+        className="mx-auto hidden w-full max-w-[88rem] px-6 pb-10 lg:block lg:px-10"
+      />
     </main>
   );
 }

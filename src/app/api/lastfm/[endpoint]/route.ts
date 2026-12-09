@@ -15,9 +15,12 @@ import {
   getUserInfo,
   isClosedRange,
   isGenreTag,
+  searchAlbums,
+  findArtistAlbum,
 } from "@/lib/lastfm/client";
 import { errorBody, LastfmError } from "@/lib/lastfm/errors";
 import { CACHE_SECONDS, handleRouteError, jsonError, jsonOk } from "@/lib/lastfm/http";
+import { mapWithLimit } from "@/lib/genres";
 import {
   MAX_YEAR_RANGE_SECONDS,
   validateAlbumName,
@@ -27,6 +30,7 @@ import {
   validatePage,
   validatePeriod,
   validateRange,
+  validateSearchQuery,
   validateTopType,
   validateTrackName,
   validateUsername,
@@ -205,6 +209,37 @@ async function handleAlbum(params: URLSearchParams): Promise<Response> {
   try {
     const payload = await fetchAlbumPayload(artist.value, album.value, params.get("source") === "deezer");
     return jsonOk(payload, payload.imageUrl ? CACHE_SECONDS.month : CACHE_SECONDS.day, CACHE_SECONDS.day);
+  } catch (err) {
+    return handleRouteError(err);
+  }
+}
+
+/** Quantos discos sem capa no Last.fm a busca tenta completar na Deezer (3 por vez). */
+const SEARCH_DEEZER_FILL = 6;
+
+// GET /api/lastfm/album-search?q=TEXTO -> { query, results: [{ album, artist, imageUrl }] }
+// Busca de discos do Caixote. Disco sem capa no Last.fm tenta a capa da Deezer.
+async function handleAlbumSearch(params: URLSearchParams): Promise<Response> {
+  const query = validateSearchQuery(params.get("q"));
+  if (!query.ok) return jsonError("BAD_REQUEST", query.message);
+
+  try {
+    const found = await searchAlbums(query.value);
+    // Sem capa: primeiro o mesmo disco nos álbuns do artista (outra grafia do nome), depois a Deezer.
+    const missing = found.filter((item) => !item.imageUrl).slice(0, SEARCH_DEEZER_FILL);
+    const fixes = await mapWithLimit(missing, 3, async (item) => {
+      const same = await findArtistAlbum(item.artist, item.album).catch(() => null);
+      if (same) return same;
+      const imageUrl = await getDeezerAlbumCover(item.artist, item.album);
+      return imageUrl ? { album: item.album, imageUrl } : null;
+    });
+    const fill = new Map(missing.map((item, i) => [item, fixes[i]]));
+    // As grafias repetidas já se juntaram em normalizeAlbumSearch, então trocar o nome não duplica.
+    const results = found.map((item) => {
+      const fix = fill.get(item);
+      return fix ? { ...item, album: fix.album, imageUrl: fix.imageUrl } : item;
+    });
+    return jsonOk({ query: query.value, results }, CACHE_SECONDS.day, CACHE_SECONDS.day);
   } catch (err) {
     return handleRouteError(err);
   }
@@ -409,6 +444,7 @@ const HANDLERS: Record<string, EndpointHandler> = {
   tags: handleTags,
   tag: handleTag,
   album: handleAlbum,
+  "album-search": handleAlbumSearch,
   artist: handleArtist,
   "artist-stats": handleArtistStats,
   track: handleTrack,

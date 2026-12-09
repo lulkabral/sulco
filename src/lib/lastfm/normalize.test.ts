@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  normalizeAlbumSearch,
+  artistAlbumMatch,
+  compactAlbumKey,
   countChartItems,
   normalizeAlbumCover,
   normalizeAlbumTrackCount,
@@ -31,6 +34,7 @@ import topTracksRaw from "./__fixtures__/user-gettoptracks.json";
 import topAlbumsEdgeRaw from "./__fixtures__/user-gettopalbums-edge.json";
 import topAlbumsEmptyRaw from "./__fixtures__/user-gettopalbums-empty.json";
 import notFoundRaw from "./__fixtures__/error-user-not-found.json";
+import albumSearchRaw from "./__fixtures__/album-search.json";
 import recentTotalRaw from "./__fixtures__/user-getrecenttracks-total.json";
 import artistTagsRaw from "./__fixtures__/artist-gettoptags.json";
 import scrobblePageRaw from "./__fixtures__/user-getrecenttracks-page.json";
@@ -436,3 +440,103 @@ describe("countChartItems", () => {
   });
 });
 
+describe("normalizeAlbumSearch", () => {
+  const raw = (albums: Array<{ name: string; artist: string; img?: string }>) => ({
+    results: {
+      albummatches: {
+        album: albums.map((a) => ({
+          name: a.name,
+          artist: a.artist,
+          image: [{ "#text": a.img ?? "", size: "extralarge" }],
+        })),
+      },
+    },
+  });
+
+  it("limpa a busca real de 'lux rosalia' (30 resultados, testado em 07/12/2026)", () => {
+    const result = normalizeAlbumSearch(albumSearchRaw, 12);
+    expect(result.map((r) => `${r.album} | ${r.artist}`)).toEqual([
+      "LUX | ROSALÍA",
+      "LUX (Complete Works) | ROSALÍA",
+    ]);
+    expect(result[0].imageUrl).toMatch(/^https:\/\/lastfm(-img)?\.freetls\.fastly\.net\//);
+  });
+
+  it("junta o mesmo disco com o artista escrito de outro jeito", () => {
+    const result = normalizeAlbumSearch(
+      raw([
+        { name: "Submarine", artist: "The Marías", img: "a.png" },
+        { name: "Submarine", artist: "The Marias", img: "b.png" },
+        { name: "Submarine", artist: "Alex Turner", img: "c.png" },
+      ]),
+      12,
+    );
+    expect(result.map((r) => r.artist)).toEqual(["The Marías", "Alex Turner"]);
+  });
+
+  it("junta grafias que só mudam no espaço e fica com a que tem capa (busca real, 08/12/2026)", () => {
+    const result = normalizeAlbumSearch(
+      raw([
+        { name: "Computaria", artist: "RVS Prod" },
+        { name: "Computaria SoundSystem", artist: "Marcelinho MeteBala" },
+        { name: "Computaria Sound System", artist: "Marcelinho MeteBala", img: "c.jpg" },
+      ]),
+      12,
+    );
+    expect(result.map((r) => `${r.album} | ${r.artist} | ${r.imageUrl}`)).toEqual([
+      "Computaria Sound System | Marcelinho MeteBala | c.jpg",
+      "Computaria | RVS Prod | null",
+    ]);
+  });
+
+  it("mantém duplas quando não há o disco de um deles sozinho", () => {
+    const result = normalizeAlbumSearch(raw([{ name: "Bookends", artist: "Simon & Garfunkel", img: "a.png" }]), 12);
+    expect(result).toHaveLength(1);
+  });
+
+  it("põe os discos sem capa no fim e respeita o limite", () => {
+    const result = normalizeAlbumSearch(
+      raw([
+        { name: "A", artist: "X" },
+        { name: "B", artist: "Y", img: "b.png" },
+        { name: "C", artist: "Z", img: "c.png" },
+      ]),
+      2,
+    );
+    expect(result.map((r) => r.album)).toEqual(["B", "C"]);
+    expect(normalizeAlbumSearch(raw([{ name: "A", artist: "X" }]), 5)[0].imageUrl).toBeNull();
+  });
+
+  it("aguenta resposta vazia ou estranha", () => {
+    expect(normalizeAlbumSearch({}, 12)).toEqual([]);
+    expect(normalizeAlbumSearch({ results: { albummatches: { album: { name: "Só", artist: "Um" } } } }, 12)).toEqual([
+      { album: "Só", artist: "Um", imageUrl: null },
+    ]);
+  });
+});
+
+describe("compactAlbumKey e artistAlbumMatch", () => {
+  it("ignora espaço, pontuação, acento e maiúsculas", () => {
+    expect(compactAlbumKey("Computaria SoundSystem")).toBe(compactAlbumKey("Computaria Sound System"));
+    expect(compactAlbumKey("Él - Mal Querer!")).toBe("elmalquerer");
+    expect(compactAlbumKey("Butterfly")).not.toBe(compactAlbumKey("Butterflies"));
+  });
+
+  const top = (albums: Array<{ name: string; img?: string }>) => ({
+    topalbums: { album: albums.map((a) => ({ name: a.name, image: [{ "#text": a.img ?? "", size: "extralarge" }] })) },
+  });
+
+  it("acha a grafia com capa entre os álbuns do artista", () => {
+    const raw = top([
+      { name: "MeteBala Collection!", img: "m.jpg" },
+      { name: "Computaria SoundSystem" },
+      { name: "Computaria Sound System", img: "c.jpg" },
+    ]);
+    expect(artistAlbumMatch(raw, "Computaria SoundSystem")).toEqual({ album: "Computaria Sound System", imageUrl: "c.jpg" });
+  });
+
+  it("sem o disco com capa, null", () => {
+    expect(artistAlbumMatch(top([{ name: "Computaria SoundSystem" }, { name: "Outro", img: "o.jpg" }]), "Computaria Sound System")).toBeNull();
+    expect(artistAlbumMatch({}, "x")).toBeNull();
+  });
+});

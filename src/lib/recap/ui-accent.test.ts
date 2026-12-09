@@ -4,18 +4,18 @@ import { contrastRatio, paletteById, paletteFromColor } from "./palettes";
 import { AA, DEFAULT_UI_ACCENT, uiAccentFor } from "./ui-accent";
 
 describe("uiAccentFor", () => {
-  it("âmbar é o padrão do site", () => {
-    expect(uiAccentFor(paletteById("ambar"))).toEqual(DEFAULT_UI_ACCENT);
+  it("Preto (padrão) usa o destaque do site", () => {
+    expect(uiAccentFor(paletteById("preto"))).toEqual(DEFAULT_UI_ACCENT);
   });
 
   it("paletas escuras levam o destaque delas para a interface", () => {
-    for (const id of ["meia-noite", "vinho", "lilas", "esmeralda"]) {
+    for (const id of ["meia-noite", "vinho", "lilas", "esmeralda", "tomate"]) {
       expect(uiAccentFor(paletteById(id))?.accent).toBe(paletteById(id).accent);
     }
   });
 
   it("paletas claras levam a cor do cartão para a interface com contraste AA", () => {
-    for (const id of ["papel", "rosa", "menta", "ceu", "solar"]) {
+    for (const id of ["papel", "menta", "ceu", "solar"]) {
       const p = paletteById(id);
       const ui = uiAccentFor(p);
       expect(ui).not.toBeNull();
@@ -30,7 +30,7 @@ describe("uiAccentFor", () => {
   });
 
   it("paleta sem contraste suficiente volta ao âmbar (null)", () => {
-    const darkLowContrast = { ...paletteById("ambar"), id: "custom", room: "#1B1714", accent: "#3A322C" };
+    const darkLowContrast = { ...paletteById("preto"), id: "custom", room: "#1B1714", accent: "#3A322C" };
     expect(uiAccentFor(darkLowContrast)).toBeNull();
   });
 

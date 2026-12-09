@@ -266,3 +266,13 @@ Com a bancada em `npm run dev` na porta 3000, rode `node scripts/beatback-e2e.mj
 - [x] Reforçar a busca de capas de músicas e álbuns (título simplificado sem travessão/feat./+, álbum conhecido na Deezer, capa do artista e recuperação automática em `Cover`).
 - [x] Redesenhar o disco prensado colorido com curadoria editorial de 3 tons harmônicos e 6 padrões reais de vinil colecionador (`splatter`, `starburst`, `colorInColor`, `rimBurst`, `halfAndHalf`, `galaxy`).
 - [x] Tornar a rolagem de gêneros (`GenerosScene`) fluida em 60 fps com duas cópias contínuas e `translate3d`.
+
+## Caixote: tops de álbuns montados à mão (07/12/2026)
+
+Protótipo aprovado pelo dono (`docs/prototipo-caixote/`, fora do git). Nome Caixote, um caixote por aparelho, rodapé com o "sulco" pequeno.
+
+- [x] Etapa 1: busca de discos (`album.search` liberado, rota `/api/lastfm/album-search`, `normalizeAlbumSearch` tirando as repetições, capa da Deezer para os sem capa, 1 dia de cache).
+- [x] Etapa 2: desenho da imagem (`src/lib/caixote/`: posições da grade 3×3 a 10×10 e Degraus 25/40, formatos Quadrado e Retrato 4:5 (o Stories saiu a pedido do dono), nomes ao lado ou embaixo, fundos com paletas, cor da 1ª capa e imagem da pessoa). Bancada em `/caixote/lab` (só no `npm run dev`).
+- [x] Etapa 3: página `/caixote` (editor, adicionar por busca, top do Last.fm ou capa enviada; `localStorage` e IndexedDB; Baixar e Copiar; PT/EN/ES).
+- [x] Etapa 4: entradas no site (link na home, "Levar para o caixote" na Grade, SPEC).
+- [x] Mais destaque (pedido do dono): faixa própria na página inicial. A aba Caixote no perfil fica para quando a Visão geral for publicada.

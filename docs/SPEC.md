@@ -147,6 +147,31 @@ Descartar antes de escolher as 5 mais fortes evita que lixo forte ("the voice": 
 - Setas de subiu e caiu: comparam com o mesmo número de dias logo antes.
 - Código: `src/lib/day-range.ts` (com teste), `DayRangePicker`, `PeriodCalendar`.
 
+## Caixote (07/12/2026)
+
+Top de álbuns montado à mão, na página `/caixote` (EN "Crate", ES "Cajón"). Não precisa de Last.fm.
+
+- **Arranjos:** grade de 3×3, 4×4, 5×5, 7×7 e 10×10, e Degraus de 25 e 40 (fileiras com a mesma largura, capas maiores em cima).
+- **Formatos (desde 08/12/2026):** "Quadrado" (padrão; na verdade ajustado, como o Topster: 1080 de largura e a altura que o conteúdo pede, sem faixas vazias) e Retrato 4:5 (1080 × 1350), baixados em 2x. O quadrado fixo de 1080 × 1080 saiu. Sem Stories, por decisão do dono.
+- **Nomes dos discos:** ao lado das capas (até 25; com mais, vão para baixo), embaixo, ou sem nomes. Os números ficam só na lista, nunca em cima da capa.
+- **Espaço entre as capas:** colado, fino ou largo.
+- **Fundo:** Preto (padrão desde 08/12/2026: fundo preto puro, texto branco, números em cinza), as outras paletas do recap, ou uma imagem da pessoa (cobre o fundo, com Escurecer e Desfocar; o texto fica claro ou escuro conforme a imagem).
+- **Título** opcional (até 40 letras). Sem rodapé: o endereço do site saiu em 08/12/2026, a pedido do dono (a assinatura fica no estilo).
+- **Como mexer:**
+  - Tocar num espaço vazio abre "Adicionar disco"; tocar numa capa seleciona e o próximo toque troca de lugar.
+  - No computador também dá para arrastar; no teclado, setas, Enter, Delete e Esc.
+  - Desfazer e Esvaziar.
+- **Adicionar disco:**
+  - Buscar no Last.fm: rota `/api/lastfm/album-search`, `album.search`.
+  - Puxar o top de álbuns de um username, de 30 dias a todo o tempo: preenche só os vazios, sem repetir.
+  - Enviar uma capa: cortada no quadrado, até 1000 px.
+- **Guardado só no aparelho:** um caixote por aparelho, no `localStorage` (`sulco:caixote`). As imagens enviadas ficam no IndexedDB, e as que não são mais usadas são apagadas. Nada vai ao servidor, e não há link para compartilhar.
+- **Entradas (com destaque, pedido do dono em 07/12/2026):**
+  - **Página inicial:** faixa própria com uma mini grade 3×3 das capas da vitrine, "Novo · Caixote", "Monte seu top de álbuns." e o botão "Montar meu caixote". No celular fica logo depois da prateleira "em evidência" (antes do palco); no computador, embaixo do topo, na largura toda (`HomeCaixoteBanner`).
+  - **Aba Grade:** "Levar para o caixote" leva as capas que aparecem na grade para o `/caixote` (pelo `sessionStorage`). Com o caixote vazio, entram direto, na menor grade em que cabem; com discos, a pessoa escolhe.
+- **Código:** `src/lib/caixote/` (`layout`, `theme`, `store` com teste; `draw`, `blobs`) e `src/components/caixote/`. Bancada em `/caixote/lab` (só no `npm run dev`).
+- **Ainda não publicado:** a aba Caixote no perfil (depende das abas novas da Visão geral).
+
 ## Estados que toda tela precisa tratar
 
 - Carregando: disco de vinil girando (parado com "reduzir movimento"), com barra de progresso quando houver várias chamadas.
@@ -178,6 +203,7 @@ O que o site faz e deve continuar fazendo:
 - Não guarda o que cada pessoa pesquisou. O cache guarda respostas da API por tempo limitado, sem ligação com quem pediu.
 - Gera as imagens no aparelho da pessoa.
 - Lembra as escolhas da imagem (formato, cor, números) só no navegador da pessoa (`localStorage`), sem cookie e sem enviar ao servidor.
+- O Caixote e as imagens enviadas para ele ficam só no navegador (`localStorage` e IndexedDB).
 
 A página `/privacidade` diz exatamente isso, em linguagem simples.
 

@@ -27,7 +27,7 @@ export const DEFAULT_TOPS_PREFS: TopsPrefs = {
   kind: "artists",
   format: "stories",
   count: 5,
-  paletteId: "esmeralda",
+  paletteId: "preto",
   showNumbers: true,
   showUsername: true,
   vinylChoice: "classic",

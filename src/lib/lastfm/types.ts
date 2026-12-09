@@ -130,3 +130,16 @@ export type AlbumInfoResponse = {
   imageUrl: string | null;
   trackCount: number | null;
 };
+
+/** Um disco achado na busca do Caixote (`album.search`). */
+export type AlbumSearchItem = {
+  album: string;
+  artist: string;
+  imageUrl: string | null;
+};
+
+/** Resposta de `/api/lastfm/album-search`. */
+export type AlbumSearchResponse = {
+  query: string;
+  results: AlbumSearchItem[];
+};

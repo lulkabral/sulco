@@ -3,6 +3,7 @@
 
 import { countryFromBio, type CountryCode } from "@/lib/beatback/countries";
 import type {
+  AlbumSearchItem,
   ArtistTagsResponse,
   Scrobble,
   ScrobblePage,
@@ -311,3 +312,96 @@ export function countChartItems(type: TopType, raw: unknown): number {
   const keys = CHART_KEYS[type];
   return toArray(obj(obj(raw)[keys.root])[keys.item]).filter(isObj).length;
 }
+
+/** Minúsculas, sem acento, sem "[Explicit]" e com espaços únicos: para comparar nomes. */
+function searchKey(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[([]\s*explicit\s*[)\]]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Nome de disco só com letras e números ("Computaria Sound System" = "Computaria SoundSystem").
+ * O Last.fm cria um álbum à parte para cada grafia que chega nos scrobbles, e a cópia quase
+ * nunca tem capa.
+ */
+export function compactAlbumKey(text: string): string {
+  return searchKey(text).replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/** Separa "ROSALÍA, Björk & Yves Tumor" em cada artista (& , e y x feat. ft. with). */
+function artistParts(artist: string): string[] {
+  return searchKey(artist)
+    .split(/\s*(?:,|&|\+|\bfeat\.?|\bft\.?|\bwith\b|\se\s|\sy\s|\sx\s)\s*/)
+    .map((part) => part.trim())
+    .filter((part) => part !== "");
+}
+
+/**
+ * Resultado de `album.search` limpo para o Caixote. O Last.fm devolve muita repetição: o mesmo
+ * disco com o nome do artista escrito de outro jeito ("ROSALÍA" × "Rosalia") e "discos" que são só
+ * faixas com participação ("LUX | ROSALÍA & Carminho"). Regras:
+ * - nome e artista iguais (sem acento, sem "[Explicit]", sem espaços nem pontuação) contam uma
+ *   vez: a primeira com capa, ou a primeira se nenhuma tiver;
+ * - disco com vários artistas some quando o mesmo disco aparece com um desses artistas sozinho;
+ * - discos sem capa vão para o fim (são quase sempre os repetidos), na ordem em que vieram.
+ */
+export function normalizeAlbumSearch(raw: unknown, limit: number): AlbumSearchItem[] {
+  const items = toArray(obj(obj(obj(raw).results).albummatches).album)
+    .filter(isObj)
+    .map((item) => ({
+      album: str(item.name).trim(),
+      artist: artistName(item.artist).trim(),
+      imageUrl: pickImage(item.image),
+    }))
+    .filter((item) => item.album !== "" && item.artist !== "" && item.album !== "(null)");
+
+  const soloByAlbum = new Map<string, Set<string>>();
+  for (const item of items) {
+    const parts = artistParts(item.artist);
+    if (parts.length !== 1) continue;
+    const key = compactAlbumKey(item.album);
+    const set = soloByAlbum.get(key) ?? new Set<string>();
+    set.add(parts[0]);
+    soloByAlbum.set(key, set);
+  }
+
+  const byKey = new Map<string, number>();
+  const kept: AlbumSearchItem[] = [];
+  for (const item of items) {
+    const albumKey = compactAlbumKey(item.album);
+    const parts = artistParts(item.artist);
+    if (parts.length > 1 && parts.some((part) => soloByAlbum.get(albumKey)?.has(part))) continue;
+    const key = `${albumKey}|${parts.join(",")}`;
+    const at = byKey.get(key);
+    if (at === undefined) {
+      byKey.set(key, kept.length);
+      kept.push(item);
+    } else if (!kept[at].imageUrl && item.imageUrl) {
+      kept[at] = item;
+    }
+  }
+
+  return [...kept.filter((item) => item.imageUrl), ...kept.filter((item) => !item.imageUrl)].slice(0, limit);
+}
+
+/**
+ * O mesmo disco entre os álbuns do artista (`artist.getTopAlbums`), escrito do mesmo jeito ou
+ * só com espaço e pontuação diferentes, e com capa: nome certo e capa. Serve para o disco da
+ * busca que veio sem capa porque era uma cópia com outra grafia. Sem achar, null.
+ */
+export function artistAlbumMatch(raw: unknown, album: string): { album: string; imageUrl: string } | null {
+  const want = compactAlbumKey(album);
+  if (!want) return null;
+  for (const item of toArray(obj(obj(raw).topalbums).album).filter(isObj)) {
+    const name = str(item.name).trim();
+    const imageUrl = pickImage(item.image);
+    if (imageUrl && compactAlbumKey(name) === want) return { album: name, imageUrl };
+  }
+  return null;
+}
+

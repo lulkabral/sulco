@@ -8,6 +8,9 @@ const getUserInfoMock = vi.fn();
 const getChartMock = vi.fn();
 const getTrackInfoMock = vi.fn();
 const getDeezerTrackCoverMock = vi.fn();
+const searchAlbumsMock = vi.fn();
+const findArtistAlbumMock = vi.fn();
+const getDeezerAlbumCoverMock = vi.fn();
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/lastfm/client", async () => {
@@ -17,6 +20,8 @@ vi.mock("@/lib/lastfm/client", async () => {
     getUserInfo: (...args: unknown[]) => getUserInfoMock(...args),
     getChart: (...args: unknown[]) => getChartMock(...args),
     getTrackInfo: (...args: unknown[]) => getTrackInfoMock(...args),
+    searchAlbums: (...args: unknown[]) => searchAlbumsMock(...args),
+    findArtistAlbum: (...args: unknown[]) => findArtistAlbumMock(...args),
   };
 });
 vi.mock("@/lib/deezer-client", async () => {
@@ -24,6 +29,7 @@ vi.mock("@/lib/deezer-client", async () => {
   return {
     ...actual,
     getDeezerTrackCover: (...args: unknown[]) => getDeezerTrackCoverMock(...args),
+    getDeezerAlbumCover: (...args: unknown[]) => getDeezerAlbumCoverMock(...args),
   };
 });
 vi.mock("@/lib/preview/server", () => ({
@@ -45,6 +51,9 @@ describe("GET /api/lastfm/[endpoint]", () => {
     getChartMock.mockReset();
     getTrackInfoMock.mockReset();
     getDeezerTrackCoverMock.mockReset();
+    searchAlbumsMock.mockReset();
+    findArtistAlbumMock.mockReset().mockResolvedValue(null);
+    getDeezerAlbumCoverMock.mockReset();
   });
 
   it("devolve 404 para endpoints fora da lista fechada (inclusive chaves de protótipo)", async () => {
@@ -64,6 +73,7 @@ describe("GET /api/lastfm/[endpoint]", () => {
       "tags",
       "tag",
       "album",
+      "album-search",
       "artist",
       "artist-stats",
       "track",
@@ -168,5 +178,55 @@ describe("GET /api/lastfm/[endpoint]", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { imageUrl: string | null };
     expect(body.imageUrl).toContain("dzcdn.net");
+  });
+
+  it("album-search recusa busca curta demais", async () => {
+    for (const q of ["", "q=a", "q=%20%20"]) {
+      const res = await call("album-search", q);
+      expect(res.status).toBe(400);
+    }
+    expect(searchAlbumsMock).not.toHaveBeenCalled();
+  });
+
+  it("album-search normaliza a busca, completa capa faltante na Deezer e guarda 1 dia", async () => {
+    searchAlbumsMock.mockResolvedValue([
+      { album: "LUX", artist: "ROSALÍA", imageUrl: "https://lastfm.freetls.fastly.net/i/u/300x300/a.png" },
+      { album: "Raro", artist: "Alguém", imageUrl: null },
+    ]);
+    getDeezerAlbumCoverMock.mockResolvedValue("https://cdn-images.dzcdn.net/images/cover/x/1000x1000.jpg");
+    const res = await call("album-search", "q=%20LUX%20%20Rosal%C3%ADa%20");
+    expect(res.status).toBe(200);
+    expect(searchAlbumsMock).toHaveBeenCalledWith("lux rosalía");
+    expect(getDeezerAlbumCoverMock).toHaveBeenCalledTimes(1);
+    expect(getDeezerAlbumCoverMock).toHaveBeenCalledWith("Alguém", "Raro");
+    const body = await res.json();
+    expect(body.query).toBe("lux rosalía");
+    expect(body.results[1].imageUrl).toBe("https://cdn-images.dzcdn.net/images/cover/x/1000x1000.jpg");
+    expect(res.headers.get("cache-control")).toContain("s-maxage=86400");
+  });
+
+  it("album-search troca o disco sem capa pela grafia do artista que tem capa, sem ir à Deezer", async () => {
+    searchAlbumsMock.mockResolvedValue([{ album: "Computaria SoundSystem", artist: "Marcelinho MeteBala", imageUrl: null }]);
+    findArtistAlbumMock.mockResolvedValue({
+      album: "Computaria Sound System",
+      imageUrl: "https://lastfm.freetls.fastly.net/i/u/300x300/c.jpg",
+    });
+    const res = await call("album-search", "q=computaria%20soundsystem");
+    expect(findArtistAlbumMock).toHaveBeenCalledWith("Marcelinho MeteBala", "Computaria SoundSystem");
+    expect(getDeezerAlbumCoverMock).not.toHaveBeenCalled();
+    expect((await res.json()).results).toEqual([
+      {
+        album: "Computaria Sound System",
+        artist: "Marcelinho MeteBala",
+        imageUrl: "https://lastfm.freetls.fastly.net/i/u/300x300/c.jpg",
+      },
+    ]);
+  });
+
+  it("album-search devolve o erro do Last.fm", async () => {
+    searchAlbumsMock.mockRejectedValue(new LastfmError("RATE_LIMITED"));
+    const res = await call("album-search", "q=lux");
+    expect(res.status).toBe(429);
+    expect((await res.json()).error.code).toBe("RATE_LIMITED");
   });
 });

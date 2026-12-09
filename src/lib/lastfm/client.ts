@@ -27,8 +27,11 @@ import {
   normalizeScrobblePage,
   normalizeTop,
   normalizeUserInfo,
+  normalizeAlbumSearch,
+  artistAlbumMatch,
 } from "./normalize";
 import type {
+  AlbumSearchItem,
   ArtistTagsResponse,
   ChartResponse,
   ErrorCode,
@@ -58,6 +61,7 @@ const ALLOWED_METHODS = [
   "user.getWeeklyAlbumChart",
   "user.getWeeklyTrackChart",
   "album.getInfo",
+  "album.search",
   "track.getInfo",
   "chart.getTopTracks",
 ] as const;
@@ -97,6 +101,7 @@ const SHARED_METHODS: ReadonlySet<Method> = new Set<Method>([
   "artist.getTopAlbums",
   "tag.getInfo",
   "album.getInfo",
+  "album.search",
   "track.getInfo",
   "chart.getTopTracks",
 ]);
@@ -567,4 +572,33 @@ export async function getShowcaseCovers(): Promise<{
   cacheLife({ revalidate: 300, expire: 900 });
   const trending = await getTrendingCovers();
   return { ...trending, source: "trending", captions };
+}
+
+/** Quantos resultados pedir ao Last.fm: sobra para tirar as repetições e ainda mostrar 12. */
+const SEARCH_FETCH = 30;
+export const SEARCH_RESULTS = 12;
+
+/**
+ * Busca de discos do Caixote (`album.search`, acha pelo nome do disco e do artista), já sem as
+ * repetições. Não depende de quem pede: 1 dia no cache dividido entre os servidores.
+ */
+export async function searchAlbums(query: string): Promise<AlbumSearchItem[]> {
+  const raw = await callLastfm("album.search", { album: query, limit: String(SEARCH_FETCH) }, "day");
+  return normalizeAlbumSearch(raw, SEARCH_RESULTS);
+}
+
+/**
+ * O disco da busca que veio sem capa entre os 50 álbuns do artista (`artist.getTopAlbums`), com
+ * o nome escrito só com espaço ou pontuação diferente e com capa. O Last.fm cria uma cópia do
+ * álbum para cada grafia ("Computaria SoundSystem" × "Computaria Sound System") e só a principal
+ * tem capa. Cache de 30 dias; artista desconhecido devolve null.
+ */
+export async function findArtistAlbum(artist: string, album: string): Promise<{ album: string; imageUrl: string } | null> {
+  try {
+    const raw = await callLastfm("artist.getTopAlbums", { artist, limit: "50", autocorrect: "1" }, "month");
+    return artistAlbumMatch(raw, album);
+  } catch (err) {
+    if (err instanceof LastfmError && err.code === "USER_NOT_FOUND") return null;
+    throw err;
+  }
 }

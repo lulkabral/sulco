@@ -40,10 +40,11 @@ function buildUiAccent(accent: string, ink: string): UiAccent | null {
  * Destaque da paleta para a interface, ou null se não passar no contraste AA:
  * o destaque precisa de 4,5:1 sobre o fundo e sobre os cartões do site (aparece como
  * texto e como contorno), e o texto do botão precisa de 4,5:1 sobre o destaque.
- * Em paletas claras (Papel, Rosa, Menta, Céu, Solar), o destaque do cartão é escuro
+ * Em paletas claras (Papel, Menta, Céu, Solar), o destaque do cartão é escuro
  * demais para o palco escuro — então usamos a própria cor de fundo do cartão (`room`).
  */
 export function uiAccentFor(palette: Palette): UiAccent | null {
-  if (palette.id === "ambar") return DEFAULT_UI_ACCENT;
+  // Preto (padrão): a interface fica com o destaque de sempre do site.
+  if (palette.id === "preto") return DEFAULT_UI_ACCENT;
   return buildUiAccent(palette.accent, palette.accentInk) ?? buildUiAccent(palette.room, palette.ink);
 }

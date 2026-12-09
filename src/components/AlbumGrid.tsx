@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import { ExportButtons } from "@/components/ExportButtons";
 import { VinylLoader } from "@/components/VinylLoader";
 import { useI18n } from "@/i18n/client";
@@ -9,6 +10,7 @@ import { useCanvasSnapshot } from "@/lib/canvas/use-snapshot";
 import { SaveHint } from "./RecapImage";
 import { drawGrid } from "@/lib/grid/draw";
 import { albumCover } from "@/lib/lookups";
+import { IMPORT_KEY, serializeImport } from "@/lib/caixote/store";
 import {
   coverPxFor,
   coverUrl,
@@ -36,7 +38,8 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
   // Mesma escolha do recap ("Mostrar meu @"): a grade não desenha o @, mas o nome do arquivo tem.
   const prefsRaw = useSyncExternalStore(subscribePrefs, readPrefsRaw, () => null);
   const { showUsername } = useMemo(() => parsePrefs(prefsRaw), [prefsRaw]);
-  const { lang, t } = useI18n();
+  const { lang, t, href } = useI18n();
+  const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [snapshot, takeSnapshot] = useCanvasSnapshot();
   // Capas já carregadas, por endereço: trocar opção não baixa tudo de novo.
@@ -158,6 +161,16 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
     };
   }, [albums, format, cols, showCaption, showPlays, takeSnapshot, lang]);
 
+  /** Leva as capas que aparecem na grade para o Caixote (pelo sessionStorage; nada vai ao servidor). */
+  function takeToCaixote() {
+    try {
+      sessionStorage.setItem(IMPORT_KEY, serializeImport(periodLabel, albums.slice(0, cols * rows)));
+    } catch {
+      // sem sessionStorage: abre o caixote mesmo assim
+    }
+    router.push(href("/caixote"));
+  }
+
   if (albums.length === 0) {
     return <p className="text-soft">{t.grid.empty}</p>;
   }
@@ -223,6 +236,13 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
             shareTitle={t.grid.shareTitle(periodLabel)}
             disabled={!complete}
           />
+          <button
+            type="button"
+            onClick={takeToCaixote}
+            className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-stage-line text-sm font-bold text-stage-ink transition-colors duration-200 ease-smooth hover:border-stage-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stage-ink"
+          >
+            {t.grid.toCaixote} <span aria-hidden>→</span>
+          </button>
         </div>
 
         <div className="flex flex-col gap-5 rounded-2xl border border-stage-line bg-stage-card p-4 sm:p-5 lg:p-6">

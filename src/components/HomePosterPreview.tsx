@@ -22,7 +22,7 @@ const STAGE_TABS = ["toca-discos", "lineup", "mosaico", "grade"] as const;
 type StageTab = (typeof STAGE_TABS)[number];
 
 /** Paletas fixas mostradas no palco (além da opção dinâmica "Cor da capa"). */
-const STAGE_PALETTES = ["ambar", "papel", "meia-noite", "vinho", "lilas"] as const;
+const STAGE_PALETTES = ["preto", "papel", "meia-noite", "vinho", "lilas"] as const;
 
 const EXAMPLE_PERIOD = "1month";
 const EXAMPLE_PLAYS = [48, 41, 36, 30, 27, 22, 19, 15, 12];
@@ -61,7 +61,7 @@ export function HomePosterPreview({ covers, images, offset, vinylColor = null, o
     active: 0,
     tabs: ["toca-discos", "toca-discos"],
   });
-  const [paletteId, setPaletteId] = useState<string>("ambar");
+  const [paletteId, setPaletteId] = useState<string>("preto");
   const [coloredVinyl, setColoredVinyl] = useState(true);
   const [font, setFont] = useState<string | null>(null);
 
@@ -123,7 +123,7 @@ export function HomePosterPreview({ covers, images, offset, vinylColor = null, o
 
   const leadImage = images[order[0] ?? 0] ?? null;
   const coverPalette: Palette | null = useMemo(() => (leadImage ? paletteFromCover(leadImage) : null), [leadImage]);
-  const palette = paletteId === COVER_PALETTE_ID ? (coverPalette ?? paletteById("ambar")) : paletteById(paletteId);
+  const palette = paletteId === COVER_PALETTE_ID ? (coverPalette ?? paletteById("preto")) : paletteById(paletteId);
 
   useEffect(() => {
     const canvas = stage.active === 0 ? canvas0Ref.current : canvas1Ref.current;
