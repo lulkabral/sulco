@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { dmMono } from "@/components/beatback/player/fonts";
 import { ExportButtons } from "@/components/ExportButtons";
+import { fixAlternatingCase } from "@/lib/alternating-case";
 import { Swatch } from "@/components/Swatch";
 import { useI18n } from "@/i18n/client";
 import { coverUrl } from "@/lib/grid/layout";
@@ -613,7 +614,7 @@ function Workbench() {
           {selected !== null && selDisc ? (
             <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-stage-card p-2 ring-1 ring-stage-line">
               <span className="min-w-0 max-w-full flex-1 basis-40 truncate px-2 text-sm font-bold">
-                {selected + 1}. {selDisc.album}
+                {selected + 1}. {fixAlternatingCase(selDisc.album)}
               </span>
               {selNoCover && (
                 <button

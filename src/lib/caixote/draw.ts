@@ -2,6 +2,7 @@
 // Roda só no navegador (a imagem é gerada no aparelho da pessoa).
 
 import { truncateText, wrapText } from "@/lib/canvas/text";
+import { fixAlternatingCase } from "@/lib/alternating-case";
 import type { CaixoteCell, CaixoteLayout } from "./layout";
 import { averageLuminance, type CaixoteBackground, type CaixoteTheme } from "./theme";
 
@@ -132,9 +133,9 @@ function drawNoCover(ctx: Ctx, r: { x: number; y: number; w: number; h: number }
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = `700 ${size}px ${scene.fonts.sans}`;
-  const lines = wrapText(disc.album, maxWidth, 3, (s) => ctx.measureText(s).width);
+  const lines = wrapText(fixAlternatingCase(disc.album), maxWidth, 3, (s) => ctx.measureText(s).width);
   ctx.font = `500 ${artistSize}px ${scene.fonts.sans}`;
-  const artist = disc.artist && side >= 72 ? wrapText(disc.artist, maxWidth, 1, (s) => ctx.measureText(s).width)[0] : null;
+  const artist = disc.artist && side >= 72 ? wrapText(fixAlternatingCase(disc.artist), maxWidth, 1, (s) => ctx.measureText(s).width)[0] : null;
   const gap = artist ? artistSize * 0.6 : 0;
   const block = lines.length * lineHeight + (artist ? gap + artistSize * 1.2 : 0);
   let cy = r.y + r.h / 2 - block / 2 + lineHeight / 2;
@@ -191,7 +192,7 @@ function drawLegend(ctx: Ctx, scene: CaixoteScene, showEmpty: boolean) {
     }
     ctx.font = `700 ${size}px ${fonts.sans}`;
     ctx.fillStyle = t.ink;
-    const album = truncateText(disc.album, line.maxWidth, measure);
+    const album = truncateText(fixAlternatingCase(disc.album), line.maxWidth, measure);
     ctx.fillText(album, line.textX, line.y);
 
     const used = measure(`${album}  `);
@@ -199,7 +200,7 @@ function drawLegend(ctx: Ctx, scene: CaixoteScene, showEmpty: boolean) {
     if (disc.artist && room > size * 2.5) {
       ctx.font = `500 ${size}px ${fonts.sans}`;
       ctx.fillStyle = t.soft;
-      ctx.fillText(truncateText(disc.artist, room, measure), line.textX + used, line.y);
+      ctx.fillText(truncateText(fixAlternatingCase(disc.artist), room, measure), line.textX + used, line.y);
     }
   }
 }

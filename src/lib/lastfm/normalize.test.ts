@@ -453,6 +453,12 @@ describe("normalizeAlbumSearch", () => {
     },
   });
 
+  it("escreve normal o nome com letras alternadas (lOsT wEeKeNd, Phoebe Bridgers, 09/12/2026)", () => {
+    const img = "https://lastfm.freetls.fastly.net/i/u/300x300/abc.png";
+    const result = normalizeAlbumSearch(raw([{ name: "lOsT wEeKeNd", artist: "Phoebe Bridgers", img }]), 12);
+    expect(result[0].album).toBe("Lost Weekend");
+  });
+
   it("limpa a busca real de 'lux rosalia' (30 resultados, testado em 07/12/2026)", () => {
     const result = normalizeAlbumSearch(albumSearchRaw, 12);
     expect(result.map((r) => `${r.album} | ${r.artist}`)).toEqual([

@@ -2,6 +2,7 @@
 // Recebem `unknown` de propósito: a resposta vem de fora e não confiamos no formato.
 
 import { countryFromBio, type CountryCode } from "@/lib/beatback/countries";
+import { fixAlternatingCase } from "@/lib/alternating-case";
 import type {
   AlbumSearchItem,
   ArtistTagsResponse,
@@ -354,7 +355,7 @@ export function normalizeAlbumSearch(raw: unknown, limit: number): AlbumSearchIt
   const items = toArray(obj(obj(obj(raw).results).albummatches).album)
     .filter(isObj)
     .map((item) => ({
-      album: str(item.name).trim(),
+      album: fixAlternatingCase(str(item.name).trim()),
       artist: artistName(item.artist).trim(),
       imageUrl: pickImage(item.image),
     }))
