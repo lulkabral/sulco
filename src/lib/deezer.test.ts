@@ -6,6 +6,10 @@ import {
   normalizeMatchText,
   pickDeezerAlbumCover,
   pickDeezerArtistPicture,
+  pickDeezerArtist,
+  deezerImageHash,
+  albumIdWithImage,
+  albumMainArtistId,
   pickDeezerTrackCover,
   simplifySearchTitle,
   stripEditionSuffix,
@@ -107,5 +111,39 @@ describe("deezer images", () => {
     };
     expect(pickDeezerTrackCover(raw, "Matthevas", "Jogada Falsa")).toBe(validCover);
     expect(pickDeezerTrackCover(raw, "Outro", "Jogada Falsa")).toBeNull();
+  });
+});
+
+describe("foto que é capa de disco de outra pessoa", () => {
+  const hash = "de69daad4c6c7c64be85837fdc5fb189";
+  const picture = `https://cdn-images.dzcdn.net/images/artist/${hash}/500x500-000000-80-0-0.jpg`;
+
+  it("lê o código da imagem nos endereços de foto e de capa", () => {
+    expect(deezerImageHash(picture)).toBe(hash);
+    expect(deezerImageHash(`https://cdn-images.dzcdn.net/images/cover/${hash.toUpperCase()}/250x250-000000-80-0-0.jpg`)).toBe(hash);
+    expect(deezerImageHash("https://exemplo.com/foto.jpg")).toBeNull();
+  });
+
+  it("devolve o id do artista escolhido", () => {
+    const raw = { data: [{ id: 129163892, name: "Katy da Voz e as abusadas", nb_fan: 2041, picture_big: picture }] };
+    expect(pickDeezerArtist(raw, "Katy da Voz e as abusadas")).toEqual({ id: 129163892, url: picture });
+  });
+
+  it("acha o disco com a mesma imagem (pelo md5_image ou pela capa)", () => {
+    const albums = {
+      data: [
+        { id: 1, md5_image: "3ee987f00b39ebd1bce9fe992adcd99e" },
+        { id: 1148298301, cover_big: `https://cdn-images.dzcdn.net/images/cover/${hash}/500x500-000000-80-0-0.jpg` },
+      ],
+    };
+    expect(albumIdWithImage(albums, hash)).toBe(1148298301);
+    expect(albumIdWithImage({ data: [{ id: 2, md5_image: hash }] }, hash)).toBe(2);
+    expect(albumIdWithImage(albums, "0".repeat(32))).toBeNull();
+    expect(albumIdWithImage(null, hash)).toBeNull();
+  });
+
+  it("lê o artista principal do disco", () => {
+    expect(albumMainArtistId({ artist: { id: 1180968, name: "Lexa" } })).toBe(1180968);
+    expect(albumMainArtistId({})).toBeNull();
   });
 });

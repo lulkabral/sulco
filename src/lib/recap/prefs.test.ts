@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_PREFS, parsePrefs } from "./prefs";
 
 describe("parsePrefs", () => {
-  it("sem nada guardado: padrão (Toca-discos, Âmbar, sem números, vinil clássico)", () => {
+  it("sem nada guardado: padrão (Toca-discos, Preto, sem números, vinil clássico)", () => {
     expect(parsePrefs(null)).toEqual({
       layout: "toca-discos",
-      paletteId: "ambar",
+      paletteId: "preto",
       numbers: "none",
       vinylChoice: "classic",
       showUsername: true,

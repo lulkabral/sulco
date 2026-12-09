@@ -3,8 +3,11 @@ import "server-only";
 
 import { cacheLife } from "next/cache";
 import {
+  albumIdWithImage,
+  albumMainArtistId,
+  deezerImageHash,
   pickDeezerAlbumCover,
-  pickDeezerArtistPicture,
+  pickDeezerArtist,
   pickDeezerTrackCover,
   simplifySearchTitle,
   stripEditionSuffix,
@@ -79,9 +82,40 @@ export async function getDeezerArtistPicture(artist: string): Promise<string | n
     return null;
   }
 
-  const picture = pickDeezerArtistPicture(result.body, artist);
+  const found = pickDeezerArtist(result.body, artist);
+  const picture = found && !(await isOtherArtistCover(found.id, found.url)) ? found.url : null;
   cacheLife(picture ? CACHE_HIT : CACHE_MISS);
   return picture;
+}
+
+/** Busca simples na API pública da Deezer (sem a pesquisa); falha vira `null`. */
+async function getDeezer(path: string): Promise<unknown> {
+  try {
+    const res = await fetch(`https://api.deezer.com/${path}`, {
+      headers: { "User-Agent": USER_AGENT },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    const body: unknown = await res.json();
+    return body && typeof body === "object" && !("error" in body) ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A "foto" do artista é, na verdade, a capa de um disco de outra pessoa em que ele participa?
+ * (Ex.: a Deezer mostra a capa de "FRITA", da Lexa, como foto de Katy da Voz e as Abusadas.)
+ * Até 2 chamadas a mais, só na 1ª vez (o resultado fica 30 dias em cache). Erro: mantém a foto.
+ */
+async function isOtherArtistCover(artistId: number | null, url: string): Promise<boolean> {
+  const hash = deezerImageHash(url);
+  if (artistId === null || !hash) return false;
+  const albums = await getDeezer(`artist/${artistId}/albums?limit=100`);
+  const albumId = albumIdWithImage(albums, hash);
+  if (albumId === null) return false;
+  const mainArtist = albumMainArtistId(await getDeezer(`album/${albumId}`));
+  return mainArtist !== null && mainArtist !== artistId;
 }
 
 /** Capa do álbum de uma faixa via Deezer (tenta original, sem sufixo de edição e sem subtítulo). */
