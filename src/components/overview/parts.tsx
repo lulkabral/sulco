@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useI18n } from "@/i18n/client";
 import type { CoverLookup } from "@/lib/artist-image";
 import { coverUrl, thumbUrl } from "@/lib/grid/layout";
@@ -138,22 +138,39 @@ export function Trend({ change, className = "" }: { change: RankChange | null | 
 }
 
 /** Cartão de seção da Visão geral, com título e um canto à direita (contagem, atalho). */
+/** Cor de destaque do cartão (posições, barras, selo do vinil), ou terracota se não houver. */
+export const SEC = "var(--sec,var(--color-terra-text))";
+
 export function OvCard({
   id,
   title,
   aside,
+  tone,
+  dot,
+  count,
   children,
 }: {
   id: string;
   title: string;
   aside?: ReactNode;
+  /** Cor da seção (Artistas, Álbuns, Músicas): vale para as posições, barras e a bolinha do título. */
+  tone?: string;
+  /** Fundo da bolinha do título, se for diferente de `tone` (Gêneros: as cores dos gêneros). */
+  dot?: string;
+  /** Total ao lado do título ("148 diferentes"). */
+  count?: string | null;
   children: ReactNode;
 }) {
+  const style = tone ? ({ "--sec": tone } as CSSProperties) : undefined;
   return (
-    <section aria-labelledby={id} className="min-w-0 rounded-[24px] border border-line bg-card p-4 sm:p-5">
+    <section aria-labelledby={id} style={style} className="min-w-0 rounded-[24px] border border-line bg-card p-4 sm:p-5">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 id={id} className="text-lg font-extrabold leading-tight tracking-tight text-ink sm:text-xl">
-          {title}
+        <h2 id={id} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-lg font-extrabold leading-tight tracking-tight text-ink sm:text-xl">
+          <span className="inline-flex items-center gap-2">
+            {(tone || dot) && <i aria-hidden className="block size-2.5 shrink-0 rounded-full" style={{ background: dot ?? tone }} />}
+            {title}
+          </span>
+          {count && <span className="text-[13px] font-semibold tracking-normal text-ink-faint">· {count}</span>}
         </h2>
         {aside}
       </div>
@@ -179,7 +196,7 @@ export function MoreButton({ onClick, children }: { onClick: () => void; childre
 export function Meter({ value, max }: { value: number; max: number }) {
   return (
     <span aria-hidden className="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-rule">
-      <span className="block h-full rounded-full bg-terra-text" style={{ width: `${max > 0 ? (value / max) * 100 : 0}%` }} />
+      <span className="block h-full rounded-full" style={{ background: SEC, width: `${max > 0 ? (value / max) * 100 : 0}%` }} />
     </span>
   );
 }

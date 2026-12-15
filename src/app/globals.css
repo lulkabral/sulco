@@ -334,6 +334,8 @@
   --ui-trend-up: #147538;
   --ui-trend-down: #c92a2a;
   --ui-trend-new: #1d64d8;
+  --ui-sec-album: #8a5000; /* Visão geral: cor da seção Álbuns */
+  --ui-sec-track: #1d64d8; /* Visão geral: cor da seção Músicas */
   --ui-bar-fill: rgba(25, 21, 18, 0.065);
   --ui-bar-fill-hover: rgba(25, 21, 18, 0.105);
   --focus-ring: var(--ui-ink); /* foco neutro: creme no escuro, carvão no claro */
@@ -375,6 +377,8 @@
     --ui-trend-up: #3ecf7c;
     --ui-trend-down: #f46666;
     --ui-trend-new: #5ca4ff;
+    --ui-sec-album: #e8a13a;
+    --ui-sec-track: #5ca4ff;
     --ui-bar-fill: rgba(244, 238, 230, 0.075);
     --ui-bar-fill-hover: rgba(244, 238, 230, 0.12);
     --focus-ring: var(--ui-ink); /* foco neutro: creme no escuro, carvão no claro */
@@ -415,6 +419,8 @@
   --ui-trend-up: #147538;
   --ui-trend-down: #c92a2a;
   --ui-trend-new: #1d64d8;
+  --ui-sec-album: #8a5000; /* Visão geral: cor da seção Álbuns */
+  --ui-sec-track: #1d64d8; /* Visão geral: cor da seção Músicas */
   --ui-bar-fill: rgba(25, 21, 18, 0.065);
   --ui-bar-fill-hover: rgba(25, 21, 18, 0.105);
   --focus-ring: var(--ui-ink); /* foco neutro: creme no escuro, carvão no claro */
@@ -453,6 +459,8 @@
   --ui-trend-up: #3ecf7c;
   --ui-trend-down: #f46666;
   --ui-trend-new: #5ca4ff;
+  --ui-sec-album: #e8a13a;
+  --ui-sec-track: #5ca4ff;
   --ui-bar-fill: rgba(244, 238, 230, 0.075);
   --ui-bar-fill-hover: rgba(244, 238, 230, 0.12);
   --focus-ring: var(--ui-ink); /* foco neutro: creme no escuro, carvão no claro */
@@ -628,4 +636,26 @@ body {
     transparent 68%
   );
   mask: radial-gradient(circle, transparent 0 34%, #000 35%);
+}
+
+/*
+ * Prateleira do álbum nº 1 (Visão geral): vinil preto saindo por trás da capa, com o selo na
+ * cor da seção (--sec), sulcos e um brilho parado, como na vitrine da página inicial.
+ */
+.ov-shelf-vinyl {
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle, #0b0a09 0 2.5%, var(--sec) 3% 17%, #0b0a09 17.5%, transparent 18%),
+    conic-gradient(
+      from 30deg,
+      transparent 0 20%,
+      rgb(255 255 255 / 0.1) 25%,
+      transparent 32% 70%,
+      rgb(255 255 255 / 0.08) 75%,
+      transparent 82%
+    ),
+    repeating-radial-gradient(circle, #0b0a09 0 2px, #262019 2px 3.2px);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.06),
+    0 10px 24px rgb(0 0 0 / 0.35);
 }

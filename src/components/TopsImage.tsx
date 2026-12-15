@@ -31,6 +31,7 @@ import {
   type TopsCardKind,
   type TopsPrefs,
 } from "@/lib/tops-card/prefs";
+import { auraAllowed, TOPS_BACKGROUNDS } from "@/lib/tops-card/aura";
 
 type Props = {
   username: string;
@@ -346,6 +347,8 @@ export function TopsImage({
         palette,
         showNumbers: prefs.showNumbers,
         showUsername: prefs.showUsername,
+        background: prefs.background,
+        seed: `${username}-${period}`,
         font,
         lang,
       },
@@ -366,6 +369,7 @@ export function TopsImage({
     prefs,
     palette,
     lang,
+    period,
     complete,
     takeSnapshot,
   ]);
@@ -577,6 +581,36 @@ export function TopsImage({
               />
             </div>
           </fieldset>
+
+          {/* Fundo: Liso | Aura (a Aura só existe no Preto, Papel, Esmeralda e Céu) */}
+          {auraAllowed(prefs.paletteId) && (
+            <fieldset>
+              <legend className="mb-2.5 text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">
+                {t.tops.background}
+              </legend>
+              <div className="relative grid grid-cols-2 rounded-full border border-stage-line bg-stage p-1">
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-1 left-1 z-0 w-[calc((100%-0.5rem)/2)] rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none"
+                  style={{ transform: `translateX(${Math.max(0, TOPS_BACKGROUNDS.indexOf(prefs.background)) * 100}%)` }}
+                />
+                {TOPS_BACKGROUNDS.map((bgId) => (
+                  <button
+                    key={bgId}
+                    type="button"
+                    aria-pressed={prefs.background === bgId}
+                    onClick={() => choose({ background: bgId })}
+                    className={
+                      "relative z-10 cursor-pointer rounded-full px-3 py-2 text-center text-sm font-bold transition-colors duration-200 ease-smooth " +
+                      (prefs.background === bgId ? "text-stage" : "text-stage-soft hover:text-stage-ink")
+                    }
+                  >
+                    {t.tops.backgrounds[bgId]}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          )}
 
           {/* Switches */}
           <div className="flex flex-col gap-3">

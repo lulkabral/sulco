@@ -24,6 +24,10 @@ describe("tops-card/prefs", () => {
     expect(parseTopsPrefs('{"coloredVinyl":false}').vinylChoice).toBe("classic");
   });
 
+  it("fundo desconhecido volta ao liso", () => {
+    expect(parseTopsPrefs('{"background":"neon"}').background).toBe("plain");
+  });
+
   it("mantém escolhas válidas", () => {
     const saved = {
       kind: "albums",
@@ -33,6 +37,7 @@ describe("tops-card/prefs", () => {
       showNumbers: false,
       showUsername: false,
       vinylChoice: "#6a33cc",
+      background: "aura",
     };
     expect(parseTopsPrefs(JSON.stringify(saved))).toEqual(saved);
   });

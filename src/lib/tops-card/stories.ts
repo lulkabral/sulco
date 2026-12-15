@@ -11,6 +11,8 @@ import { wrapText } from "@/lib/canvas/text";
 import { drawFooter, type TopsCardData, type TopsCardItem, type TopsCardOptions } from "./draw";
 import { TOPS_HEIGHT_SQUARE, TOPS_HEIGHT_STORIES, TOPS_SCALE, TOPS_WIDTH, type MastheadLayout } from "./layout";
 import { genreWordSizes, hoursAndMinutes, shareOfTotal } from "./stories-math";
+import { auraAllowed, drawAura } from "./aura";
+import { genreCardColor } from "./genre-colors";
 
 const W = TOPS_WIDTH;
 const H = TOPS_HEIGHT_STORIES;
@@ -59,6 +61,9 @@ export function drawTopsPoster(canvas: HTMLCanvasElement, data: TopsCardData, op
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = options.palette.room;
   ctx.fillRect(0, 0, W, height);
+  if (options.background === "aura" && auraAllowed(options.palette.id)) {
+    drawAura(ctx, W, height, options.palette, options.seed ?? "");
+  }
 
   if (square) {
     if (options.kind === "artists") drawArtistsSquare(ctx, data, options);
@@ -150,8 +155,15 @@ function drawFill(ctx: Ctx, img: HTMLImageElement | null, x: number, y: number, 
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
-function drawCircle(ctx: Ctx, img: HTMLImageElement | null, cx: number, cy: number, dia: number, o: TopsCardOptions, letter: string, ring = 0) {
+function drawCircle(ctx: Ctx, img: HTMLImageElement | null, cx: number, cy: number, dia: number, o: TopsCardOptions, letter: string, ring = 0, ringColor?: string) {
   const r = dia / 2;
+  // Aro de fora na cor pedida (gêneros), com o aro da cor do fundo por dentro separando as fotos.
+  if (ringColor) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + ring + 3, 0, Math.PI * 2);
+    ctx.fillStyle = ringColor;
+    ctx.fill();
+  }
   if (ring > 0) {
     ctx.beginPath();
     ctx.arc(cx, cy, r + ring, 0, Math.PI * 2);
@@ -456,10 +468,12 @@ function drawGenres(ctx: Ctx, d: TopsCardData, o: TopsCardOptions) {
   genres.forEach((g, i) => {
     const s = sizes[i];
     const base = y + s * 0.78;
-    text(ctx, pad2(i + 1), M, y + s * 0.3, { font: `700 28px ${f}`, color: p.accent });
+    // Cada gênero na cor dele (as da Visão geral), ajustada para ler no fundo da paleta.
+    const color = genreCardColor(i, p.room, p.ink);
+    text(ctx, pad2(i + 1), M, y + s * 0.3, { font: `700 28px ${f}`, color });
     text(ctx, g.name, wordX - s * 0.04, base, {
       font: `800 ${s}px ${f}`,
-      color: i === 0 ? p.accent : p.ink,
+      color,
       maxWidth: wordW + s * 0.04,
       spacing: -s * 0.055,
     });
@@ -472,7 +486,7 @@ function drawGenres(ctx: Ctx, d: TopsCardData, o: TopsCardOptions) {
     let cx = wordX + dia / 2;
     const cy = y + whoH / 2;
     names.forEach((name, k) => {
-      drawCircle(ctx, g.artistImages[k] ?? null, cx, cy, dia, o, name, 4);
+      drawCircle(ctx, g.artistImages[k] ?? null, cx, cy, dia, o, name, 4, color);
       cx += dia - 14;
     });
     const textX = names.length ? cx - dia / 2 + 14 + 20 : wordX;
@@ -573,10 +587,11 @@ function drawGenresSquare(ctx: Ctx, d: TopsCardData, o: TopsCardOptions) {
     const desc = /[gjpqy]/.test(g.name);
     const rowH = Math.max(minRow, s * (desc ? 0.9 : 0.76));
     const base = y + s * 0.74 + Math.max(0, (rowH - s * (desc ? 0.9 : 0.76)) / 2);
-    text(ctx, pad2(i + 1), M, y + 26, { font: `700 24px ${f}`, color: p.accent });
+    const color = genreCardColor(i, p.room, p.ink);
+    text(ctx, pad2(i + 1), M, y + 26, { font: `700 24px ${f}`, color });
     text(ctx, g.name, wordX - s * 0.04, base, {
       font: `800 ${s}px ${f}`,
-      color: i === 0 ? p.accent : p.ink,
+      color,
       maxWidth: wordW + s * 0.04,
       spacing: -s * 0.055,
     });
@@ -587,7 +602,7 @@ function drawGenresSquare(ctx: Ctx, d: TopsCardData, o: TopsCardOptions) {
     const dia = 44;
     let cx = whoX + dia / 2;
     names.forEach((name, k) => {
-      drawCircle(ctx, g.artistImages[k] ?? null, cx, mid, dia, o, name, 3);
+      drawCircle(ctx, g.artistImages[k] ?? null, cx, mid, dia, o, name, 3, color);
       cx += dia - 12;
     });
     const tx = names.length ? cx - dia / 2 + 12 + 16 : whoX;

@@ -102,7 +102,7 @@ export function HomeHero({ covers, caption }: Props) {
             vinylColors={vinylColors}
             onSelect={setActiveIndex}
           />
-          <HomeCaixoteBanner covers={covers} id="caixote-teaser-m" className="lg:hidden" />
+          <HomeCaixoteBanner covers={covers} id="caixote-teaser" />
         </div>
 
         <div className="w-full lg:max-w-[32rem] lg:justify-self-end">

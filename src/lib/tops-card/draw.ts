@@ -5,6 +5,7 @@ import type { Locale } from "@/i18n/config";
 import type { Palette } from "@/lib/recap/palettes";
 import { text, type Ctx } from "@/lib/recap/helpers";
 import type { MastheadLayout } from "./layout";
+import type { TopsBackground } from "./aura";
 import type { TopsCardCount, TopsCardFormat, TopsCardKind } from "./prefs";
 
 /** Cor âmbar do disco do logo. */
@@ -50,6 +51,10 @@ export type TopsCardOptions = {
   showUsername: boolean;
   /** Cor do vinil colorido no card de Álbuns, ou null para o disco preto clássico. */
   vinylColor?: string | null;
+  /** Fundo: liso ou Aura (a Aura só aparece nas paletas que aceitam, ver `auraAllowed`). */
+  background?: TopsBackground;
+  /** Semente do desenho do fundo (usuário e período): o mesmo período sai sempre igual. */
+  seed?: string;
   font: string;
   lang: Locale;
   scale?: number;

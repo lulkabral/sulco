@@ -365,6 +365,8 @@ async function TopLists({ username, period, tab, initialCard, registeredAt, life
         range={range}
         total={period === "overall" ? lifetimeTotal : (total ?? 0)}
         artistCount={artists.total}
+        albumCount={albums.total}
+        trackCount={tracks.total}
         artists={displayedArtists.map((a, i) => ({
           rank: a.rank,
           name: a.name,

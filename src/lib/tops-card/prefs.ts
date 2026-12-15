@@ -3,6 +3,7 @@
 
 import { parseVinylChoice, type VinylChoice } from "@/lib/vinyl-choice";
 import { COVER_PALETTE_ID, PALETTES } from "@/lib/recap/palettes";
+import { TOPS_BACKGROUNDS, type TopsBackground } from "./aura";
 
 export const TOPS_CARD_KINDS = ["artists", "tracks", "albums", "genres"] as const;
 export type TopsCardKind = (typeof TOPS_CARD_KINDS)[number];
@@ -21,6 +22,8 @@ export type TopsPrefs = {
   showNumbers: boolean;
   showUsername: boolean;
   vinylChoice: VinylChoice;
+  /** Fundo do card: liso (como sempre) ou Aura (só em algumas paletas). */
+  background: TopsBackground;
 };
 
 export const DEFAULT_TOPS_PREFS: TopsPrefs = {
@@ -31,6 +34,7 @@ export const DEFAULT_TOPS_PREFS: TopsPrefs = {
   showNumbers: true,
   showUsername: true,
   vinylChoice: "classic",
+  background: "plain",
 };
 
 const KEY = "tops-prefs";
@@ -59,6 +63,9 @@ export function parseTopsPrefs(raw: string | null): TopsPrefs {
       showNumbers: typeof data.showNumbers === "boolean" ? data.showNumbers : DEFAULT_TOPS_PREFS.showNumbers,
       showUsername: typeof data.showUsername === "boolean" ? data.showUsername : DEFAULT_TOPS_PREFS.showUsername,
       vinylChoice: parseVinylChoice(data.vinylChoice, data.coloredVinyl),
+      background: TOPS_BACKGROUNDS.includes(data.background as TopsBackground)
+        ? (data.background as TopsBackground)
+        : DEFAULT_TOPS_PREFS.background,
     };
   } catch {
     return DEFAULT_TOPS_PREFS;

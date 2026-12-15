@@ -287,6 +287,8 @@ export function MonthView({ username, period, label, tab, initialCard = null, re
           range={range}
           total={tops.total}
           artistCount={viaCharts ? null : tops.artists.length}
+          albumCount={viaCharts ? null : tops.albums.length}
+          trackCount={viaCharts ? null : tops.tracks.length}
           artists={tops.artists.slice(0, EXPANDED_LIMIT).map((a, i) => ({
             rank: a.rank,
             name: a.name,
