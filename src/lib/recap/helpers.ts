@@ -158,18 +158,8 @@ export function hexAlpha(hex: string, alpha: number): string {
 /** Tamanho da fonte do logo no rodapé. */
 const SIGNATURE_PX = 42;
 
-/**
- * Rodapé comum: crédito ao Last.fm à esquerda (exigência dos termos) e, à direita,
- * a assinatura: endereço do site + logo "sulco". Toda imagem compartilhada divulga o site.
- */
-export function footer(ctx: Ctx, p: Palette, f: string, siteHost: string, y = 1850) {
-  text(ctx, "dados: Last.fm", M, y, { font: `500 26px ${f}`, color: p.inkFaint });
+/** Rodapé comum: só o logo "sulco", à direita (sem endereço do site nem crédito, pedido do dono). */
+export function footer(ctx: Ctx, p: Palette, f: string, y = 1850) {
   const logoW = wordmarkWidth(ctx, SIGNATURE_PX);
   drawWordmark(ctx, M + INNER - logoW, y + 2, SIGNATURE_PX, f, p.ink);
-  text(ctx, siteHost, M + INNER - logoW - 18, y, {
-    font: `600 24px ${f}`,
-    color: p.inkSoft,
-    align: "right",
-    maxWidth: INNER / 2 - logoW,
-  });
 }

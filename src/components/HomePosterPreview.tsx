@@ -163,7 +163,6 @@ export function HomePosterPreview({ covers, images, offset, vinylColor = null, o
         albums,
         covers: items.map((it) => it.image),
         genres: EXAMPLE_GENRES,
-        siteHost: window.location.host,
       },
       { layout: tab, palette, numbers: "none", vinylColor: coloredVinyl ? vinylColor : null, font, lang, scale: 1 },
     );

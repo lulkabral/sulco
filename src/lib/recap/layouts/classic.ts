@@ -61,7 +61,7 @@ export function drawClassic(ctx: Ctx, d: RecapData, o: RecapOptions) {
   listCard(ctx, o, M, 1334 + HEAD_SHIFT, lists.albums, d.albums.slice(0, 5));
   genresCard(ctx, o, M + COL_W + GAP, 1334 + HEAD_SHIFT, d.genres);
 
-  footer(ctx, p, f, d.siteHost);
+  footer(ctx, p, f);
 }
 
 function listCard(ctx: Ctx, o: RecapOptions, x: number, top: number, title: string, items: RecapListItem[]) {

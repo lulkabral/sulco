@@ -1398,12 +1398,9 @@
     left: 7cqw;
     right: 7cqw;
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-end;
     align-items: center;
     font: 500 2.3cqw/1 var(--bb-sans);
-  }
-  & .pft2 > span:first-child {
-    opacity: 0.65;
   }
   & .pfr {
     display: flex;

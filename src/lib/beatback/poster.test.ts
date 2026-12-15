@@ -30,8 +30,6 @@ const input = (kind: "press" | "seal"): PosterInput => ({
     genreSticker: "meu gênero",
     artists: "meus artistas",
     tracks: "minhas músicas",
-    data: "dados: Last.fm",
-    site: "sulcofm.com.br",
     number: "nº 0417",
   },
   album: "Americana",
@@ -60,13 +58,14 @@ describe("pôster", () => {
     expect(POSTER_THEMES[initialPosterTheme("seal", sealStyle("gringo").l)].id).toBe("cobalto");
   });
 
-  it("desenha os dois pôsteres com Last.fm creditado, a prensagem e sem nenhum @", () => {
+  it("desenha os dois pôsteres com a prensagem, sem endereço nem crédito no rodapé e sem nenhum @", () => {
     for (const kind of ["press", "seal"] as const) {
       const { ctx, texts } = fakeCtx();
       drawPoster(ctx, input(kind));
       const all = texts.join(" ");
-      expect(all).toContain("dados: Last.fm");
-      expect(all).toContain("sulcofm.com.br");
+      expect(all).toContain("ulco");
+      expect(all).not.toContain("Last.fm");
+      expect(all).not.toContain("sulcofm.com.br");
       expect(all).toContain("Green Day");
       expect(all).toContain("CULT".toLowerCase());
       expect(all).toMatch(/0417/);

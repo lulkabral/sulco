@@ -65,7 +65,7 @@ export function drawTopsPoster(canvas: HTMLCanvasElement, data: TopsCardData, op
     else if (options.kind === "albums") drawSideCard(ctx, data, options, "albums");
     else if (options.kind === "tracks") drawSideCard(ctx, data, options, "tracks");
     else drawGenresSquare(ctx, data, options);
-    drawFooter(ctx, FOOTER_SQUARE, data, options);
+    drawFooter(ctx, FOOTER_SQUARE, options);
     return;
   }
 
@@ -74,7 +74,7 @@ export function drawTopsPoster(canvas: HTMLCanvasElement, data: TopsCardData, op
   else if (options.kind === "tracks") drawSideCard(ctx, data, options, "tracks");
   else drawGenres(ctx, data, options);
 
-  drawFooter(ctx, FOOTER, data, options);
+  drawFooter(ctx, FOOTER, options);
 }
 
 // ---------------- peças comuns ----------------

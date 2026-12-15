@@ -62,8 +62,6 @@ export type RecapData = {
   covers: (HTMLImageElement | null)[];
   /** Top gêneros. undefined = ainda calculando; null = não deu para calcular; [] = artistas sem tags. */
   genres: string[] | null | undefined;
-  /** Endereço do site, mostrado no rodapé. */
-  siteHost: string;
 };
 
 export type RecapOptions = {

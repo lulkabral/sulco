@@ -49,8 +49,6 @@ export type PosterTexts = {
   genreSticker: string;
   artists: string;
   tracks: string;
-  data: string;
-  site: string;
   number: string;
 };
 
@@ -331,15 +329,12 @@ function lists(ctx: C, input: PosterInput, top: number) {
   });
 }
 
-/** Rodapé: "dados: Last.fm" e "sulcofm.com.br" + o logo. */
+/** Rodapé: só o logo, à direita (sem endereço do site nem crédito, pedido do dono). */
 function footer(ctx: C, input: PosterInput) {
-  const { theme: t, texts, fonts, kind } = input;
+  const { theme: t, fonts, kind } = input;
   const y = (177.8 - 5 - 1.2) * U;
   ctx.font = `500 ${2.3 * U}px ${fonts.sans}`;
   ctx.fillStyle = t.ink;
-  ctx.globalAlpha = 0.65;
-  ctx.textAlign = "left";
-  ctx.fillText(texts.data, 7 * U, y);
   ctx.globalAlpha = 0.9;
   ctx.font = `800 ${3.4 * U}px ${fonts.sans}`;
   ctx.letterSpacing = `${-3.4 * U * 0.05}px`;
@@ -357,10 +352,6 @@ function footer(ctx: C, input: PosterInput) {
   ctx.textAlign = "center";
   ctx.font = `800 ${2.6 * U}px ${fonts.sans}`;
   ctx.fillText("s", lx - r, y - 0.25 * U);
-  ctx.font = `500 ${2.3 * U}px ${fonts.sans}`;
-  ctx.fillStyle = t.ink;
-  ctx.textAlign = "right";
-  ctx.fillText(texts.site, lx - 2 * r - 2.2 * U, y);
   ctx.globalAlpha = 1;
   ctx.textAlign = "left";
 }

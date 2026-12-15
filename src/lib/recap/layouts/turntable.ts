@@ -59,7 +59,7 @@ export function drawTurntable(ctx: Ctx, d: RecapData, o: RecapOptions) {
   nameColumn(ctx, o, DICTS[o.lang].canvas.onRepeat, d.tracks.slice(0, 5), M + colW + 40, 1340, colW, 30);
 
   genresLine(ctx, d, o, M, 1770, INNER);
-  footer(ctx, p, f, d.siteHost);
+  footer(ctx, p, f);
 }
 
 /** Capa de trás, girada em torno do próprio centro e deslocada um pouco. */

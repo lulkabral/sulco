@@ -131,7 +131,6 @@ export const beatbackPt = {
       genreSticker: "meu gênero",
       artists: "meus artistas",
       tracks: "minhas músicas",
-      data: "dados: Last.fm",
       number: (n: string) => `nº ${n}`,
     },
     escondida: {

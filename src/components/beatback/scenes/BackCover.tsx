@@ -100,9 +100,7 @@ function Poster({ kind, theme, d, on, recipe, target }: PosterProps) {
   );
   const footer = (
     <div className="pft2">
-      <span>{p.data}</span>
       <span className="pfr">
-        <span>{b.pieces.site}</span>
         <span className="pmk">
           <svg viewBox="-10 -10 20 20" aria-hidden="true">
             <circle r="10" fill="var(--lg)" />
@@ -342,8 +340,6 @@ function posterTexts(b: ReturnType<typeof useBeatbackI18n>["b"], d: StoryData, k
       genreSticker: p.genreSticker,
       artists: p.artists,
       tracks: p.tracks,
-      data: p.data,
-      site: b.pieces.site,
       number: p.number(d.pressing),
     },
     seal: {

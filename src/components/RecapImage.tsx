@@ -216,7 +216,6 @@ export function RecapImage(props: Props) {
         albums,
         covers,
         genres: genreNames,
-        siteHost: window.location.host,
       },
       {
         layout: prefs.layout,

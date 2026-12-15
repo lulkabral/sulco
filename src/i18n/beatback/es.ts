@@ -130,7 +130,6 @@ export const beatbackEs: BeatbackDict = {
       genreSticker: "mi género",
       artists: "mis artistas",
       tracks: "mis canciones",
-      data: "datos: Last.fm",
       number: (n: string) => `n.º ${n}`,
     },
     escondida: {

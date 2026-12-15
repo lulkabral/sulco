@@ -16,7 +16,6 @@ import type { TopAlbum, TopArtist, TopTrack } from "@/lib/lastfm/types";
 import { albumCover, findCover, trackInfo } from "@/lib/lookups";
 import { paletteFromCover } from "@/lib/recap/cover-color";
 import { COVER_PALETTE_ID, PALETTES, paletteById, type Palette } from "@/lib/recap/palettes";
-import { SITE_HOST } from "@/lib/site";
 import { type TopsCardGenre, type TopsCardItem } from "@/lib/tops-card/draw";
 import { drawTopsPoster } from "@/lib/tops-card/stories";
 import { albumSharePercent } from "@/lib/tops-card/insights";
@@ -336,7 +335,6 @@ export function TopsImage({
         periodLabel,
         items: cardItems,
         genres: cardGenres,
-        siteHost: SITE_HOST,
         albumArtistSharePct,
         periodTotal: total,
         topDurationSec,

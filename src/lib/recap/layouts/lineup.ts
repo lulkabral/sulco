@@ -94,5 +94,5 @@ export function drawLineup(ctx: Ctx, d: RecapData, o: RecapOptions) {
     genresLine(ctx, d, o, CENTER, 1745, INNER, "center");
   }
 
-  footer(ctx, p, f, d.siteHost, 1830);
+  footer(ctx, p, f, 1830);
 }
