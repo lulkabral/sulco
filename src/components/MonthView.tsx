@@ -248,8 +248,10 @@ export function MonthView({ username, period, label, tab, initialCard = null, re
         playcount: a.playcount,
         imageUrl: a.imageUrl,
       })),
+      // Pelos gráficos (ano, dias longos) as listas vêm cortadas: sem a conta de diferentes.
+      counts: viaCharts ? null : { artists: tops.artists.length, albums: tops.albums.length, tracks: tops.tracks.length },
     };
-  }, [ready]);
+  }, [ready, viaCharts]);
 
   if (state.status === "loading") {
     return <MonthProgressBar label={label} progress={state.progress} />;
@@ -340,6 +342,7 @@ export function MonthView({ username, period, label, tab, initialCard = null, re
           to={range.to}
           total={tops.total}
           genres={genres}
+          counts={recapData.counts}
           artists={recapData.artists}
           tracks={recapData.tracks}
           albums={recapData.albums}

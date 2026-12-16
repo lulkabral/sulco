@@ -220,7 +220,7 @@ export const es: Dict = {
       newArtistsTitle: (n: number) => `${n} ${n === 1 ? "artista" : "artistas"}`,
     },
     artistOfPeriod: "Artista del periodo",
-    distinct: (n: string) => `${n} distintos`,
+    distinct: (n: string) => `${n} diferentes`,
     albumOfPeriod: "Álbum del periodo",
     before: "antes",
     recentShow: (n: number) => `Mostrar las ${n} anteriores`,
@@ -361,8 +361,11 @@ export const es: Dict = {
     format: "Formato",
     color: "Color",
     coverColor: "Color de la portada",
-    layouts: { "toca-discos": "Tocadiscos", mosaico: "Mosaico", lineup: "Lineup", classico: "Clásico" },
-    palettes: { preto: "Negro", "meia-noite": "Medianoche", vinho: "Vino", papel: "Papel", lilas: "Lila", esmeralda: "Esmeralda", tomate: "Tomate", menta: "Menta", ceu: "Cielo", solar: "Sol" },
+    layouts: { "toca-discos": "Tocadiscos", mosaico: "Mosaico", lineup: "Lineup", classico: "Clásico", prensagem: "Prensado" },
+    /** Os dois pôsteres da Prensagem, como na contracapa do Beatback. */
+    pressStyle: "Póster",
+    pressStyles: { press: "Prensado", seal: "Sello" },
+    palettes: { preto: "Negro", "meia-noite": "Medianoche", vinho: "Vino", papel: "Papel", lilas: "Lila", esmeralda: "Esmeralda", tomate: "Tomate", menta: "Menta", ceu: "Cielo", solar: "Sol", "bb-rosa": "Rosa", "bb-cobalto": "Cobalto", "bb-ambar": "Ámbar", "bb-tomate": "Tomate vivo", "bb-turquesa": "Turquesa", "bb-lilas": "Lila vivo", "bb-creme": "Crema", "bb-noite": "Noche" },
     coloredVinyl: "Vinilo de color",
     cardPalette: "Paleta de la tarjeta",
     vinylColor: "Color del vinilo",
@@ -413,6 +416,7 @@ export const es: Dict = {
     shareTitle: (label: string) => `Mis álbumes: ${label.toLowerCase()}`,
   },
   tops: {
+    customize: "Personalizar",
     heading: "Tarjetas de tops",
     building: "Creando tu tarjeta…",
     completing: "Completando fotos y portadas…",
@@ -473,6 +477,10 @@ export const es: Dict = {
     /** Sem o @ (opção "Mostrar mi @ en la imagen" desligada). */
     recapAnon: "Recap",
     presentsAnon: "sulco presenta",
+    /** Texto em arco no selo de papel do vinil (formato Toca-discos). */
+    vinylLabel: { top: "sulco · recap", bottom: "33⅓ rpm" },
+    /** Formato Prensagem: adesivo do gênero e o número de prensagem. */
+    press: { genre: "mi género", number: (n: string) => `prensaje nº ${n}` },
     albumOf: {
       month: "El álbum del mes",
       year: "El álbum del año",

@@ -10,14 +10,13 @@ describe("theme-mode", () => {
     expect(parseThemeMode("sepia")).toBeNull();
   });
 
-  it("segue o aparelho quando não há escolha salva", () => {
-    expect(resolveThemeMode(null, false)).toBe("light");
-    expect(resolveThemeMode(null, true)).toBe("dark");
+  it("sem escolha salva, o padrão é o claro (mesmo com o aparelho no escuro)", () => {
+    expect(resolveThemeMode(null)).toBe("light");
   });
 
-  it("a escolha salva vence o tema do aparelho", () => {
-    expect(resolveThemeMode("light", true)).toBe("light");
-    expect(resolveThemeMode("dark", false)).toBe("dark");
+  it("a escolha salva vale", () => {
+    expect(resolveThemeMode("light")).toBe("light");
+    expect(resolveThemeMode("dark")).toBe("dark");
   });
 
   it("alterna entre claro e escuro", () => {

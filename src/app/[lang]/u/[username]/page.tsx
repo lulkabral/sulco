@@ -444,6 +444,7 @@ async function TopLists({ username, period, tab, initialCard, registeredAt, life
           to={range.to}
           total={period === "overall" ? lifetimeTotal : (total ?? 0)}
           genres={genres}
+          counts={{ artists: artists.total, albums: albums.total, tracks: tracks.total }}
           artists={artistItems
             .slice(0, RECAP_ARTISTS)
             .map((a) => ({ name: a.name, playcount: a.playcount }))}

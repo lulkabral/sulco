@@ -1,8 +1,9 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
 import {
+  applyThemeColor,
   oppositeTheme,
   parseThemeMode,
   resolveThemeMode,
@@ -12,14 +13,11 @@ import {
 } from "@/lib/theme-mode";
 
 function subscribe(callback: () => void) {
-  const media = window.matchMedia("(prefers-color-scheme: dark)");
   window.addEventListener(THEME_EVENT, callback);
   window.addEventListener("storage", callback);
-  media.addEventListener("change", callback);
   return () => {
     window.removeEventListener(THEME_EVENT, callback);
     window.removeEventListener("storage", callback);
-    media.removeEventListener("change", callback);
   };
 }
 
@@ -30,19 +28,30 @@ function readMode(): ThemeMode {
   } catch {
     stored = parseThemeMode(document.documentElement.dataset.theme);
   }
-  const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  return resolveThemeMode(stored, systemDark);
+  return resolveThemeMode(stored);
 }
 
 let themeTransitionTimer: number | undefined;
 
 /**
- * Botão claro/escuro no topo das páginas. Por padrão segue o aparelho; ao tocar,
+ * Botão claro/escuro no topo das páginas. O padrão é o claro; ao tocar,
  * alterna imediatamente com transição suave e guarda a escolha só neste navegador (localStorage).
  */
 export function ThemeToggle() {
   const { t } = useI18n();
   const mode = useSyncExternalStore<ThemeMode | null>(subscribe, readMode, () => null);
+
+  // Ao trocar de página sem recarregar, o Next põe de novo a cor da barra do navegador do
+  // claro (a dos metadados): no escuro, volta para a do escuro.
+  useEffect(() => {
+    if (mode !== "dark") return;
+    applyThemeColor("dark");
+    const observer = new MutationObserver(() => {
+      if (readMode() === "dark") applyThemeColor("dark");
+    });
+    observer.observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ["content"] });
+    return () => observer.disconnect();
+  }, [mode]);
 
   function toggle() {
     const current = readMode();
@@ -50,6 +59,7 @@ export function ThemeToggle() {
     const root = document.documentElement;
     root.classList.add("theme-transition");
     root.dataset.theme = next;
+    applyThemeColor(next);
     try {
       localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {

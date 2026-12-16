@@ -41,4 +41,8 @@ describe("tops-card/prefs", () => {
     };
     expect(parseTopsPrefs(JSON.stringify(saved))).toEqual(saved);
   });
+
+  it("aceita as 8 cores do Beatback (16/12/2026)", () => {
+    expect(parseTopsPrefs(JSON.stringify({ paletteId: "bb-cobalto" })).paletteId).toBe("bb-cobalto");
+  });
 });

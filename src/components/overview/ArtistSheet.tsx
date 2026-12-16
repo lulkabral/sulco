@@ -16,7 +16,7 @@ import {
 import type { RankChange } from "@/lib/rank-change";
 import { Meter, OvImage, Trend, type OvItem } from "./parts";
 import { profileUrl, useProfile, useProfilePart, type ProfileState } from "./profile-data";
-import { Body, H4, Head, Kind, Title } from "./sheet-parts";
+import { Body, H4, Head, Kind, PartError, Title } from "./sheet-parts";
 
 /** Partes da rota artist-profile, a 1ª chega antes; as outras, quando ficam prontas. */
 const ARTIST_PARTS = ["profile", "standings", "favorites"] as const;
@@ -88,7 +88,13 @@ export function ArtistSheet({
 
         {/* Ordem pedida pelo dono: o número de sempre, as favoritas (músicas e depois álbuns),
             as estatísticas (ao longo do tempo e o período) e, por último, os parecidos. */}
-        {profile.status === "loading" ? <Skeleton label={s.historyLoading} /> : data ? <AllTime stats={data} oneIn={s.oneIn} /> : null}
+        {profile.status === "loading" ? (
+          <Skeleton label={s.historyLoading} />
+        ) : data ? (
+          <AllTime stats={data} oneIn={s.oneIn} />
+        ) : profile.status === "error" ? (
+          <PartError onRetry={profile.retry} className="mt-4" />
+        ) : null}
 
         {data && (
           <Favorites
@@ -103,7 +109,7 @@ export function ArtistSheet({
         {data && <TimelinePart part={standings} current={current} />}
 
         <H4 className="mt-5">{s.thisPeriod}</H4>
-        {periodBlock ?? <PeriodFallback part={standings} current={current} />}
+        {periodBlock ?? (data || profile.status === "loading" ? <PeriodFallback part={standings} current={current} /> : null)}
 
         {data && data.similar.length > 0 && (
           <>
@@ -192,7 +198,14 @@ export function AllTime({
 export function TimelinePart({ part, current }: { part: ProfileState<ProfileStandings>; current: StandingPeriod | null }) {
   const { t } = useI18n();
   if (part.status === "ready") return <Timeline standings={part.data.standings} current={current} />;
-  if (part.status === "error") return null;
+  if (part.status === "error") {
+    return (
+      <>
+        <H4 className="mt-5">{t.overview.sheet.timeline}</H4>
+        <PartError onRetry={part.retry} className="" />
+      </>
+    );
+  }
   return (
     <>
       <H4 className="mt-5">{t.overview.sheet.timeline}</H4>
@@ -270,6 +283,8 @@ export function PeriodFallback({
   const { lang, t } = useI18n();
   const s = t.overview.sheet;
   if (part.status === "loading") return <span aria-hidden className="block h-16 rounded-2xl bg-card-2 motion-safe:animate-pulse" />;
+  // Sem a tabela não dá para saber: nada de "fora do top" inventado.
+  if (part.status === "error") return <PartError onRetry={part.retry} className="" />;
   const standings = part.status === "ready" ? part.data.standings : undefined;
   const row = current ? standings?.find((x) => x.period === current) : undefined;
   if (row && row.plays !== null && row.plays > 0) {
@@ -372,7 +387,7 @@ function Favorites({
 
       {!list ? (
         state.status === "error" ? (
-          <p className="mt-2 rounded-2xl bg-card-2 p-3 text-[15px] text-soft">{s.favoritesError}</p>
+          <PartError onRetry={state.retry} />
         ) : (
           <div aria-busy className="mt-2 grid gap-2">
             <span className="sr-only">{s.historyLoading}</span>

@@ -239,6 +239,10 @@ Com a bancada em `npm run dev` na porta 3000, rode `node scripts/beatback-e2e.mj
 - [ ] Ouvir a trilha num celular de verdade (o iOS é o mais restritivo com áudio).
 - [ ] Conferir com leitor de tela.
 
+## Tops (16/12/2026)
+
+- [x] Redesenhar Artistas, Músicas e Álbuns em Stories e Quadrado, com Top 5 e Top 10. Simplificar o editor e recuperar a escolha de cor do vinil.
+
 ## Ideias para depois
 
 - Formato quadrado 1080x1080.

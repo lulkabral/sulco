@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useContext, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import { COVER_PALETTE_ID, paletteById, type Palette } from "@/lib/recap/palettes";
+import { COVER_PALETTE_ID, type Palette } from "@/lib/recap/palettes";
+import { anyPaletteById } from "@/lib/recap/press-palettes";
 import { parsePrefs, readPrefsRaw, subscribePrefs } from "@/lib/recap/prefs";
 import { DEFAULT_UI_ACCENT, DEFAULT_UI_ACCENT_LIGHT, uiAccentFor, uiAccentLightFor } from "@/lib/recap/ui-accent";
 import type { Tab } from "@/lib/tabs";
@@ -22,12 +23,15 @@ export function useReportCoverPalette() {
 export function AccentScope({ tab = "recap", children }: { tab?: Tab; children: ReactNode }) {
   const recapRaw = useSyncExternalStore(subscribePrefs, readPrefsRaw, () => null);
   const topsRaw = useSyncExternalStore(subscribeTopsPrefs, readTopsPrefsRaw, () => null);
-  const recapPaletteId = useMemo(() => parsePrefs(recapRaw).paletteId, [recapRaw]);
+  const recapPaletteId = useMemo(() => {
+    const prefs = parsePrefs(recapRaw);
+    return prefs.layout === "prensagem" ? prefs.pressPaletteId : prefs.paletteId;
+  }, [recapRaw]);
   const topsPaletteId = useMemo(() => parseTopsPrefs(topsRaw).paletteId, [topsRaw]);
   const paletteId = tab === "tops" ? topsPaletteId : recapPaletteId;
   const [coverPalette, setCoverPalette] = useState<Palette | null>(null);
 
-  const palette = paletteId === COVER_PALETTE_ID ? coverPalette : paletteById(paletteId);
+  const palette = paletteId === COVER_PALETTE_ID ? coverPalette : anyPaletteById(paletteId);
   // Uma versão para cada tema; o globals.css (.accent-scope) escolhe a do tema aberto.
   const dark = (palette ? uiAccentFor(palette) : null) ?? DEFAULT_UI_ACCENT;
   const light = palette ? uiAccentLightFor(palette) : DEFAULT_UI_ACCENT_LIGHT;

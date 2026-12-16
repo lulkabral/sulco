@@ -2,13 +2,18 @@
 // dela (localStorage). Não é cookie e nunca vai para o servidor.
 
 import { parseVinylChoice, type VinylChoice } from "@/lib/vinyl-choice";
-import { DEFAULT_LAYOUT, isLayoutId, type RecapLayoutId } from "./draw";
+import { DEFAULT_LAYOUT, isLayoutId, PRESS_STYLES, type PressStyle, type RecapLayoutId } from "./draw";
 import { isNumbersMode, type NumbersMode } from "./numbers";
-import { COVER_PALETTE_ID, DEFAULT_PALETTE_ID, PALETTES } from "./palettes";
+import { COVER_PALETTE_ID, DEFAULT_PALETTE_ID } from "./palettes";
+import { ALL_PALETTES } from "./press-palettes";
 
 export type RecapPrefs = {
   layout: RecapLayoutId;
   paletteId: string;
+  /** Cor do formato Prensagem, guardada à parte (como cada pôster do Beatback guarda a sua). */
+  pressPaletteId: string;
+  /** Pôster da Prensagem: Prensagem (disco ao lado) ou Selo (disco grande vindo de cima). */
+  pressStyle: PressStyle;
   /** Números na imagem: nenhum, scrobbles, minutos ou os dois. */
   numbers: NumbersMode;
   /** Cor do disco no formato Toca-discos. */
@@ -20,6 +25,8 @@ export type RecapPrefs = {
 export const DEFAULT_PREFS: RecapPrefs = {
   layout: DEFAULT_LAYOUT,
   paletteId: DEFAULT_PALETTE_ID,
+  pressPaletteId: DEFAULT_PALETTE_ID,
+  pressStyle: "press",
   numbers: "none",
   vinylChoice: "classic",
   showUsername: true,
@@ -40,10 +47,15 @@ export function parsePrefs(raw: string | null): RecapPrefs {
       showNumbers?: unknown;
     };
     const validPalette =
-      data.paletteId === COVER_PALETTE_ID || PALETTES.some((p) => p.id === data.paletteId);
+      data.paletteId === COVER_PALETTE_ID || ALL_PALETTES.some((p) => p.id === data.paletteId);
+    const validPress =
+      data.pressPaletteId === COVER_PALETTE_ID ||
+      ALL_PALETTES.some((p) => p.id === data.pressPaletteId);
     return {
       layout: isLayoutId(data.layout) ? data.layout : DEFAULT_PREFS.layout,
       paletteId: validPalette ? (data.paletteId as string) : DEFAULT_PREFS.paletteId,
+      pressPaletteId: validPress ? (data.pressPaletteId as string) : DEFAULT_PREFS.pressPaletteId,
+      pressStyle: PRESS_STYLES.includes(data.pressStyle as PressStyle) ? (data.pressStyle as PressStyle) : DEFAULT_PREFS.pressStyle,
       numbers: parseNumbers(data.numbers, data.showNumbers),
       vinylChoice: parseVinylChoice(data.vinylChoice, data.coloredVinyl),
       showUsername: typeof data.showUsername === "boolean" ? data.showUsername : DEFAULT_PREFS.showUsername,

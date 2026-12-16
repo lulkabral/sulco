@@ -11,6 +11,7 @@ const getDeezerTrackCoverMock = vi.fn();
 const searchAlbumsMock = vi.fn();
 const findArtistAlbumMock = vi.fn();
 const getDeezerAlbumCoverMock = vi.fn();
+const getArtistProfileMock = vi.fn();
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/lastfm/client", async () => {
@@ -22,6 +23,7 @@ vi.mock("@/lib/lastfm/client", async () => {
     getTrackInfo: (...args: unknown[]) => getTrackInfoMock(...args),
     searchAlbums: (...args: unknown[]) => searchAlbumsMock(...args),
     findArtistAlbum: (...args: unknown[]) => findArtistAlbumMock(...args),
+    getArtistProfile: (...args: unknown[]) => getArtistProfileMock(...args),
   };
 });
 vi.mock("@/lib/deezer-client", async () => {
@@ -100,6 +102,21 @@ describe("GET /api/lastfm/[endpoint]", () => {
     expect((await call("album-profile", "user=rj&artist=Kelela")).status).toBe(400);
     expect((await call("artist-favorites", "user=rj&artist=Kelela&period=3month")).status).toBe(400);
     expect((await call("album-tracks", "user=rj&artist=Kelela&album=Raven&period=3month")).status).toBe(400);
+  });
+
+  it("ficha em partes: parte que falha vai como null e nada fica guardado na CDN nem no navegador", async () => {
+    getArtistProfileMock.mockResolvedValue({
+      profile: { artist: "Kelela", userPlays: 10 },
+      standings: Promise.reject(new LastfmError("RATE_LIMITED")),
+      favorites: Promise.resolve({ period: "overall", tracks: [], albums: [] }),
+    });
+    const res = await call("artist-profile", "user=rj&artist=Kelela");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const lines = (await res.text()).trim().split("\n").map((l) => JSON.parse(l));
+    expect(lines[0]).toEqual({ part: "profile", data: { artist: "Kelela", userPlays: 10 } });
+    expect(lines).toContainEqual({ part: "standings", data: null });
+    expect(lines).toContainEqual({ part: "favorites", data: { period: "overall", tracks: [], albums: [] } });
   });
 
   it("aplica cache curto no navegador (max-age=300) nas respostas curtas", async () => {

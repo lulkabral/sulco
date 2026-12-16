@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { albumHeading, dateText, shortTag } from "./copy";
+import { albumHeading, dateText, pressWord, shortTag, titleShowsDates } from "./copy";
 
 describe("albumHeading", () => {
   it("muda conforme o período", () => {
@@ -40,5 +40,26 @@ describe("em outras línguas", () => {
     expect(albumHeading("2026-10", "es")).toBe("El álbum del mes");
     expect(shortTag("2026-10", "en")).toBe("OCT 26");
     expect(shortTag("7day", "es")).toBe("7 DÍAS");
+  });
+});
+
+describe("titleShowsDates", () => {
+  it("mês, ano e dias livres já dizem as datas no título", () => {
+    expect(titleShowsDates("2026-09")).toBe(true);
+    expect(titleShowsDates("2025")).toBe(true);
+    expect(titleShowsDates("2026-10-10_2026-10-20")).toBe(true);
+  });
+  it("períodos que andam, não", () => {
+    for (const p of ["7day", "1month", "3month", "12month", "overall"]) expect(titleShowsDates(p)).toBe(false);
+  });
+});
+
+describe("pressWord", () => {
+  it("mês pelo nome, ano, e o rótulo curtinho em minúsculas", () => {
+    expect(pressWord("2026-09")).toBe("setembro");
+    expect(pressWord("2026-09", "en")).toBe("september");
+    expect(pressWord("2025")).toBe("2025");
+    expect(pressWord("1month")).toBe("30 dias");
+    expect(pressWord("1month", "es")).toBe(pressWord("1month", "es").toLowerCase());
   });
 });

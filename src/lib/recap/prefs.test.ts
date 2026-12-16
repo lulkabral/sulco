@@ -6,6 +6,8 @@ describe("parsePrefs", () => {
     expect(parsePrefs(null)).toEqual({
       layout: "toca-discos",
       paletteId: "preto",
+      pressPaletteId: "preto",
+      pressStyle: "press",
       numbers: "none",
       vinylChoice: "classic",
       showUsername: true,
@@ -14,7 +16,17 @@ describe("parsePrefs", () => {
 
   it("lê escolhas válidas", () => {
     const raw = JSON.stringify({ layout: "lineup", paletteId: "capa", numbers: "minutes", coloredVinyl: true, showUsername: false });
-    expect(parsePrefs(raw)).toEqual({ layout: "lineup", paletteId: "capa", numbers: "minutes", vinylChoice: "auto", showUsername: false });
+    expect(parsePrefs(raw)).toEqual({ layout: "lineup", paletteId: "capa", pressPaletteId: "preto", pressStyle: "press", numbers: "minutes", vinylChoice: "auto", showUsername: false });
+  });
+
+  it("Prensagem: guarda a própria cor, aceita as do Beatback e recusa ids estranhos", () => {
+    expect(parsePrefs(JSON.stringify({ layout: "prensagem", pressPaletteId: "bb-cobalto" }))).toMatchObject({ layout: "prensagem", pressPaletteId: "bb-cobalto", paletteId: "preto" });
+    expect(parsePrefs(JSON.stringify({ pressPaletteId: "papel" })).pressPaletteId).toBe("papel");
+    expect(parsePrefs(JSON.stringify({ pressPaletteId: "bb-xyz" })).pressPaletteId).toBe("preto");
+    // Desde 16/12/2026, as cores do Beatback valem em todos os formatos.
+    expect(parsePrefs(JSON.stringify({ paletteId: "bb-rosa" })).paletteId).toBe("bb-rosa");
+    expect(parsePrefs(JSON.stringify({ pressStyle: "seal" })).pressStyle).toBe("seal");
+    expect(parsePrefs(JSON.stringify({ pressStyle: "xyz" })).pressStyle).toBe("press");
   });
 
   it("guarda a cor personalizada e ignora cores inválidas", () => {

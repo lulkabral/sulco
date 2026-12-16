@@ -15,17 +15,20 @@ import { estimateMinutes } from "@/lib/minutes";
 import { formatNumber } from "@/lib/format";
 import type { Genre } from "@/lib/genres";
 import { coverUrl, recapCoverPx } from "@/lib/grid/layout";
-import { albumHeading, dateText, shortTag } from "@/lib/recap/copy";
+import { albumHeading, dateText, pressWord, shortTag, titleShowsDates } from "@/lib/recap/copy";
+import { ALL_PALETTES, anyPaletteById } from "@/lib/recap/press-palettes";
 import { paletteFromCover } from "@/lib/recap/cover-color";
 import {
   drawRecap,
   RECAP_HEIGHT,
+  PRESS_STYLES,
   RECAP_LAYOUTS,
   RECAP_WIDTH,
   type RecapLayoutId,
+  type RecapCounts,
   type RecapListItem,
 } from "@/lib/recap/draw";
-import { COVER_PALETTE_ID, PALETTES, paletteById, type Palette } from "@/lib/recap/palettes";
+import { COVER_PALETTE_ID, PALETTES, type Palette } from "@/lib/recap/palettes";
 import { NUMBERS_MODES, wantsMinutes } from "@/lib/recap/numbers";
 import { parsePrefs, readPrefsRaw, savePrefs, subscribePrefs, type RecapPrefs } from "@/lib/recap/prefs";
 import { pickVinylFinish, sampleCoverRgb } from "@/lib/vinyl-color";
@@ -48,6 +51,8 @@ type Props = {
   albums: (RecapListItem & { imageUrl: string | null })[];
   /** Músicas mais ouvidas (até 10), para estimar os minutos pela duração delas. */
   minuteSample: { name: string; artist: string; playcount: number }[];
+  /** Artistas, álbuns e músicas diferentes no período (o Clássico mostra com os números ligados). */
+  counts?: RecapCounts | null;
 };
 
 /** Capas que entram na imagem (o Mosaico usa todas). */
@@ -62,7 +67,7 @@ const RECAP_COVERS = 9;
  * e compartilhar só liberam com a imagem completa.
  */
 export function RecapImage(props: Props) {
-  const { username, period, periodLabel, from, to, total, genres, artists, tracks, albums, minuteSample } = props;
+  const { username, period, periodLabel, from, to, total, genres, artists, tracks, albums, minuteSample, counts } = props;
   const { lang, t } = useI18n();
   const canvas0Ref = useRef<HTMLCanvasElement>(null);
   const canvas1Ref = useRef<HTMLCanvasElement>(null);
@@ -115,8 +120,11 @@ export function RecapImage(props: Props) {
   }, [prefs.numbers, minutesKey, minutes?.key, minuteSample, total]);
   const minutesValue = minutes?.key === minutesKey ? minutes.value : null;
 
-  const palette =
-    prefs.paletteId === COVER_PALETTE_ID ? (coverPalette ?? PALETTES[0]) : paletteById(prefs.paletteId);
+  // A Prensagem guarda a própria cor (como cada pôster do Beatback guarda a sua).
+  const isPress = prefs.layout === "prensagem";
+  const paletteId = isPress ? prefs.pressPaletteId : prefs.paletteId;
+  const choosePalette = (id: string) => choose(isPress ? { pressPaletteId: id } : { paletteId: id });
+  const palette = paletteId === COVER_PALETTE_ID ? (coverPalette ?? PALETTES[0]) : anyPaletteById(paletteId);
 
   // Cor contrastante para a opção automática.
   const leadCover = covers[0] ?? null;
@@ -207,7 +215,10 @@ export function RecapImage(props: Props) {
         title: periodLabel,
         // Datas no fuso do aparelho de quem gera a imagem.
         dateText: dateText(period, from, to, undefined, lang),
+        dateInTitle: titleShowsDates(period),
         shortTag: shortTag(period, lang),
+        pressWord: pressWord(period, lang),
+        seed: `${username}-${period}`,
         total,
         minutes: minutesValue,
         albumHeading: albumHeading(period, lang),
@@ -216,9 +227,11 @@ export function RecapImage(props: Props) {
         albums,
         covers,
         genres: genreNames,
+        counts,
       },
       {
         layout: prefs.layout,
+        pressStyle: prefs.pressStyle,
         palette,
         numbers: prefs.numbers,
         showUsername: prefs.showUsername,
@@ -229,19 +242,14 @@ export function RecapImage(props: Props) {
     );
     // A cópia "segurável" só serve no celular, e só com a imagem completa.
     if (complete) takeSnapshot(canvas);
-  }, [font, slot, covers, genreNames, complete, prefs, palette, vinylColor, username, period, periodLabel, from, to, total, minutesValue, artists, tracks, albums, takeSnapshot, lang]);
+  }, [font, slot, covers, genreNames, complete, prefs, palette, vinylColor, username, period, periodLabel, from, to, total, minutesValue, artists, tracks, albums, counts, takeSnapshot, lang]);
 
   const coverAccent = coverPalette?.accent;
   const altText = t.recap.alt(username, periodLabel, t.recap.layouts[prefs.layout]);
-  const layoutIndex = Math.max(0, RECAP_LAYOUTS.findIndex((l) => l.id === prefs.layout));
-  const layoutCol = layoutIndex % 2;
-  const layoutRow = Math.floor(layoutIndex / 2);
   const isTurntable = prefs.layout === "toca-discos";
 
   const activePaletteLabel =
-    prefs.paletteId === COVER_PALETTE_ID
-      ? t.recap.coverColor
-      : (t.recap.palettes[prefs.paletteId] ?? palette.name);
+    paletteId === COVER_PALETTE_ID ? t.recap.coverColor : (t.recap.palettes[paletteId] ?? palette.name);
 
   return (
     <section
@@ -307,28 +315,18 @@ export function RecapImage(props: Props) {
             <legend className="mb-2.5 text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">
               {t.recap.format}
             </legend>
-            <div className="relative grid grid-cols-2 rounded-2xl border border-stage-line bg-stage p-1 lg:grid-cols-4 lg:rounded-full">
-              {/* Pílula deslizante 2D no celular e tablet (2×2) */}
-              <span
-                aria-hidden
-                className="pointer-events-none absolute left-1 top-1 z-0 h-[calc(50%-0.25rem)] w-[calc(50%-0.25rem)] rounded-xl bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none lg:hidden"
-                style={{ transform: `translate(${layoutCol * 100}%, ${layoutRow * 100}%)` }}
-              />
-              {/* Pílula deslizante em linha única no computador (4×1) */}
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-y-1 left-1 z-0 hidden w-[calc(25%-0.125rem)] rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none lg:block"
-                style={{ transform: `translateX(${layoutIndex * 100}%)` }}
-              />
-              {RECAP_LAYOUTS.map((l) => (
+            {/* Celular: 2 por fileira e a Prensagem (5º) na fileira toda; computador: os 5 numa linha. */}
+            <div className="grid grid-cols-2 gap-1 rounded-2xl border border-stage-line bg-stage p-1 lg:grid-cols-5 lg:rounded-full">
+              {RECAP_LAYOUTS.map((l, i) => (
                 <button
                   key={l.id}
                   type="button"
                   aria-pressed={prefs.layout === l.id}
                   onClick={() => selectLayout(l.id)}
                   className={
-                    "relative z-10 whitespace-nowrap rounded-xl px-2.5 py-2 text-center text-sm font-bold transition-colors duration-200 ease-smooth lg:rounded-full " +
-                    (prefs.layout === l.id ? "text-stage" : "text-stage-soft hover:text-stage-ink")
+                    "min-w-0 truncate whitespace-nowrap rounded-xl px-2 py-2 text-center text-sm font-bold transition-colors duration-200 ease-smooth motion-reduce:transition-none lg:rounded-full " +
+                    (i === RECAP_LAYOUTS.length - 1 && RECAP_LAYOUTS.length % 2 === 1 ? "col-span-2 lg:col-span-1 " : "") +
+                    (prefs.layout === l.id ? "bg-stage-ink text-stage" : "text-stage-soft hover:text-stage-ink")
                   }
                 >
                   {t.recap.layouts[l.id]}
@@ -337,6 +335,30 @@ export function RecapImage(props: Props) {
             </div>
           </fieldset>
 
+          {isPress && (
+            <fieldset>
+              <legend className="mb-2.5 text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">
+                {t.recap.pressStyle}
+              </legend>
+              <div className="grid grid-cols-2 gap-1 rounded-full border border-stage-line bg-stage p-1">
+                {PRESS_STYLES.map((style) => (
+                  <button
+                    key={style}
+                    type="button"
+                    aria-pressed={prefs.pressStyle === style}
+                    onClick={() => choose({ pressStyle: style })}
+                    className={
+                      "min-w-0 truncate rounded-full px-2 py-2 text-center text-sm font-bold transition-colors duration-200 ease-smooth motion-reduce:transition-none " +
+                      (prefs.pressStyle === style ? "bg-stage-ink text-stage" : "text-stage-soft hover:text-stage-ink")
+                    }
+                  >
+                    {t.recap.pressStyles[style]}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          )}
+
           <fieldset>
             <legend className="mb-2.5 flex w-full items-center justify-between text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">
               <span>{t.recap.cardPalette}</span>
@@ -344,19 +366,19 @@ export function RecapImage(props: Props) {
             </legend>
             {/* Celular: 6 por fileira, em 2 fileiras (antes sobrava 1 bolinha sozinha na 3ª); computador: uma fileira só. */}
             <div className="grid grid-cols-6 justify-items-center lg:flex lg:flex-wrap">
-              {PALETTES.map((p) => (
+              {ALL_PALETTES.map((p) => (
                 <Swatch
                   key={p.id}
                   label={t.recap.palettes[p.id] ?? p.name}
-                  active={prefs.paletteId === p.id}
-                  onClick={() => choose({ paletteId: p.id })}
-                  background={`linear-gradient(135deg, ${p.room} 50%, ${p.accent} 50%)`}
+                  active={paletteId === p.id}
+                  onClick={() => choosePalette(p.id)}
+                  background={`linear-gradient(135deg, ${p.room} 50%, ${p.pop ?? p.accent} 50%)`}
                 />
               ))}
               <Swatch
                 label={t.recap.coverColor}
-                active={prefs.paletteId === COVER_PALETTE_ID}
-                onClick={() => choose({ paletteId: COVER_PALETTE_ID })}
+                active={paletteId === COVER_PALETTE_ID}
+                onClick={() => choosePalette(COVER_PALETTE_ID)}
                 background={
                   coverAccent
                     ? `linear-gradient(135deg, ${coverPalette?.room} 50%, ${coverAccent} 50%)`

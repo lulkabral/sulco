@@ -33,21 +33,52 @@ export function profileUrl(
   return `/api/lastfm/${route}?${new URLSearchParams({ ...params, from: String(from), to: String(to) })}`;
 }
 
-export type ProfileState<T> = { status: "loading" } | { status: "error" } | { status: "ready"; data: T };
+export type ProfileState<T> =
+  | { status: "loading" }
+  | { status: "error"; retry: () => void }
+  | { status: "ready"; data: T };
+
+/**
+ * "Tentar de novo" de uma ficha: esquece o que veio desse endereço (inclusive as partes que
+ * deram certo, para a ficha vir inteira e coerente) e avisa quem mostra esse endereço.
+ */
+const retryListeners = new Set<(url: string) => void>();
+function retryUrl(url: string) {
+  cache.delete(url);
+  partsCache.delete(url);
+  for (const listener of retryListeners) listener(url);
+}
+
+/** Número de tentativas do endereço: muda quando alguém pede "Tentar de novo". */
+function useAttempt(url: string | null): number {
+  const [attempt, setAttempt] = useState({ url, n: 0 });
+  useEffect(() => {
+    if (!url) return;
+    const listener = (u: string) => {
+      if (u === url) setAttempt((a) => ({ url, n: a.url === url ? a.n + 1 : 1 }));
+    };
+    retryListeners.add(listener);
+    return () => {
+      retryListeners.delete(listener);
+    };
+  }, [url]);
+  return attempt.url === url ? attempt.n : 0;
+}
 
 /** Busca a ficha do endereço (uma vez por visita) e devolve carregando, erro ou os dados. Sem endereço, não busca. */
 export function useProfile<T>(url: string | null): ProfileState<T> {
-  const [state, setState] = useState<{ url: string; data: T | null } | null>(null);
+  const attempt = useAttempt(url);
+  const [state, setState] = useState<{ url: string; attempt: number; data: T | null } | null>(null);
   useEffect(() => {
     if (!url) return;
     let alive = true;
-    fetchOnce<T>(url).then((data) => alive && setState({ url, data }));
+    fetchOnce<T>(url).then((data) => alive && setState({ url, attempt, data }));
     return () => {
       alive = false;
     };
-  }, [url]);
-  if (!url || state?.url !== url) return { status: "loading" };
-  return state.data ? { status: "ready", data: state.data } : { status: "error" };
+  }, [url, attempt]);
+  if (!url || state?.url !== url || state.attempt !== attempt) return { status: "loading" };
+  return state.data ? { status: "ready", data: state.data } : { status: "error", retry: () => retryUrl(url) };
 }
 
 /**
@@ -66,9 +97,10 @@ function fetchPartsOnce(url: string, names: readonly string[]): Map<string, Prom
   );
   partsCache.set(url, promises);
   const got = new Set<string>();
+  const nulls = new Set<string>();
   (async () => {
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { cache: "no-store" });
       if (!res.ok || !res.body) return;
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -80,6 +112,7 @@ function fetchPartsOnce(url: string, names: readonly string[]): Map<string, Prom
         buffer = rest;
         for (const { part, data } of parts) {
           got.add(part);
+          if (data === null) nulls.add(part);
           resolvers.get(part)?.(data);
         }
         if (done) break;
@@ -88,7 +121,10 @@ function fetchPartsOnce(url: string, names: readonly string[]): Map<string, Prom
       // Rede caiu: as partes que faltam resolvem com null logo abaixo.
     } finally {
       for (const [name, resolve] of resolvers) if (!got.has(name)) resolve(null);
-      if (!got.has(names[0])) partsCache.delete(url);
+      // Qualquer parte que faltou (ou veio null, falha no servidor) não fica guardada: a próxima
+      // abertura busca de novo. Quem está na tela vê o erro com "Tentar de novo".
+      const failed = names.some((name) => !got.has(name) || nulls.has(name));
+      if (failed && partsCache.get(url) === promises) partsCache.delete(url);
     }
   })();
   return promises;
@@ -96,19 +132,20 @@ function fetchPartsOnce(url: string, names: readonly string[]): Map<string, Prom
 
 /** Estado de uma parte da ficha (carregando, erro ou os dados). Sem endereço, não busca. */
 export function useProfilePart<T>(url: string | null, names: readonly string[], part: string): ProfileState<T> {
-  const [state, setState] = useState<{ url: string; data: T | null } | null>(null);
+  const attempt = useAttempt(url);
+  const [state, setState] = useState<{ url: string; attempt: number; data: T | null } | null>(null);
   useEffect(() => {
     if (!url) return;
     let alive = true;
     fetchPartsOnce(url, names)
       .get(part)
-      ?.then((data) => alive && setState({ url, data: (data as T | null) ?? null }));
+      ?.then((data) => alive && setState({ url, attempt, data: (data as T | null) ?? null }));
     return () => {
       alive = false;
     };
     // `names` é uma lista fixa de quem chama.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, part]);
-  if (!url || state?.url !== url) return { status: "loading" };
-  return state.data ? { status: "ready", data: state.data } : { status: "error" };
+  }, [url, part, attempt]);
+  if (!url || state?.url !== url || state.attempt !== attempt) return { status: "loading" };
+  return state.data ? { status: "ready", data: state.data } : { status: "error", retry: () => retryUrl(url) };
 }

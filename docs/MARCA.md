@@ -5,7 +5,7 @@ Nome sempre em minúsculas: "sulco". Tagline: "seu mês em música".
 
 ## Cores (tokens)
 
-Identidade **"Loja de discos viva"** (desde 19/11/2026): o site funciona nos **modos claro (Papel) e escuro (Sala escura)**, seguindo automaticamente o tema do aparelho (`prefers-color-scheme`) com botão no topo para trocar (escolha guardada só no `localStorage`, chave `sulco:theme`, sem cookie).
+Identidade **"Loja de discos viva"** (desde 19/11/2026): o site funciona nos **modos claro (Papel) e escuro (Sala escura)**. Desde 16/12/2026 o **claro é o padrão**, mesmo com o aparelho no escuro (escolha do dono: estética mais bonita); o botão no topo troca para o escuro (escolha guardada só no `localStorage`, chave `sulco:theme`, sem cookie). A barra do navegador no celular acompanha o tema escolhido.
 
 Os tokens viram classes do Tailwind (`bg-room`, `bg-card`, `bg-terra`, `bg-stage`, `text-soft`...), definidos em `src/app/globals.css` (`@theme`). Nada de cor solta em componente: se faltar uma, crie o token lá.
 

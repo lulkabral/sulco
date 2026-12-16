@@ -77,3 +77,23 @@ export function Ranked({ rows, meter = false }: { rows: [string, number][]; mete
     </ol>
   );
 }
+
+/**
+ * Uma parte da ficha que não veio (o Last.fm falhou): diz isso e oferece "Tentar de novo",
+ * em vez de mostrar números vazios como se fossem de verdade.
+ */
+export function PartError({ onRetry, className = "mt-2" }: { onRetry: () => void; className?: string }) {
+  const { t } = useI18n();
+  return (
+    <div role="status" className={`${className} flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-card-2 p-3`}>
+      <p className="text-[15px] text-soft">{t.overview.sheet.favoritesError}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="min-h-9 shrink-0 rounded-full border border-line px-3.5 text-[13px] font-semibold text-ink transition-colors duration-200 ease-smooth hover:border-ink-faint"
+      >
+        {t.errors.retry}
+      </button>
+    </div>
+  );
+}

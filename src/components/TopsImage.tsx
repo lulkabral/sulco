@@ -5,6 +5,9 @@ import { useReportCoverPalette } from "@/components/AccentScope";
 import { ExportButtons } from "@/components/ExportButtons";
 import { SaveHint } from "@/components/RecapImage";
 import { Swatch } from "@/components/Swatch";
+import { VinylColorPicker } from "@/components/VinylColorPicker";
+import { resolveVinylColor } from "@/lib/vinyl-choice";
+import { pickVinylFinish, sampleCoverRgb } from "@/lib/vinyl-color";
 import { VinylLoader } from "@/components/VinylLoader";
 import { useI18n } from "@/i18n/client";
 import { artistPictures } from "@/lib/artist-image";
@@ -15,7 +18,8 @@ import { coverUrl } from "@/lib/grid/layout";
 import type { TopAlbum, TopArtist, TopTrack } from "@/lib/lastfm/types";
 import { albumCover, findCover, trackInfo } from "@/lib/lookups";
 import { paletteFromCover } from "@/lib/recap/cover-color";
-import { COVER_PALETTE_ID, PALETTES, paletteById, type Palette } from "@/lib/recap/palettes";
+import { COVER_PALETTE_ID, PALETTES, type Palette } from "@/lib/recap/palettes";
+import { ALL_PALETTES, anyPaletteById } from "@/lib/recap/press-palettes";
 import { type TopsCardGenre, type TopsCardItem } from "@/lib/tops-card/draw";
 import { drawTopsPoster } from "@/lib/tops-card/stories";
 import { albumSharePercent } from "@/lib/tops-card/insights";
@@ -157,13 +161,14 @@ export function TopsImage({
       }));
     }
     if (kind === "tracks") {
-      return tracks.slice(0, 1).map((tr) => ({
+      // O rolo de filme mostra a capa de todas as músicas do top.
+      return tracks.slice(0, targetCount).map((tr, i) => ({
         cacheKey: `track:${tr.artist}\u0000${tr.name}`,
-        isHero: true,
+        isHero: i === 0,
         fetchUrl: () =>
           tr.imageUrl
             ? Promise.resolve(tr.imageUrl)
-            : trackInfo(tr.artist, tr.name, "high").then((info) => info.imageUrl),
+            : trackInfo(tr.artist, tr.name, i === 0 ? "high" : "low").then((info) => info.imageUrl),
       }));
     }
     if (!genreList) return [];
@@ -259,6 +264,11 @@ export function TopsImage({
   }, [kind, artists, albums, tracks, genreList]);
 
   const leadImage = leadKey ? (loadedImgs[leadKey] ?? null) : null;
+  const vinylColor = useMemo(() => {
+    if (kind !== "albums") return null;
+    const rgb = leadImage && prefs.vinylChoice === "auto" ? sampleCoverRgb(leadImage) : null;
+    return resolveVinylColor(prefs.vinylChoice, rgb ? pickVinylFinish(rgb, leadKey ?? "").base : null);
+  }, [kind, leadImage, leadKey, prefs.vinylChoice]);
   const coverPalette: Palette | null = useMemo(
     () => (leadImage ? paletteFromCover(leadImage) : null),
     [leadImage],
@@ -266,7 +276,7 @@ export function TopsImage({
   useEffect(() => reportCoverPalette(coverPalette), [coverPalette, reportCoverPalette]);
 
   const palette =
-    prefs.paletteId === COVER_PALETTE_ID ? (coverPalette ?? PALETTES[0]) : paletteById(prefs.paletteId);
+    prefs.paletteId === COVER_PALETTE_ID ? (coverPalette ?? PALETTES[0]) : anyPaletteById(prefs.paletteId);
 
   const cardItems: TopsCardItem[] = useMemo(() => {
     if (kind === "artists") {
@@ -347,6 +357,7 @@ export function TopsImage({
         palette,
         showNumbers: prefs.showNumbers,
         showUsername: prefs.showUsername,
+        vinylColor,
         background: prefs.background,
         seed: `${username}-${period}`,
         font,
@@ -365,6 +376,7 @@ export function TopsImage({
     albumArtistSharePct,
     total,
     topDurationSec,
+    vinylColor,
     kind,
     prefs,
     palette,
@@ -397,6 +409,39 @@ export function TopsImage({
       <h2 id="tops-titulo" className="sr-only">
         {t.tops.heading}
       </h2>
+
+          {/* Categoria: Artistas | Músicas | Álbuns | Gêneros */}
+          <fieldset className="mx-auto mb-5 w-full max-w-[42rem]">
+            <legend className="sr-only">
+              {t.tops.category}
+            </legend>
+            <div className="relative grid grid-cols-2 rounded-2xl border border-stage-line bg-stage p-1 sm:grid-cols-4 sm:rounded-full">
+              <span
+                aria-hidden
+                className="pointer-events-none absolute left-1 top-1 z-0 h-[calc(50%-0.25rem)] w-[calc(50%-0.25rem)] rounded-xl bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none sm:hidden"
+                style={{ transform: `translate(${kindCol * 100}%, ${kindRow * 100}%)` }}
+              />
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-y-1 left-1 z-0 hidden w-[calc((100%-0.5rem)/4)] rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none sm:block"
+                style={{ transform: `translateX(${kindIndex * 100}%)` }}
+              />
+              {TOPS_CARD_KINDS.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={kind === k}
+                  onClick={() => choose({ kind: k })}
+                  className={
+                    "relative z-10 cursor-pointer whitespace-nowrap rounded-xl px-2.5 py-3 text-center text-sm font-bold transition-colors duration-200 ease-smooth sm:rounded-full " +
+                    (kind === k ? "text-stage" : "text-stage-soft hover:text-stage-ink")
+                  }
+                >
+                  {t.tops.kinds[k]}
+                </button>
+              ))}
+            </div>
+          </fieldset>
 
       <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 lg:mx-auto lg:max-w-[70rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:gap-10">
         {/* Prévia */}
@@ -457,39 +502,6 @@ export function TopsImage({
             {periodLabel}
           </p>
 
-          {/* Categoria: Artistas | Músicas | Álbuns | Gêneros */}
-          <fieldset>
-            <legend className="mb-2.5 text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">
-              {t.tops.category}
-            </legend>
-            <div className="relative grid grid-cols-2 rounded-2xl border border-stage-line bg-stage p-1 lg:grid-cols-4 lg:rounded-full">
-              <span
-                aria-hidden
-                className="pointer-events-none absolute left-1 top-1 z-0 h-[calc(50%-0.25rem)] w-[calc(50%-0.25rem)] rounded-xl bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none lg:hidden"
-                style={{ transform: `translate(${kindCol * 100}%, ${kindRow * 100}%)` }}
-              />
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-y-1 left-1 z-0 hidden w-[calc((100%-0.5rem)/4)] rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none lg:block"
-                style={{ transform: `translateX(${kindIndex * 100}%)` }}
-              />
-              {TOPS_CARD_KINDS.map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={kind === k}
-                  onClick={() => choose({ kind: k })}
-                  className={
-                    "relative z-10 cursor-pointer whitespace-nowrap rounded-xl px-2.5 py-2 text-center text-sm font-bold transition-colors duration-200 ease-smooth lg:rounded-full " +
-                    (kind === k ? "text-stage" : "text-stage-soft hover:text-stage-ink")
-                  }
-                >
-                  {t.tops.kinds[k]}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-
           {/* Formato: Stories | Quadrado */}
           <fieldset>
             <legend className="mb-2.5 text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">
@@ -518,16 +530,11 @@ export function TopsImage({
             </div>
           </fieldset>
 
-          {/* Quantidade: Top 5 | Top 10 (Gêneros mostra Top 5) */}
-          <fieldset>
-            <legend className="mb-2.5 text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">
-              {t.tops.size}
-            </legend>
-            {isGenres ? (
-              <p className="rounded-xl border border-stage-line bg-stage/60 px-3.5 py-2.5 text-xs text-stage-soft">
-                {t.tops.genresTop5Note}
-              </p>
-            ) : (
+          {!isGenres && (
+            <fieldset>
+              <legend className="mb-2.5 text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">
+                {t.tops.size}
+              </legend>
               <div className="relative grid grid-cols-2 rounded-full border border-stage-line bg-stage p-1">
                 <span
                   aria-hidden
@@ -549,8 +556,8 @@ export function TopsImage({
                   </button>
                 ))}
               </div>
-            )}
-          </fieldset>
+            </fieldset>
+          )}
 
           {/* Paletas */}
           <fieldset>
@@ -558,15 +565,14 @@ export function TopsImage({
               <span>{t.recap.cardPalette}</span>
               <span className="text-stage-ink">{activePaletteLabel}</span>
             </legend>
-            {/* Celular: 6 por fileira, em 2 fileiras (antes sobrava 1 bolinha sozinha na 3ª); computador: uma fileira só. */}
-            <div className="grid grid-cols-6 justify-items-center lg:flex lg:flex-wrap">
-              {PALETTES.map((pal) => (
+            <div className="grid grid-cols-5 justify-items-center lg:grid-cols-10">
+              {ALL_PALETTES.map((pal) => (
                 <Swatch
                   key={pal.id}
                   label={t.recap.palettes[pal.id] ?? pal.name}
                   active={prefs.paletteId === pal.id}
                   onClick={() => choose({ paletteId: pal.id })}
-                  background={`linear-gradient(135deg, ${pal.room} 50%, ${pal.accent} 50%)`}
+                  background={`linear-gradient(135deg, ${pal.room} 50%, ${pal.pop ?? pal.accent} 50%)`}
                 />
               ))}
               <Swatch
@@ -582,77 +588,88 @@ export function TopsImage({
             </div>
           </fieldset>
 
-          {/* Fundo: Liso | Aura (a Aura só existe no Preto, Papel, Esmeralda e Céu) */}
-          {auraAllowed(prefs.paletteId) && (
-            <fieldset>
-              <legend className="mb-2.5 text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">
-                {t.tops.background}
-              </legend>
-              <div className="relative grid grid-cols-2 rounded-full border border-stage-line bg-stage p-1">
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute inset-y-1 left-1 z-0 w-[calc((100%-0.5rem)/2)] rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none"
-                  style={{ transform: `translateX(${Math.max(0, TOPS_BACKGROUNDS.indexOf(prefs.background)) * 100}%)` }}
+          <details className="border-t border-stage-line">
+            <summary className="cursor-pointer pt-4 text-sm font-bold">{t.tops.customize}</summary>
+            <div className="mt-4 flex flex-col gap-4">
+              {kind === "albums" && (
+                <VinylColorPicker
+                  value={prefs.vinylChoice}
+                  color={vinylColor}
+                  onChange={(vinylChoice) => choose({ vinylChoice })}
                 />
-                {TOPS_BACKGROUNDS.map((bgId) => (
-                  <button
-                    key={bgId}
-                    type="button"
-                    aria-pressed={prefs.background === bgId}
-                    onClick={() => choose({ background: bgId })}
-                    className={
-                      "relative z-10 cursor-pointer rounded-full px-3 py-2 text-center text-sm font-bold transition-colors duration-200 ease-smooth " +
-                      (prefs.background === bgId ? "text-stage" : "text-stage-soft hover:text-stage-ink")
-                    }
-                  >
-                    {t.tops.backgrounds[bgId]}
-                  </button>
-                ))}
+              )}
+              {/* Fundo: Liso | Aura (a Aura só existe no Preto, Papel, Esmeralda e Céu) */}
+              {auraAllowed(prefs.paletteId) && (
+                <fieldset>
+                  <legend className="mb-2.5 text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">
+                    {t.tops.background}
+                  </legend>
+                  <div className="relative grid grid-cols-2 rounded-full border border-stage-line bg-stage p-1">
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-y-1 left-1 z-0 w-[calc((100%-0.5rem)/2)] rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none"
+                      style={{ transform: `translateX(${Math.max(0, TOPS_BACKGROUNDS.indexOf(prefs.background)) * 100}%)` }}
+                    />
+                    {TOPS_BACKGROUNDS.map((bgId) => (
+                      <button
+                        key={bgId}
+                        type="button"
+                        aria-pressed={prefs.background === bgId}
+                        onClick={() => choose({ background: bgId })}
+                        className={
+                          "relative z-10 cursor-pointer rounded-full px-3 py-2 text-center text-sm font-bold transition-colors duration-200 ease-smooth " +
+                          (prefs.background === bgId ? "text-stage" : "text-stage-soft hover:text-stage-ink")
+                        }
+                      >
+                        {t.tops.backgrounds[bgId]}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+
+              {/* Switches */}
+              <div className="flex flex-col gap-3">
+                {!isGenres && (
+                  <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-stage-line py-3">
+                    <span>
+                      <span className="block text-sm font-bold text-stage-ink">{t.tops.showNumbers}</span>
+                      <span className="block text-xs text-stage-soft">{t.tops.showNumbersHint}</span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={prefs.showNumbers}
+                      onChange={(e) => choose({ showNumbers: e.target.checked })}
+                      className="peer sr-only"
+                    />
+                    <span
+                      aria-hidden
+                      className="relative h-6 w-11 shrink-0 rounded-full bg-stage-line ring-1 ring-stage-line transition-colors duration-200 ease-smooth peer-checked:bg-stage-ink peer-checked:ring-stage-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stage-ink after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-stage-ink after:transition-[transform,background-color] after:duration-200 after:ease-smooth peer-checked:after:translate-x-5 peer-checked:after:bg-stage"
+                    />
+                  </label>
+                )}
+
+                <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-stage-line py-3">
+                  <span>
+                    <span className="block text-sm font-bold text-stage-ink">{t.tops.showUsername}</span>
+                    <span className="block text-xs text-stage-soft">{t.tops.showUsernameHint}</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={prefs.showUsername}
+                    onChange={(e) => choose({ showUsername: e.target.checked })}
+                    className="peer sr-only"
+                  />
+                  <span
+                    aria-hidden
+                    className="relative h-6 w-11 shrink-0 rounded-full bg-stage-line ring-1 ring-stage-line transition-colors duration-200 ease-smooth peer-checked:bg-stage-ink peer-checked:ring-stage-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stage-ink after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-stage-ink after:transition-[transform,background-color] after:duration-200 after:ease-smooth peer-checked:after:translate-x-5 peer-checked:after:bg-stage"
+                  />
+                </label>
               </div>
-            </fieldset>
-          )}
-
-          {/* Switches */}
-          <div className="flex flex-col gap-3">
-            {!isGenres && (
-              <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-stage-line py-3">
-                <span>
-                  <span className="block text-sm font-bold text-stage-ink">{t.tops.showNumbers}</span>
-                  <span className="block text-xs text-stage-soft">{t.tops.showNumbersHint}</span>
-                </span>
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={prefs.showNumbers}
-                  onChange={(e) => choose({ showNumbers: e.target.checked })}
-                  className="peer sr-only"
-                />
-                <span
-                  aria-hidden
-                  className="relative h-6 w-11 shrink-0 rounded-full bg-stage-line ring-1 ring-stage-line transition-colors duration-200 ease-smooth peer-checked:bg-stage-ink peer-checked:ring-stage-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stage-ink after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-stage-ink after:transition-[transform,background-color] after:duration-200 after:ease-smooth peer-checked:after:translate-x-5 peer-checked:after:bg-stage"
-                />
-              </label>
-            )}
-
-            <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-stage-line py-3">
-              <span>
-                <span className="block text-sm font-bold text-stage-ink">{t.tops.showUsername}</span>
-                <span className="block text-xs text-stage-soft">{t.tops.showUsernameHint}</span>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                checked={prefs.showUsername}
-                onChange={(e) => choose({ showUsername: e.target.checked })}
-                className="peer sr-only"
-              />
-              <span
-                aria-hidden
-                className="relative h-6 w-11 shrink-0 rounded-full bg-stage-line ring-1 ring-stage-line transition-colors duration-200 ease-smooth peer-checked:bg-stage-ink peer-checked:ring-stage-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stage-ink after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-stage-ink after:transition-[transform,background-color] after:duration-200 after:ease-smooth peer-checked:after:translate-x-5 peer-checked:after:bg-stage"
-              />
-            </label>
-          </div>
-
+            </div>
+          </details>
         </div>
       </div>
     </section>

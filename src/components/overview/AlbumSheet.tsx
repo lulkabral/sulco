@@ -8,7 +8,7 @@ import type { AlbumProfile, AlbumTracks, ProfileStandings, StandingPeriod } from
 import { AllTime, PeriodChips, PeriodFallback, Skeleton, TimelinePart } from "./ArtistSheet";
 import { OvImage, type OvItem } from "./parts";
 import { profileUrl, useProfile, useProfilePart } from "./profile-data";
-import { Body, H4, Head, Kind, Title } from "./sheet-parts";
+import { Body, H4, Head, Kind, PartError, Title } from "./sheet-parts";
 
 type Props = {
   username: string;
@@ -113,16 +113,18 @@ export function AlbumSheet({
           <Skeleton label={s.historyLoading} />
         ) : data ? (
           <AllTime stats={data} oneIn={s.oneInAlbum} extra={extra || null} />
+        ) : profile.status === "error" ? (
+          <PartError onRetry={profile.retry} className="mt-4" />
         ) : null}
 
-        {(allTime.status === "loading" ? profile.status !== "error" : allTracks.length > 0) && (
+        {profile.status !== "error" && (allTime.status !== "ready" || allTracks.length > 0) && (
           <>
             <H4 className="mt-5">{s.tracklist}</H4>
             <PeriodChips value={period} onChange={setPeriod} label={s.tracklistPeriod} />
 
             {tracksLoading || !tracks ? (
               shown.status === "error" ? (
-                <p className="mt-2 rounded-2xl bg-card-2 p-3 text-[15px] text-soft">{s.favoritesError}</p>
+                <PartError onRetry={shown.retry} />
               ) : (
                 <div aria-busy className="mt-2 grid gap-2">
                   <span className="sr-only">{s.historyLoading}</span>
@@ -201,7 +203,7 @@ export function AlbumSheet({
         {data && <TimelinePart part={standings} current={current} />}
 
         <H4 className="mt-5">{s.thisPeriod}</H4>
-        {periodBlock ?? <PeriodFallback part={standings} current={current} />}
+        {periodBlock ?? (data || profile.status === "loading" ? <PeriodFallback part={standings} current={current} /> : null)}
       </Body>
     </>
   );

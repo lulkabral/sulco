@@ -544,6 +544,51 @@ const ALBUM_TRACK_PAGES = 20;
 
 type PeriodList<T> = { period: StandingPeriod; items: T[]; complete: boolean };
 
+/** Só o que as fichas usam de cada item (sem o link do Last.fm): bem menos memória no cache. */
+function slimItem(item: TopItem): TopItem {
+  const base = { rank: item.rank, name: item.name, playcount: item.playcount, url: "" };
+  if (!("artist" in item)) return base;
+  const image = "imageUrl" in item && item.imageUrl ? { imageUrl: item.imageUrl } : {};
+  return { ...base, artist: item.artist, ...image } as TopItem;
+}
+
+type SlimList = { ok: true; total: number; items: TopItem[] } | { ok: false; code: ErrorCode };
+
+/**
+ * Uma página do top da pessoa já reduzida, guardada assim no cache do servidor. A resposta crua
+ * de uma página de 1.000 tem ~800 KB (links e 4 tamanhos de imagem por item); reduzida, uns
+ * 100 KB. O cache em memória tem 50 MB por servidor: guardando cru, poucas fichas de quem ouve
+ * muito empurravam para fora o cache de todo mundo (e o site voltava a pedir ao Last.fm).
+ */
+async function fetchTopPageSlim(type: TopType, params: Record<string, string>, cache: CacheProfile): Promise<SlimList> {
+  "use cache";
+
+  const result = await fetchLastfmWithRetry(TOP_METHODS[type], params);
+  applyCacheLife(result, cache);
+  if (!result.ok) return { ok: false, code: result.code };
+  const top = normalizeTop(type, result.body);
+  return { ok: true, total: top.total, items: top.items.map(slimItem) };
+}
+
+/** O gráfico do mês anterior inteiro, reduzido do mesmo jeito (pode ter milhares de músicas). */
+async function fetchChartSlim(type: TopType, params: Record<string, string>, cache: CacheProfile): Promise<SlimList> {
+  "use cache";
+
+  const result = await fetchLastfmWithRetry(CHART_METHODS[type], params);
+  applyCacheLife(result, cache);
+  if (!result.ok) return { ok: false, code: result.code };
+  return {
+    ok: true,
+    total: countChartItems(type, result.body),
+    items: normalizeChart(type, result.body, Number.MAX_SAFE_INTEGER).map(slimItem),
+  };
+}
+
+function slimOrThrow(list: SlimList): { total: number; items: TopItem[] } {
+  if (!list.ok) throw new LastfmError(list.code);
+  return list;
+}
+
 /**
  * Página curta lida antes das de 1.000 quando a ficha só procura um item (a posição do artista,
  * da música ou do álbum): 200 itens vêm em ~0,5 s e ~160 KB, contra ~2,5 s e ~800 KB de uma
@@ -577,24 +622,31 @@ async function userPeriodList<T extends TopItem>(
   try {
     if (period === "lastMonth") {
       if (!lastMonth) return null;
-      const chart = await gate(() => getChart(username, type, lastMonth.from, lastMonth.to, Number.MAX_SAFE_INTEGER));
-      return { period, items: chart.items as T[], complete: chart.items.length >= chart.totalItems };
+      const closed = isClosedRange(lastMonth.to, Date.now() / 1000);
+      const chart = slimOrThrow(
+        await gate(() =>
+          fetchChartSlim(type, { user: username, from: String(lastMonth.from), to: String(lastMonth.to) }, closed ? "day" : "short"),
+        ),
+      );
+      return { period, items: chart.items as T[], complete: chart.items.length >= chart.total };
     }
-    const page = (n: number, limit = PROFILE_TOP_LIMIT) =>
-      gate(() =>
-        callLastfm(
-          TOP_METHODS[type],
-          { user: username, period, limit: String(limit), page: String(n) },
-          period === "overall" ? "hour" : "short",
+    const page = async (n: number, limit = PROFILE_TOP_LIMIT) =>
+      slimOrThrow(
+        await gate(() =>
+          fetchTopPageSlim(
+            type,
+            { user: username, period, limit: String(limit), page: String(n) },
+            period === "overall" ? "hour" : "short",
+          ),
         ),
       );
     if (probe && enough) {
-      const short = normalizeTop(type, await page(1, PROFILE_PROBE_LIMIT));
+      const short = await page(1, PROFILE_PROBE_LIMIT);
       const items = short.items as T[];
       const complete = items.length >= short.total;
       if (complete || enough(items)) return { period, items, complete };
     }
-    const first = normalizeTop(type, await page(1));
+    const first = await page(1);
     const total = first.total;
     if (enough?.(first.items as T[])) {
       return { period, items: first.items as T[], complete: first.items.length >= total };
@@ -605,13 +657,22 @@ async function userPeriodList<T extends TopItem>(
     const step = enough ? PROFILE_CONCURRENCY : Math.max(pages - 1, 1);
     for (let start = 2; start <= pages; start += step) {
       const batch = Array.from({ length: Math.min(step, pages - start + 1) }, (_, i) => page(start + i));
-      for (const raw of await Promise.all(batch)) items.push(...(normalizeTop(type, raw).items as T[]));
+      for (const got of await Promise.all(batch)) items.push(...(got.items as T[]));
       if (enough?.(items)) break;
     }
     return { period, items, complete: items.length >= total };
   } catch {
     return null;
   }
+}
+
+/**
+ * A lista ou um erro: numa ficha, lista que não veio não pode virar "nenhuma" (a pessoa veria
+ * números errados). A parte da ficha sai como erro, com "Tentar de novo" na tela.
+ */
+function required<T>(list: T | null): T {
+  if (list === null) throw new LastfmError("LASTFM_DOWN");
+  return list;
 }
 
 /** Plays e posição em cada linha da tabela, a partir das listas dos 5 períodos. */
@@ -621,7 +682,7 @@ function standingsFrom<T extends TopItem>(
   userPlays: number | null,
 ): ArtistStanding[] {
   const standings = lists
-    .filter((l): l is PeriodList<T> => l !== null)
+    .map(required)
     .map((l) => ({ period: l.period, ...standingOf(l.items, l.complete, isThis) }));
   // "Sempre" fora das páginas lidas: os plays vêm da ficha do Last.fm (a posição fica sem saber).
   const overall = standings.find((x) => x.period === "overall");
@@ -643,7 +704,8 @@ const periodLists = <T extends TopItem>(
   enough: (items: T[], period: StandingPeriod) => boolean = (items) => items.some(isThis),
 ) =>
   Promise.all(
-    STANDING_PERIODS.map((period) =>
+    // Sem o mês anterior (from/to) a linha dele fica de fora, em vez de virar erro.
+    STANDING_PERIODS.filter((period) => period !== "lastMonth" || lastMonth !== null).map((period) =>
       userPeriodList<T>(gate, username, type, period, lastMonth, { probe: true, enough: (items) => enough(items, period) }),
     ),
   );
@@ -706,7 +768,7 @@ export async function getArtistProfile(
   const standings = periodLists<TopArtist>(gate, username, "artists", lastMonth, isThis).then(
     (lists): ProfileStandings => ({ standings: standingsFrom(lists, isThis, info.userPlays) }),
   );
-  // userPeriodList nunca rejeita (falha vira null), então esta promessa também não.
+  // Lista que falhar faz a parte falhar (vira null na rota e erro na tela).
   const favorites = Promise.all([
     userPeriodList<TopTrack>(gate, username, "tracks", "overall", null, {
       enough: enoughOfArtist(names, PROFILE_TRACKS, info.userPlays),
@@ -716,8 +778,8 @@ export async function getArtistProfile(
     }),
   ]).then(([tracks, albums]): ArtistFavorites => ({
     period: "overall",
-    tracks: itemsOfArtist(tracks?.items ?? [], names, PROFILE_TRACKS).map((t) => ({ name: t.name, plays: t.playcount })),
-    albums: itemsOfArtist(albums?.items ?? [], names, PROFILE_ALBUMS).map((a) => ({
+    tracks: itemsOfArtist(required(tracks).items, names, PROFILE_TRACKS).map((t) => ({ name: t.name, plays: t.playcount })),
+    albums: itemsOfArtist(required(albums).items, names, PROFILE_ALBUMS).map((a) => ({
       name: a.name,
       plays: a.playcount,
       imageUrl: a.imageUrl ?? null,
@@ -757,9 +819,10 @@ export async function getTrackProfile(
     items.some(isThis) &&
     (period !== "overall" || itemsOfArtist(items, artists, PROFILE_TRACKS + 1).length > PROFILE_MORE_TRACKS),
   ).then((lists): TrackStandings => {
+    const standings = standingsFrom(lists, isThis, info.userPlays);
     const overall = lists.find((l) => l?.period === "overall");
     return {
-      standings: standingsFrom(lists, isThis, info.userPlays),
+      standings,
       moreByArtist: itemsOfArtist(overall?.items ?? [], artists, PROFILE_TRACKS + 1)
         .filter((t) => !isThis(t))
         .slice(0, PROFILE_MORE_TRACKS)
@@ -787,8 +850,8 @@ export async function getArtistFavorites(
   ]);
   return {
     period,
-    tracks: itemsOfArtist(tracks?.items ?? [], [artist], PROFILE_TRACKS).map((t) => ({ name: t.name, plays: t.playcount })),
-    albums: itemsOfArtist(albums?.items ?? [], [artist], PROFILE_ALBUMS).map((a) => ({
+    tracks: itemsOfArtist(required(tracks).items, [artist], PROFILE_TRACKS).map((t) => ({ name: t.name, plays: t.playcount })),
+    albums: itemsOfArtist(required(albums).items, [artist], PROFILE_ALBUMS).map((a) => ({
       name: a.name,
       plays: a.playcount,
       imageUrl: a.imageUrl ?? null,
@@ -874,8 +937,9 @@ async function albumTrackPlaysIn(
     const list = await userPeriodList<TopTrack>(gate, username, "tracks", period, lastMonth, {
       enough: (items) => all(albumTrackPlays(albumTracks, items, artists, false)),
     });
-    const plays = albumTrackPlays(albumTracks, list?.items ?? [], artists, list?.complete ?? false);
-    return { plays, done: list !== null && (list.complete || all(plays)) };
+    const got = required(list);
+    const plays = albumTrackPlays(albumTracks, got.items, artists, got.complete);
+    return { plays, done: got.complete || all(plays) };
   }
   if (userPlays === 0) return { plays: albumTracks.map(() => 0), done: true };
 
@@ -887,9 +951,9 @@ async function albumTrackPlaysIn(
   });
   const enough = (items: TopTrack[]) => done(albumTrackPlays(albumTracks, items, artists, false));
 
-  const first = await userPeriodList<TopTrack>(gate, username, "tracks", "overall", null, { maxPages: 1, enough });
-  const plays = albumTrackPlays(albumTracks, first?.items ?? [], artists, first?.complete ?? false);
-  if (done(plays) || !first || first.complete) return { ...finish(plays), done: true };
+  const first = required(await userPeriodList<TopTrack>(gate, username, "tracks", "overall", null, { maxPages: 1, enough }));
+  const plays = albumTrackPlays(albumTracks, first.items, artists, first.complete);
+  if (done(plays) || first.complete) return { ...finish(plays), done: true };
 
   const missing = plays
     .map((p, i) => (p === null ? i : -1))
@@ -912,11 +976,12 @@ async function albumTrackPlaysIn(
   const quick = withLooked(plays);
   if (closes(quick) || userPlays === null || !deep) return finish(quick);
 
-  const deeper = await userPeriodList<TopTrack>(gate, username, "tracks", "overall", null, {
-    maxPages: ALBUM_TRACK_PAGES,
-    enough,
-  });
-  if (!deeper) return finish(quick);
+  const deeper = required(
+    await userPeriodList<TopTrack>(gate, username, "tracks", "overall", null, {
+      maxPages: ALBUM_TRACK_PAGES,
+      enough,
+    }),
+  );
   return { ...finish(withLooked(albumTrackPlays(albumTracks, deeper.items, artists, deeper.complete))), done: true };
 }
 
@@ -939,8 +1004,8 @@ export async function getAlbumProfile(
   const standings = periodLists<TopAlbum>(gate, username, "albums", lastMonth, isThisAlbum).then(
     (lists): ProfileStandings => ({ standings: standingsFrom(lists, isThisAlbum, info.userPlays) }),
   );
+  // Falha aqui faz a parte "tracks" falhar (erro com "Tentar de novo"), nunca faixas com 0.
   const tracks = albumTracksWithPlays(gate, username, artists, who, name, info.tracks, "overall", null, info.userPlays)
-    .catch((): TracksWithPlays => ({ tracks: info.tracks, plays: info.tracks.map(() => null) }))
     .then(
       (r): AlbumTracks => ({ period: "overall", tracks: r.tracks.map((t, i) => ({ ...t, plays: r.plays[i] })) }),
     );

@@ -18,6 +18,8 @@ export type Palette = {
   accent: string;
   /** Texto sobre o destaque. */
   accentInk: string;
+  /** Cor viva extra (só as cores do Beatback, na Prensagem): o ponto do período e o adesivo. */
+  pop?: string;
 };
 
 export const PALETTES: readonly Palette[] = [

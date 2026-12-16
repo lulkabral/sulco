@@ -360,8 +360,11 @@ export const en: Dict = {
     format: "Layout",
     color: "Color",
     coverColor: "Cover color",
-    layouts: { "toca-discos": "Turntable", mosaico: "Mosaic", lineup: "Lineup", classico: "Classic" },
-    palettes: { preto: "Black", "meia-noite": "Midnight", vinho: "Wine", papel: "Paper", lilas: "Lilac", esmeralda: "Emerald", tomate: "Tomato", menta: "Mint", ceu: "Sky", solar: "Sun" },
+    layouts: { "toca-discos": "Turntable", mosaico: "Mosaic", lineup: "Lineup", classico: "Classic", prensagem: "Pressing" },
+    /** Os dois pôsteres da Prensagem, como na contracapa do Beatback. */
+    pressStyle: "Poster",
+    pressStyles: { press: "Pressing", seal: "Label" },
+    palettes: { preto: "Black", "meia-noite": "Midnight", vinho: "Wine", papel: "Paper", lilas: "Lilac", esmeralda: "Emerald", tomate: "Tomato", menta: "Mint", ceu: "Sky", solar: "Sun", "bb-rosa": "Pink", "bb-cobalto": "Cobalt", "bb-ambar": "Amber", "bb-tomate": "Bright tomato", "bb-turquesa": "Turquoise", "bb-lilas": "Bright lilac", "bb-creme": "Cream", "bb-noite": "Night" },
     coloredVinyl: "Colored vinyl",
     cardPalette: "Card palette",
     vinylColor: "Vinyl color",
@@ -411,6 +414,7 @@ export const en: Dict = {
     shareTitle: (label: string) => `My albums: ${label}`,
   },
   tops: {
+    customize: "Customize",
     heading: "Top cards",
     building: "Building your card…",
     completing: "Adding photos and covers…",
@@ -471,6 +475,10 @@ export const en: Dict = {
     /** Sem o @ (opção "Show my @ on the image" desligada). */
     recapAnon: "Recap",
     presentsAnon: "sulco presents",
+    /** Texto em arco no selo de papel do vinil (formato Toca-discos). */
+    vinylLabel: { top: "sulco · recap", bottom: "33⅓ rpm" },
+    /** Formato Prensagem: adesivo do gênero e o número de prensagem. */
+    press: { genre: "my genre", number: (n: string) => `pressing no. ${n}` },
     albumOf: {
       month: "Album of the month",
       year: "Album of the year",

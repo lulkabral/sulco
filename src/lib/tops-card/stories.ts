@@ -1,13 +1,12 @@
-// Cards da aba Tops no formato Stories (1080 × 1920, exportados em 2×), desenho de dezembro de 2026:
-// Artistas "retrato" (foto do nº 1 de ponta a ponta), Álbuns e Músicas com a capa do nº 1 ao lado do
-// nome e a lista com barras, e Gêneros "cartaz de letras" (o tamanho da palavra é o peso).
-// O Quadrado (1080 × 1080) usa as mesmas ideias, arrumadas para o formato largo.
-
+import { vinyl } from "@/lib/recap/layouts/turntable";
 import { DICTS } from "@/i18n";
 import { formatNumber } from "@/lib/format";
 import { listenMinutes } from "@/lib/artist-profile";
 import { cover, fitFontSize, hexAlpha, measureWith, roundRect, text, type Ctx } from "@/lib/recap/helpers";
+import { contrastRatio, hexToRgb, rgbToHsl, type Palette } from "@/lib/recap/palettes";
+import { bestOn, mixHex } from "@/lib/recap/press-palettes";
 import { wrapText } from "@/lib/canvas/text";
+import { shortTitle } from "@/lib/recap/short-title";
 import { drawFooter, type TopsCardData, type TopsCardItem, type TopsCardOptions } from "./draw";
 import { TOPS_HEIGHT_SQUARE, TOPS_HEIGHT_STORIES, TOPS_SCALE, TOPS_WIDTH, type MastheadLayout } from "./layout";
 import { genreWordSizes, hoursAndMinutes, shareOfTotal } from "./stories-math";
@@ -65,21 +64,10 @@ export function drawTopsPoster(canvas: HTMLCanvasElement, data: TopsCardData, op
     drawAura(ctx, W, height, options.palette, options.seed ?? "");
   }
 
-  if (square) {
-    if (options.kind === "artists") drawArtistsSquare(ctx, data, options);
-    else if (options.kind === "albums") drawSideCard(ctx, data, options, "albums");
-    else if (options.kind === "tracks") drawSideCard(ctx, data, options, "tracks");
-    else drawGenresSquare(ctx, data, options);
-    drawFooter(ctx, FOOTER_SQUARE, options);
-    return;
-  }
-
-  if (options.kind === "artists") drawArtists(ctx, data, options);
-  else if (options.kind === "albums") drawSideCard(ctx, data, options, "albums");
-  else if (options.kind === "tracks") drawSideCard(ctx, data, options, "tracks");
+  if (options.kind !== "genres") drawRanking(ctx, data, options);
+  else if (square) drawGenresSquare(ctx, data, options);
   else drawGenres(ctx, data, options);
-
-  drawFooter(ctx, FOOTER, options);
+  drawFooter(ctx, square ? FOOTER_SQUARE : FOOTER, options);
 }
 
 // ---------------- peças comuns ----------------
@@ -87,7 +75,7 @@ export function drawTopsPoster(canvas: HTMLCanvasElement, data: TopsCardData, op
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
 /** Topo: @usuário à esquerda e o período numa pílula na cor de destaque, à direita. */
-function drawHeader(ctx: Ctx, d: TopsCardData, o: TopsCardOptions) {
+function drawHeader(ctx: Ctx, d: TopsCardData, o: TopsCardOptions, ink?: string) {
   const p = o.palette;
   const f = o.font;
   const sq = o.format !== "stories";
@@ -114,25 +102,27 @@ function drawHeader(ctx: Ctx, d: TopsCardData, o: TopsCardOptions) {
   if (o.showUsername && d.username) {
     text(ctx, `@${d.username}`, M, top + pillH / 2 + (sq ? 9 : 10), {
       font: `500 ${sq ? 26 : 28}px ${f}`,
-      color: p.ink,
+      color: ink ?? p.ink,
       maxWidth: INNER - pillW - 32,
     });
   }
 }
 
 /** Título grande ("top álbuns.") com o ponto na cor de destaque. */
-function drawTitle(ctx: Ctx, label: string, o: TopsCardOptions) {
+function drawTitle(ctx: Ctx, label: string, o: TopsCardOptions, ink?: string) {
   const f = o.font;
   const sq = o.format !== "stories";
   const size = sq ? 76 : 96;
   const y = sq ? 164 : 210;
   const spacing = -size * 0.045;
-  text(ctx, label, M - 2, y, { font: `800 ${size}px ${f}`, color: o.palette.ink, spacing });
+  text(ctx, label, M - 2, y, { font: `800 ${size}px ${f}`, color: ink ?? o.palette.ink, spacing });
   ctx.font = `800 ${size}px ${f}`;
   ctx.letterSpacing = `${spacing}px`;
   const w = ctx.measureText(label).width;
   ctx.letterSpacing = "0px";
-  text(ctx, ".", M - 2 + w + 2, y, { font: `800 ${size}px ${f}`, color: o.palette.accent });
+  // Em cima da foto (escurecida no topo), o ponto fica branco se o destaque for escuro demais.
+  const dot = ink && contrastRatio(o.palette.accent, "#000000") < 4 ? ink : o.palette.accent;
+  text(ctx, ".", M - 2 + w + 2, y, { font: `800 ${size}px ${f}`, color: dot });
 }
 
 /** Imagem recortada para preencher o retângulo, com o ponto de foco na vertical (0 = topo). */
@@ -178,260 +168,366 @@ function drawCircle(ctx: Ctx, img: HTMLImageElement | null, cx: number, cy: numb
   ctx.restore();
 }
 
-function drawSquare(ctx: Ctx, img: HTMLImageElement | null, x: number, y: number, side: number, radius: number, index: number, shadow: boolean) {
-  if (shadow) {
-    ctx.save();
-    const k = ctx.getTransform().a;
-    ctx.shadowColor = "rgba(0,0,0,0.5)";
-    ctx.shadowBlur = 40 * k;
-    ctx.shadowOffsetY = 20 * k;
-    ctx.fillStyle = "#000";
-    roundRect(ctx, x, y, side, side, radius);
-    ctx.fill();
-    ctx.restore();
-  }
-  cover(ctx, img, x, y, side, side, radius, index);
+// ---------------- Artistas, Músicas e Álbuns (desenho de 16/12/2026) ----------------
+// Artistas: "capa de revista" (foto do nº 1 em duotom de ponta a ponta, nome enorme, 2 em diante em
+// barras do tamanho dos plays com o nome dentro). Músicas: "rolo de filme" (tira de filme com as capas
+// e o texto ao lado). Álbuns: "parede de capas" (nº 1 grande, os outros em volta e o vinil do nº 1).
+
+const WHITE = "#FFFFFF";
+const FILM_EDGE = "#F2B33D";
+
+function isGray(hex: string): boolean {
+  return rgbToHsl(hexToRgb(hex)).s < 0.2;
 }
 
-type RowSpec = {
-  top: number;
-  /** Começo da linha (padrão: a margem). */
-  left?: number;
-  height: number;
-  /** Imagem do item: "circle" (artista), "square" (capa) ou "none" (música). */
-  image: "circle" | "square" | "none";
-  imageSize: number;
-  rankSize: number;
-  nameSize: number;
-  /** Artista embaixo do nome ("below") ou na mesma linha, em cinza ("inline"). */
-  detail: "below" | "inline" | "none";
-  detailSize: number;
-  barH: number;
-  barGap: number;
-  countSize: number;
-};
+function lightBg(p: Palette): boolean {
+  return contrastRatio(p.room, "#000000") > contrastRatio(p.room, WHITE);
+}
 
-/** Lista de 2 a 10: número, imagem, nome (e artista), barra proporcional ao nº 1 e plays à direita. */
-function drawRows(ctx: Ctx, items: TopsCardItem[], max: number, spec: RowSpec, o: TopsCardOptions) {
+/** Foto em duotom: preto e branco tingido com a cor de destaque (só preto e branco se o destaque for cinza). */
+function duotone(ctx: Ctx, img: HTMLImageElement | null, x: number, y: number, w: number, h: number, o: TopsCardOptions, letter: string) {
   const p = o.palette;
-  const f = o.font;
-  items.forEach((item, i) => {
-    const cy = spec.top + i * spec.height + spec.height / 2;
-    const left = spec.left ?? M;
-    text(ctx, pad2(item.rank), left, cy + spec.rankSize * 0.35, {
-      font: `700 ${spec.rankSize}px ${f}`,
-      color: p.accent,
+  drawFill(ctx, img, x, y, w, h, 0.22, o, letter);
+  if (!img || img.naturalWidth === 0) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.globalCompositeOperation = "saturation";
+  ctx.fillStyle = "#808080";
+  ctx.fillRect(x, y, w, h);
+  if (!isGray(p.accent)) {
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = mixHex(p.accent, WHITE, 0.25);
+    ctx.fillRect(x, y, w, h);
+  }
+  ctx.restore();
+  // Escurece o topo (texto branco por cima) e funde o pé da foto no fundo.
+  let g = ctx.createLinearGradient(0, y, 0, y + h * 0.32);
+  g.addColorStop(0, "rgba(0,0,0,0.55)");
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, w, h * 0.32);
+  g = ctx.createLinearGradient(0, y + h * 0.62, 0, y + h);
+  g.addColorStop(0, hexAlpha(p.room, 0));
+  g.addColorStop(1, p.room);
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y + h * 0.62, w, h * 0.38 + 1);
+}
+
+/** Barra do tamanho dos plays com a foto e o nome dentro; o nome muda de cor onde a barra acaba. */
+function nameBar(ctx: Ctx, item: TopsCardItem, lead: number, x0: number, y: number, h: number, o: TopsCardOptions, size: number) {
+  const p = o.palette;
+  const full = RIGHT - x0;
+  const min = Math.min(full, h * 4.2);
+  const w = Math.max(min, (full * item.playcount) / Math.max(1, lead));
+  const onFill = bestOn(p.accent, [p.room, p.ink]);
+  ctx.fillStyle = p.card;
+  roundRect(ctx, x0, y, full, h, h / 2);
+  ctx.fill();
+  ctx.fillStyle = p.accent;
+  roundRect(ctx, x0, y, w, h, h / 2);
+  ctx.fill();
+  drawCircle(ctx, item.image, x0 + h / 2, y + h / 2, h - 14, o, item.name.slice(0, 1));
+  const tx = x0 + h + 14;
+  const base = y + h / 2 + size * 0.36;
+  const count = o.showNumbers ? formatNumber(item.playcount, o.lang) : "";
+  const numFont = `700 ${Math.round(size * 0.76)}px ${o.font}`;
+  ctx.font = numFont;
+  const numW = count ? ctx.measureText(count).width + 28 : 0;
+  const max = RIGHT - tx - numW - 20;
+  const font = `800 ${size}px ${o.font}`;
+  for (const [cx, cw, color] of [[x0, w, onFill], [x0 + w, full - w, p.ink]] as const) {
+    if (cw <= 0) continue;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(cx, y, cw, h);
+    ctx.clip();
+    text(ctx, item.name, tx, base, { font, color, maxWidth: max, spacing: -size * 0.03 });
+    if (count) text(ctx, count, RIGHT - 28, y + h / 2 + size * 0.28, { font: numFont, color, align: "right" });
+    ctx.restore();
+  }
+}
+
+function drawArtists(ctx: Ctx, d: TopsCardData, lead: TopsCardItem, rest: TopsCardItem[], o: TopsCardOptions) {
+  const p = o.palette;
+  const dict = DICTS[o.lang];
+  const square = o.format === "square";
+  const ten = o.count === 10;
+  // Altura da foto e a lista embaixo, por formato e tamanho do top.
+  const ph = square ? (ten ? 420 : 560) : ten ? 900 : 1160;
+  duotone(ctx, lead.image, 0, 0, W, ph, o, lead.name.slice(0, 1));
+  drawHeader(ctx, d, o, WHITE);
+  drawTitle(ctx, dict.tops.cardTitles.artists, o, WHITE);
+
+  const big = square ? (ten ? 104 : 130) : ten ? 170 : 210;
+  const size = fitFontSize(ctx, lead.name, INNER + 10, big, 56, px => `800 ${px}px ${o.font}`);
+  text(ctx, lead.name, M - 4, ph - (square ? 14 : 20), {
+    font: `800 ${size}px ${o.font}`, color: p.ink, spacing: -size * 0.055, maxWidth: INNER + 10,
+  });
+  const small = square ? 26 : 32;
+  const statsY = ph + (square ? 34 : 52);
+  if (o.showNumbers) {
+    const parts: [string, string, number][] = [[dict.units.plays(formatNumber(lead.playcount, o.lang), lead.playcount), p.ink, 700]];
+    const pct = shareOfTotal(lead.playcount, d.periodTotal);
+    if (pct !== null) parts.push([dict.tops.shareOfAll(pct), p.inkSoft, 500]);
+    let x = M;
+    parts.forEach(([value, color, weight], i) => {
+      const font = `${weight} ${small}px ${o.font}`;
+      ctx.font = font;
+      if (i > 0) {
+        text(ctx, "·", x + 20, statsY, { font, color: p.inkSoft });
+        x += 20 + ctx.measureText("·").width + 20;
+      }
+      text(ctx, value, x, statsY, { font, color, maxWidth: RIGHT - x });
+      ctx.font = font;
+      x += ctx.measureText(value).width;
     });
-    const gap = spec.rankSize < 28 ? 16 : 24;
-    let x = left + (spec.rankSize >= 28 ? 48 : spec.rankSize * 1.5) + gap;
-    if (spec.image !== "none") {
-      if (spec.image === "circle") drawCircle(ctx, item.image, x + spec.imageSize / 2, cy, spec.imageSize, o, item.name);
-      else drawSquare(ctx, item.image, x, cy - spec.imageSize / 2, spec.imageSize, 6, item.rank, false);
-      x += spec.imageSize + gap;
-    }
+  }
 
-    let right = RIGHT;
-    if (o.showNumbers) {
-      const count = formatNumber(item.playcount, o.lang);
-      ctx.font = `700 ${spec.countSize}px ${f}`;
-      const cw = Math.max(ctx.measureText(count).width, spec.countSize * 1.6);
-      text(ctx, count, RIGHT, cy + spec.countSize * 0.35, { font: `700 ${spec.countSize}px ${f}`, color: p.ink, align: "right" });
-      right = RIGHT - cw - (spec.countSize < 28 ? 20 : 28);
-    }
-    const w = right - x;
-
-    const nameH = spec.nameSize * 1.08;
-    const detailH = spec.detail === "below" && item.detail ? spec.detailSize * 1.3 + 4 : 0;
-    const blockH = nameH + detailH + spec.barGap + spec.barH;
-    const top = cy - blockH / 2;
-    const nameY = top + spec.nameSize * 0.84;
-    const nameFont = `800 ${spec.nameSize}px ${f}`;
-
-    if (spec.detail === "inline" && item.detail) {
-      ctx.font = nameFont;
-      ctx.letterSpacing = `${-spec.nameSize * 0.03}px`;
-      const nameW = Math.min(ctx.measureText(item.name).width, w * 0.72);
-      ctx.letterSpacing = "0px";
-      text(ctx, item.name, x, nameY, { font: nameFont, color: p.ink, maxWidth: w * 0.72, spacing: -spec.nameSize * 0.03 });
-      const restW = w - nameW - 14;
-      if (restW > 60) {
-        text(ctx, item.detail, x + nameW + 14, nameY, { font: `500 ${spec.detailSize}px ${f}`, color: p.inkSoft, maxWidth: restW });
-      }
-    } else {
-      text(ctx, item.name, x, nameY, { font: nameFont, color: p.ink, maxWidth: w, spacing: -spec.nameSize * 0.03 });
-      if (spec.detail === "below" && item.detail) {
-        text(ctx, item.detail, x, top + nameH + 4 + spec.detailSize * 0.9, {
-          font: `500 ${spec.detailSize}px ${f}`,
-          color: p.inkSoft,
-          maxWidth: w,
-        });
-      }
-    }
-
-    const barY = top + nameH + detailH + spec.barGap;
-    ctx.fillStyle = hexAlpha(p.ink, 0.12);
-    roundRect(ctx, x, barY, w, spec.barH, spec.barH / 2);
-    ctx.fill();
-    const frac = max > 0 ? Math.max(0.02, Math.min(1, item.playcount / max)) : 0;
-    ctx.fillStyle = p.accent;
-    roundRect(ctx, x, barY, Math.max(spec.barH, w * frac), spec.barH, spec.barH / 2);
-    ctx.fill();
+  const top = statsY + (square ? 32 : 64);
+  const bottom = square ? SQ_BOTTOM - 10 : 1740;
+  const step = (bottom - top) / rest.length;
+  const barH = Math.min(square ? 66 : 88, step - (square ? 12 : 22));
+  const nameSize = Math.round(barH * 0.48);
+  const x0 = M + (square ? 52 : 64);
+  rest.forEach((item, i) => {
+    const y = top + i * step;
+    text(ctx, pad2(item.rank), M, y + barH / 2 + nameSize * 0.3, { font: `700 ${Math.round(nameSize * 0.72)}px ${o.font}`, color: p.inkSoft });
+    nameBar(ctx, item, lead.playcount, x0, y, barH, o, nameSize);
   });
 }
 
-// ---------------- Artistas: retrato ----------------
-
-function drawArtists(ctx: Ctx, d: TopsCardData, o: TopsCardOptions) {
-  const p = o.palette;
-  const f = o.font;
-  const dict = DICTS[o.lang];
-  const ten = o.count === 10;
-  const lead = d.items[0];
-  if (!lead) return;
-  const photoH = ten ? 900 : 1180;
-
-  drawFill(ctx, lead.image, 0, 0, W, photoH, 0.25, o, lead.name);
-  const g = ctx.createLinearGradient(0, 0, 0, photoH);
-  g.addColorStop(0, hexAlpha(p.room, 0.7));
-  g.addColorStop(0.22, hexAlpha(p.room, 0));
-  g.addColorStop(0.48, hexAlpha(p.room, 0));
-  g.addColorStop(0.98, p.room);
-  g.addColorStop(1, p.room);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, photoH + 1);
-
-  drawHeader(ctx, d, o);
-
-  const heroTop = ten ? 600 : 840;
-  const kind = dict.tops.cardTitles.artists ?? "top artistas";
-  const kindY = heroTop + 50;
-  text(ctx, kind, M, kindY, { font: `800 56px ${f}`, color: p.accent, spacing: -56 * 0.03 });
-  ctx.font = `800 56px ${f}`;
-  ctx.letterSpacing = `${-56 * 0.03}px`;
-  const kindW = ctx.measureText(kind).width;
-  ctx.letterSpacing = "0px";
-  text(ctx, ".", M + kindW + 2, kindY, { font: `800 56px ${f}`, color: p.ink });
-
-  const maxName = ten ? 160 : 200;
-  const nameSize = fitFontSize(ctx, lead.name, INNER, maxName, 80, (px) => `800 ${px}px ${f}`);
-  const nameY = kindY + 14 + nameSize * 0.86;
-  text(ctx, lead.name, M - 4, nameY, { font: `800 ${nameSize}px ${f}`, color: p.ink, maxWidth: INNER + 4, spacing: -nameSize * 0.05 });
-
-  const statSize = ten ? 30 : 34;
-  let y = nameY + 22 + statSize;
-  if (o.showNumbers) {
-    text(ctx, dict.units.plays(formatNumber(lead.playcount, o.lang), lead.playcount), M, y, {
-      font: `700 ${statSize}px ${f}`,
-      color: p.accent,
-      maxWidth: INNER,
-    });
-    y += statSize * 1.35;
-  }
-  const pct = shareOfTotal(lead.playcount, d.periodTotal);
-  if (pct !== null) {
-    text(ctx, dict.tops.shareOfAll(pct), M, y, { font: `500 ${statSize}px ${f}`, color: p.ink, maxWidth: INNER });
-  }
-
-  drawRows(ctx, d.items.slice(1, o.count), lead.playcount, ten
-    ? { top: 920, height: 88, image: "circle", imageSize: 68, rankSize: 28, nameSize: 40, detail: "none", detailSize: 0, barH: 8, barGap: 10, countSize: 30 }
-    : { top: 1268, height: 116, image: "circle", imageSize: 92, rankSize: 32, nameSize: 50, detail: "none", detailSize: 0, barH: 10, barGap: 12, countSize: 34 }, o);
+/**
+ * Cor da tira de filme: escura nos fundos claros e um tom mais escuro do fundo nos coloridos. Nos
+ * fundos quase pretos (Preto, Noite...) o escuro sumiria, então o filme clareia na direção do texto.
+ */
+export function filmColor(p: Palette): string {
+  if (lightBg(p)) return "#1B1917";
+  const darker = mixHex(p.room, "#000000", 0.5);
+  if (contrastRatio(darker, p.room) >= 1.35) return darker;
+  return mixHex(p.room, p.ink, 0.17);
 }
 
-// ---------------- Álbuns e Músicas: capa ao lado do nome ----------------
-
-function drawSideCard(ctx: Ctx, d: TopsCardData, o: TopsCardOptions, kind: "albums" | "tracks") {
+/** Uma coluna de rolo de filme: a tira com as capas à esquerda e o texto de cada música ao lado. */
+function filmColumn(ctx: Ctx, d: TopsCardData, items: TopsCardItem[], x: number, colW: number, top: number, bottom: number, o: TopsCardOptions, big: boolean) {
   const p = o.palette;
-  const f = o.font;
   const dict = DICTS[o.lang];
-  const ten = o.count === 10;
-  const sq = o.format !== "stories";
-  const lead = d.items[0];
-  if (!lead) return;
-
-  drawHeader(ctx, d, o);
-  drawTitle(ctx, dict.tops.cardTitles[kind] ?? kind, o);
-
-  const top = sq ? 200 : 256;
-  const side = sq ? (ten ? 236 : 300) : kind === "albums" ? 520 : ten ? 440 : 560;
-  drawSquare(ctx, lead.image, M, top, side, 10, 1, true);
-
-  // Texto ao lado da capa, alinhado pela base dela.
-  const x = M + side + (sq ? 36 : 44);
-  const w = RIGHT - x;
-  const nameMax = sq ? (ten ? 52 : 60) : kind === "albums" ? 66 : ten ? 72 : 76;
-  let nameSize = nameMax;
-  let nameLines: string[] = [];
-  const nameMin = sq ? 34 : 40;
-  for (; nameSize >= nameMin; nameSize -= 2) {
-    ctx.font = `800 ${nameSize}px ${f}`;
-    const measure = measureWith(ctx);
-    const words = lead.name.split(/\s+/);
-    nameLines = wrapText(lead.name, w, sq ? 2 : 3, measure);
-    const cut = nameLines.length > 0 && nameLines[nameLines.length - 1].endsWith("…") && !lead.name.endsWith("…");
-    if (!cut && words.every((word) => measure(word) <= w)) break;
+  const step = (bottom - top) / items.length;
+  const s = Math.round(Math.min(230, step - 54));
+  const holeW = Math.max(18, Math.round(s * 0.13));
+  const sw = s + holeW * 2 + 40;
+  ctx.fillStyle = filmColor(p);
+  ctx.fillRect(x, top, sw, bottom - top);
+  ctx.fillStyle = p.room;
+  const holeH = holeW * 1.25;
+  for (let y = top + 18; y < bottom - holeH; y += holeH * 1.55) {
+    roundRect(ctx, x + 10, y, holeW, holeH, 5);
+    ctx.fill();
+    roundRect(ctx, x + sw - 10 - holeW, y, holeW, holeH, 5);
+    ctx.fill();
   }
-  nameSize = Math.max(nameMin, nameSize);
-  ctx.font = `800 ${nameSize}px ${f}`;
-  nameLines = wrapText(lead.name, w, sq ? 2 : 3, measureWith(ctx));
+  const fx = x + (sw - s) / 2;
+  const tx = x + sw + (big ? 44 : 28);
+  const tw = x + colW - tx;
+  const edge = Math.max(16, Math.round(s * 0.088));
+  items.forEach((item, i) => {
+    const y = top + 22 + i * step;
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(fx - 5, y - 5, s + 10, s + 10);
+    drawFill(ctx, item.image, fx, y, s, s, 0.5, o, item.name.slice(0, 1));
+    const edgeFont = `700 ${edge}px ${o.font}`;
+    text(ctx, `${pad2(item.rank)} ▸`, fx, y + s + edge * 1.65, { font: edgeFont, color: FILM_EDGE, spacing: edge * 0.15 });
+    if (o.showNumbers) text(ctx, `${formatNumber(item.playcount, o.lang)}×`, fx + s, y + s + edge * 1.65, { font: edgeFont, color: FILM_EDGE, align: "right" });
 
-  const statSize = sq ? 24 : 28;
-  const stats: { s: string; c: string; weight: number }[] = [];
-  if (o.showNumbers) stats.push({ s: dict.units.plays(formatNumber(lead.playcount, o.lang), lead.playcount), c: p.accent, weight: 700 });
-  if (kind === "albums" && d.albumArtistSharePct && lead.detail) {
-    stats.push({ s: dict.tops.shareOfArtist(d.albumArtistSharePct, lead.detail), c: p.ink, weight: 500 });
-  }
-  if (kind === "tracks") {
-    const minutes = listenMinutes(lead.playcount, d.topDurationSec ?? null);
-    if (minutes) {
-      const { h, m } = hoursAndMinutes(minutes);
-      stats.push({ s: dict.tops.listening(h, m), c: p.ink, weight: 500 });
+    const first = item.rank === 1;
+    // O tamanho do nome acompanha a altura da linha (no Top 10 e no Quadrado as linhas são mais baixas).
+    const cap = big ? (first ? 56 : 42) : first ? 34 : 30;
+    const size = Math.round(Math.min(cap, step * (first ? 0.3 : 0.26)));
+    const lh = size * 1.08;
+    ctx.font = `800 ${size}px ${o.font}`;
+    const lines = wrapText(shortTitle(item.name), tw, 2, measureWith(ctx));
+    const sub = Math.max(18, Math.round(size * (first ? 0.54 : 0.66)));
+    const blockH = lines.length * lh + sub * 1.5;
+    const y0 = y + s / 2 - blockH / 2 + size * 0.8;
+    lines.forEach((line, k) => text(ctx, line, tx, y0 + k * lh, { font: `800 ${size}px ${o.font}`, color: p.ink, maxWidth: tw, spacing: -size * 0.035 }));
+    let detail = item.detail ?? "";
+    if (first && o.showNumbers) {
+      const minutes = listenMinutes(item.playcount, d.topDurationSec ?? null);
+      if (minutes) {
+        const { h, m } = hoursAndMinutes(minutes);
+        detail = [detail, dict.tops.listening(h, m)].filter(Boolean).join(" · ");
+      }
     }
-  }
-  const eyebrowSize = sq ? 24 : 28;
-  const artistSize = sq ? 28 : kind === "albums" ? 34 : 36;
-  const nameLH = nameSize * 0.98;
-  const blockH =
-    eyebrowSize + 16 + nameLines.length * nameLH + (lead.detail ? 14 + artistSize : 0) + (stats.length ? 22 + stats.length * statSize * 1.4 : 0);
-  let y = top + side - 8 - blockH;
+    text(ctx, detail, tx, y0 + (lines.length - 1) * lh + sub * 1.5, { font: `500 ${sub}px ${o.font}`, color: p.inkSoft, maxWidth: tw });
+    if (i < items.length - 1) {
+      ctx.fillStyle = hexAlpha(p.ink, 0.14);
+      ctx.fillRect(tx, top + (i + 1) * step - 4, tw, 2);
+    }
+  });
+}
 
-  y += eyebrowSize;
-  text(ctx, dict.tops.heroEyebrow[kind] ?? "", x, y, { font: `700 ${eyebrowSize}px ${f}`, color: p.accent, maxWidth: w });
-  y += 16;
-  for (const line of nameLines) {
-    y += nameLH;
-    text(ctx, line, x, y - nameSize * 0.14, { font: `800 ${nameSize}px ${f}`, color: p.ink, spacing: -nameSize * 0.045 });
+function drawTracks(ctx: Ctx, d: TopsCardData, items: TopsCardItem[], o: TopsCardOptions) {
+  const dict = DICTS[o.lang];
+  const square = o.format === "square";
+  drawHeader(ctx, d, o);
+  drawTitle(ctx, dict.tops.cardTitles.tracks, o);
+  const top = square ? 200 : 268;
+  const bottom = square ? SQ_BOTTOM : 1750;
+  if (square && items.length > 5) {
+    const colW = (W - 56 * 2 - 32) / 2;
+    filmColumn(ctx, d, items.slice(0, 5), 56, colW, top, bottom, o, false);
+    filmColumn(ctx, d, items.slice(5), 56 + colW + 32, colW, top, bottom, o, false);
+  } else {
+    filmColumn(ctx, d, items, 56, RIGHT - 56, top, bottom, o, true);
   }
-  if (lead.detail) {
-    y += 14 + artistSize;
-    text(ctx, lead.detail, x, y - artistSize * 0.12, { font: `500 ${artistSize}px ${f}`, color: p.inkSoft, maxWidth: w });
-  }
-  if (stats.length) y += 22;
-  for (const st of stats) {
-    y += statSize * 1.4;
-    text(ctx, st.s, x, y - statSize * 0.3, { font: `${st.weight} ${statSize}px ${f}`, color: st.c, maxWidth: w });
-  }
+}
 
-  const rest = d.items.slice(1, o.count);
-  if (sq) {
-    // Quadrado: as linhas dividem o espaço entre a capa e o rodapé.
-    const rowsTop = top + side + (ten ? 26 : 34);
-    const height = (SQ_BOTTOM - rowsTop) / Math.max(4, rest.length);
-    const albums = kind === "albums";
-    drawRows(ctx, rest, lead.playcount, ten
-      ? { top: rowsTop, height, image: albums ? "square" : "none", imageSize: 42, rankSize: 24, nameSize: 28, detail: "inline", detailSize: 24, barH: 6, barGap: 8, countSize: 24 }
-      : { top: rowsTop, height, image: albums ? "square" : "none", imageSize: 76, rankSize: 28, nameSize: 36, detail: "inline", detailSize: 26, barH: 8, barGap: 12, countSize: 30 }, o);
+/** Capa "pendurada": com sombra, sem número por cima. */
+function wallCover(ctx: Ctx, img: HTMLImageElement | null, x: number, y: number, s: number, o: TopsCardOptions, letter: string) {
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.4)";
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 8;
+  ctx.fillStyle = "#000000";
+  ctx.fillRect(x, y, s, s);
+  ctx.restore();
+  drawFill(ctx, img, x, y, s, s, 0.5, o, letter);
+}
+
+/** Vinil do nº 1, com a capa no selo, ocupando um espaço da parede. */
+function wallVinyl(ctx: Ctx, lead: TopsCardItem, x: number, y: number, s: number, o: TopsCardOptions) {
+  const cx = x + s / 2;
+  const cy = y + s / 2;
+  const r = s / 2 - 6;
+  vinyl(ctx, cx, cy, r, o.vinylColor ?? null);
+  const lr = r * 0.36;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, lr, 0, Math.PI * 2);
+  ctx.clip();
+  drawFill(ctx, lead.image, cx - lr, cy - lr, lr * 2, lr * 2, 0.5, o, lead.name.slice(0, 1));
+  ctx.restore();
+  ctx.fillStyle = o.palette.room;
+  ctx.beginPath();
+  ctx.arc(cx, cy, Math.max(5, r * 0.03), 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Legenda do álbum do período: rótulo, nome, artista e números. */
+function albumLegend(ctx: Ctx, d: TopsCardData, lead: TopsCardItem, x: number, y: number, w: number, o: TopsCardOptions, sizes: { label: number; name: number; sub: number; lines: number }) {
+  const p = o.palette;
+  const dict = DICTS[o.lang];
+  text(ctx, dict.overview.albumOfPeriod.toUpperCase(), x, y, { font: `700 ${sizes.label}px ${o.font}`, color: p.accent, spacing: sizes.label * 0.16, maxWidth: w });
+  ctx.font = `800 ${sizes.name}px ${o.font}`;
+  const lines = wrapText(lead.name, w, sizes.lines, measureWith(ctx));
+  const lh = sizes.name * 1.02;
+  lines.forEach((line, i) => text(ctx, line, x - 3, y + sizes.name * 1.05 + i * lh, {
+    font: `800 ${sizes.name}px ${o.font}`, color: p.ink, spacing: -sizes.name * 0.045, maxWidth: w,
+  }));
+  let yy = y + sizes.name * 1.05 + (lines.length - 1) * lh + sizes.sub * 1.6;
+  const stats = [lead.detail ?? ""];
+  if (o.showNumbers) {
+    stats.push(dict.units.plays(formatNumber(lead.playcount, o.lang), lead.playcount));
+    if (d.albumArtistSharePct && lead.detail) stats.push(dict.tops.shareOfArtist(d.albumArtistSharePct, lead.detail));
+  }
+  const oneLine = w > 600;
+  if (oneLine) {
+    text(ctx, stats.filter(Boolean).join("  ·  "), x, yy, { font: `500 ${sizes.sub}px ${o.font}`, color: p.inkSoft, maxWidth: w });
+  } else {
+    stats.filter(Boolean).forEach((s, i) => text(ctx, s, x, yy + i * sizes.sub * 1.3, { font: `500 ${sizes.sub}px ${o.font}`, color: p.inkSoft, maxWidth: w }));
+    yy += (stats.filter(Boolean).length - 1) * sizes.sub * 1.3;
+  }
+  return yy;
+}
+
+/** Os outros álbuns em linhas: miniatura, posição, plays e nome. */
+function albumRows(ctx: Ctx, items: TopsCardItem[], x: number, y: number, w: number, cols: number, rowH: number, thumb: number, o: TopsCardOptions) {
+  const p = o.palette;
+  const gap = 32;
+  const colW = (w - gap * (cols - 1)) / cols;
+  const meta = Math.round(thumb * 0.3);
+  const name = Math.round(thumb * 0.42);
+  items.forEach((item, i) => {
+    const cx = x + (i % cols) * (colW + gap);
+    const cy = y + Math.floor(i / cols) * rowH;
+    cover(ctx, item.image, cx, cy, thumb, thumb, 4, item.rank);
+    const tx = cx + thumb + 16;
+    const label = o.showNumbers ? `${pad2(item.rank)}  ·  ${formatNumber(item.playcount, o.lang)}` : pad2(item.rank);
+    text(ctx, label, tx, cy + thumb * 0.36, { font: `700 ${meta}px ${o.font}`, color: p.accent, spacing: 1.5 });
+    text(ctx, item.name, tx, cy + thumb * 0.84, { font: `800 ${name}px ${o.font}`, color: p.ink, maxWidth: colW - thumb - 16, spacing: -name * 0.02 });
+  });
+}
+
+function drawAlbums(ctx: Ctx, d: TopsCardData, lead: TopsCardItem, rest: TopsCardItem[], o: TopsCardOptions) {
+  const dict = DICTS[o.lang];
+  const square = o.format === "square";
+  const ten = o.count === 10;
+  drawHeader(ctx, d, o);
+  drawTitle(ctx, dict.tops.cardTitles.albums, o);
+  const g = 16;
+  const letter = (it: TopsCardItem) => it.name.slice(0, 1);
+
+  if (!square && !ten) {
+    // Stories Top 5: nº 1 grande, 2 e 3 na coluna ao lado, 4, 5 e o vinil embaixo.
+    const big = 616, sm = (big - g) / 2, x = M, y = 276;
+    wallCover(ctx, lead.image, x, y, big, o, letter(lead));
+    const spots = [[x + big + g, y], [x + big + g, y + sm + g], [x, y + big + g], [x + sm + g, y + big + g]];
+    rest.forEach((it, i) => spots[i] && wallCover(ctx, it.image, spots[i][0], spots[i][1], sm, o, letter(it)));
+    wallVinyl(ctx, lead, x + big + g, y + big + g, sm, o);
+    const legendY = y + big + g + sm + 110;
+    const end = albumLegend(ctx, d, lead, M, legendY, INNER, o, { label: 24, name: 74, sub: 28, lines: 1 });
+    albumRows(ctx, rest, M, end + 52, INNER, 2, 92, 64, o);
     return;
   }
-  const rowsTop = top + side + (ten ? 50 : 60);
-  if (kind === "albums") {
-    drawRows(ctx, rest, lead.playcount, ten
-      ? { top: rowsTop, height: 100, image: "square", imageSize: 76, rankSize: 28, nameSize: 40, detail: "inline", detailSize: 28, barH: 8, barGap: 12, countSize: 30 }
-      : { top: rowsTop, height: 210, image: "square", imageSize: 150, rankSize: 32, nameSize: 50, detail: "below", detailSize: 30, barH: 10, barGap: 14, countSize: 36 }, o);
-  } else {
-    drawRows(ctx, rest, lead.playcount, ten
-      ? { top: rowsTop, height: 112, image: "none", imageSize: 0, rankSize: 28, nameSize: 40, detail: "inline", detailSize: 28, barH: 8, barGap: 12, countSize: 30 }
-      : { top: rowsTop, height: 206, image: "none", imageSize: 0, rankSize: 32, nameSize: 58, detail: "below", detailSize: 32, barH: 10, barGap: 16, countSize: 40 }, o);
+
+  if (!square) {
+    // Stories Top 10: nº 1 grande e 2 e 3 ao lado; 4 a 10 em duas fileiras de quatro, com o vinil no fim.
+    const big = 616, sm = (big - g) / 2, x = M, y = 276;
+    const tiny = (INNER - g * 3) / 4;
+    wallCover(ctx, lead.image, x, y, big, o, letter(lead));
+    wallCover(ctx, rest[0]?.image ?? null, x + big + g, y, sm, o, rest[0] ? letter(rest[0]) : "");
+    if (rest[1]) wallCover(ctx, rest[1].image, x + big + g, y + sm + g, sm, o, letter(rest[1]));
+    const gridY = y + big + g;
+    rest.slice(2).forEach((it, i) => wallCover(ctx, it.image, x + (i % 4) * (tiny + g), gridY + Math.floor(i / 4) * (tiny + g), tiny, o, letter(it)));
+    wallVinyl(ctx, lead, x + 3 * (tiny + g), gridY + tiny + g, tiny, o);
+    const legendY = gridY + 2 * tiny + g + 76;
+    const end = albumLegend(ctx, d, lead, M, legendY, INNER, o, { label: 22, name: 60, sub: 26, lines: 1 });
+    albumRows(ctx, rest, M, end + 34, INNER, 3, 70, 52, o);
+    return;
   }
+
+  if (!ten) {
+    // Quadrado Top 5: a parede à esquerda e a legenda à direita.
+    const big = 440, sm = (big - g) / 2, x = M, y = 206;
+    wallCover(ctx, lead.image, x, y, big, o, letter(lead));
+    const spots = [[x + big + g, y], [x + big + g, y + sm + g], [x, y + big + g], [x + sm + g, y + big + g]];
+    rest.forEach((it, i) => spots[i] && wallCover(ctx, it.image, spots[i][0], spots[i][1], sm, o, letter(it)));
+    wallVinyl(ctx, lead, x + big + g, y + big + g, sm, o);
+    const lx = x + big + g + sm + 44;
+    const lw = RIGHT - lx;
+    const end = albumLegend(ctx, d, lead, lx, y + 22, lw, o, { label: 18, name: 44, sub: 22, lines: 3 });
+    albumRows(ctx, rest, lx, Math.max(end + 40, y + 380), lw, 1, 70, 52, o);
+    return;
+  }
+
+  // Quadrado Top 10: nº 1 grande e 2 a 7 em duas fileiras ao lado; 8, 9, 10 e o vinil embaixo, com a legenda.
+  const sm = 168, big = sm * 2 + g, x = M, y = 206;
+  wallCover(ctx, lead.image, x, y, big, o, letter(lead));
+  rest.slice(0, 6).forEach((it, i) => wallCover(ctx, it.image, x + big + g + (i % 3) * (sm + g), y + Math.floor(i / 3) * (sm + g), sm, o, letter(it)));
+  const rowY = y + big + g;
+  rest.slice(6).forEach((it, i) => wallCover(ctx, it.image, x + i * (sm + g), rowY, sm, o, letter(it)));
+  wallVinyl(ctx, lead, x + 3 * (sm + g), rowY, sm, o);
+  albumLegend(ctx, d, lead, M, rowY + sm + 56, INNER, o, { label: 20, name: 52, sub: 24, lines: 1 });
+}
+
+function drawRanking(ctx: Ctx, d: TopsCardData, o: TopsCardOptions) {
+  const items = d.items.slice(0, o.count);
+  const [lead, ...rest] = items;
+  if (!lead) return;
+  if (o.kind === "artists") drawArtists(ctx, d, lead, rest, o);
+  else if (o.kind === "tracks") drawTracks(ctx, d, items, o);
+  else drawAlbums(ctx, d, lead, rest, o);
 }
 
 // ---------------- Gêneros: cartaz de letras ----------------
@@ -499,68 +595,6 @@ function drawGenres(ctx: Ctx, d: TopsCardData, o: TopsCardOptions) {
   });
 }
 
-// ---------------- Quadrado ----------------
-
-/** Artistas no Quadrado: a foto do nº 1 ocupa a coluna da esquerda e a lista fica à direita. */
-function drawArtistsSquare(ctx: Ctx, d: TopsCardData, o: TopsCardOptions) {
-  const p = o.palette;
-  const f = o.font;
-  const dict = DICTS[o.lang];
-  const ten = o.count === 10;
-  const lead = d.items[0];
-  if (!lead) return;
-  const photoW = 450;
-
-  drawFill(ctx, lead.image, 0, 0, photoW, HS, 0.25, o, lead.name);
-  const side = ctx.createLinearGradient(0, 0, photoW, 0);
-  side.addColorStop(0, hexAlpha(p.room, 0));
-  side.addColorStop(0.6, hexAlpha(p.room, 0));
-  side.addColorStop(1, p.room);
-  ctx.fillStyle = side;
-  ctx.fillRect(0, 0, photoW + 1, HS);
-  const down = ctx.createLinearGradient(0, 0, 0, HS);
-  down.addColorStop(0, hexAlpha(p.room, 0.7));
-  down.addColorStop(0.16, hexAlpha(p.room, 0));
-  down.addColorStop(0.42, hexAlpha(p.room, 0));
-  down.addColorStop(0.86, p.room);
-  down.addColorStop(1, p.room);
-  ctx.fillStyle = down;
-  ctx.fillRect(0, 0, photoW + 1, HS);
-
-  drawHeader(ctx, d, o);
-
-  // Nome e números de baixo para cima, acima do rodapé.
-  const textW = photoW - M + 20;
-  const statSize = 26;
-  const pct = shareOfTotal(lead.playcount, d.periodTotal);
-  const stats: { s: string; c: string; weight: number }[] = [];
-  if (o.showNumbers) stats.push({ s: dict.units.plays(formatNumber(lead.playcount, o.lang), lead.playcount), c: p.accent, weight: 700 });
-  if (pct !== null) stats.push({ s: dict.tops.shareOfAll(pct), c: p.ink, weight: 500 });
-  let y = 948 - (stats.length - 1) * statSize * 1.35;
-  stats.forEach((st, i) => {
-    text(ctx, st.s, M, y + i * statSize * 1.35, { font: `${st.weight} ${statSize}px ${f}`, color: st.c, maxWidth: textW });
-  });
-  const nameSize = fitFontSize(ctx, lead.name, textW, 112, 44, (px) => `800 ${px}px ${f}`);
-  const nameY = y - (stats.length ? statSize + 18 : 0);
-  text(ctx, lead.name, M - 3, nameY, { font: `800 ${nameSize}px ${f}`, color: p.ink, maxWidth: textW + 3, spacing: -nameSize * 0.05 });
-  y = nameY - nameSize * 0.82 - 16;
-  const kind = dict.tops.cardTitles.artists ?? "top artistas";
-  text(ctx, kind, M, y, { font: `800 44px ${f}`, color: p.accent, spacing: -44 * 0.03 });
-  ctx.font = `800 44px ${f}`;
-  ctx.letterSpacing = `${-44 * 0.03}px`;
-  const kindW = ctx.measureText(kind).width;
-  ctx.letterSpacing = "0px";
-  text(ctx, ".", M + kindW + 2, y, { font: `800 44px ${f}`, color: p.ink });
-
-  const rest = d.items.slice(1, o.count);
-  const listTop = ten ? 126 : 150;
-  const height = (SQ_BOTTOM - listTop) / Math.max(4, rest.length);
-  drawRows(ctx, rest, lead.playcount, ten
-    ? { top: listTop, left: photoW + 30, height, image: "circle", imageSize: 56, rankSize: 24, nameSize: 30, detail: "none", detailSize: 0, barH: 6, barGap: 8, countSize: 24 }
-    : { top: listTop, left: photoW + 30, height, image: "circle", imageSize: 84, rankSize: 28, nameSize: 38, detail: "none", detailSize: 0, barH: 10, barGap: 12, countSize: 30 }, o);
-}
-
-/** Gêneros no Quadrado: a palavra à esquerda (tamanho = peso) e, ao lado, quem mais puxou o gênero. */
 function drawGenresSquare(ctx: Ctx, d: TopsCardData, o: TopsCardOptions) {
   const p = o.palette;
   const f = o.font;

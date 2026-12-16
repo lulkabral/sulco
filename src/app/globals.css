@@ -2,7 +2,8 @@
 
 /*
  * Identidade "Loja de discos viva" (docs/MARCA.md): funciona em modo claro (papel creme)
- * e modo escuro (sala escura), seguindo o aparelho por padrão ou a escolha em data-theme.
+ * e modo escuro (sala escura). O claro é o padrão (escolha do dono, 16/12/2026); o escuro só
+ * com o botão de tema, guardado em data-theme.
  * Use sempre estes tokens (bg-room, bg-card, bg-terra, bg-stage...) em vez de cores soltas.
  * As imagens geradas no canvas continuam usando src/lib/theme.ts e src/lib/recap/palettes.ts.
  */
@@ -305,7 +306,7 @@
 
 /* Padrão: modo claro (Papel / loja de discos). Contraste AA conferido em todos os pares. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --ui-room: #f4eee3;
   --ui-card: #faf6ee;
   --ui-card-2: #ede4d4;
@@ -345,50 +346,7 @@
   --accent-ink: #fff9f2;
 }
 
-/* Modo escuro automático quando o aparelho prefere escuro (e a pessoa não travou no claro). */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --ui-room: #0b0b0b;
-    --ui-card: #151515;
-    --ui-card-2: #1f1f1f;
-    --ui-rule: #262626;
-    --ui-line: #343434;
-    --ui-line-strong: #4a4a4a;
-    --ui-ink: #f4f4f3;
-    --ui-soft: #b4b4b1;
-    --ui-ink-faint: #9b9b97;
-    --ui-terra: #bc421a;
-    --ui-terra-hover: #d34e23;
-    --ui-terra-ink: #fff9f2;
-    --ui-terra-text: #f07d54;
-    --ui-cta: #e8a13a;
-    --ui-cta-hover: #f2b459;
-    --ui-cta-ink: #1d1204;
-    --ui-cta-badge: #1d1204;
-    --ui-cta-badge-ink: #e8a13a;
-    --ui-stage: #111111;
-    --ui-stage-card: #1b1b1b;
-    --ui-stage-line: #303030;
-    --ui-stage-ink: #f4f4f3;
-    --ui-stage-soft: #b4b4b1;
-    --ui-stage-faint: #9b9b97;
-    --ui-danger: #ff9b85;
-    --ui-trend-up: #3ecf7c;
-    --ui-trend-down: #f46666;
-    --ui-trend-new: #5ca4ff;
-    --ui-sec-album: #e8a13a;
-    --ui-sec-track: #5ca4ff;
-    --ui-bar-fill: rgba(244, 238, 230, 0.075);
-    --ui-bar-fill-hover: rgba(244, 238, 230, 0.12);
-    --focus-ring: var(--ui-ink); /* foco neutro: creme no escuro, carvão no claro */
-    --accent: #e8a13a;
-    --accent-hover: #f0b257;
-    --accent-ink: #2a1a05;
-  }
-}
-
-/* Escolha manual pelo botão de tema (valores explícitos nos dois lados para vencer qualquer cascata). */
+/* Escolha pelo botão de tema (valores explícitos nos dois lados para vencer qualquer cascata). */
 :root[data-theme="light"] {
   color-scheme: light;
   --ui-room: #f4eee3;
@@ -474,13 +432,6 @@
   --accent: var(--accent-l);
   --accent-hover: var(--accent-l-hover);
   --accent-ink: var(--accent-l-ink);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .accent-scope {
-    --accent: var(--accent-d);
-    --accent-hover: var(--accent-d-hover);
-    --accent-ink: var(--accent-d-ink);
-  }
 }
 :root[data-theme="dark"] .accent-scope {
   --accent: var(--accent-d);

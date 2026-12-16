@@ -3,7 +3,8 @@
 import { truncateText, wrapText } from "@/lib/canvas/text";
 import { drawWordmark, wordmarkWidth } from "@/lib/canvas/brandmark";
 import { TILE_COLORS } from "@/lib/theme";
-import type { Palette } from "./palettes";
+import { SYMBOL_AMBER } from "@/lib/brand-symbol";
+import { contrastRatio, type Palette } from "./palettes";
 
 export type Ctx = CanvasRenderingContext2D;
 
@@ -158,8 +159,12 @@ export function hexAlpha(hex: string, alpha: number): string {
 /** Tamanho da fonte do logo no rodapé. */
 const SIGNATURE_PX = 42;
 
-/** Rodapé comum: só o logo "sulco", à direita (sem endereço do site nem crédito, pedido do dono). */
+/**
+ * Rodapé comum: só o logo "sulco", à direita (sem endereço do site nem crédito, pedido do dono).
+ * No fundo âmbar (ou parecido, como o Âmbar do Beatback), o disco âmbar sumiria: vira a cor do texto.
+ */
 export function footer(ctx: Ctx, p: Palette, f: string, y = 1850) {
   const logoW = wordmarkWidth(ctx, SIGNATURE_PX);
-  drawWordmark(ctx, M + INNER - logoW, y + 2, SIGNATURE_PX, f, p.ink);
+  const lost = contrastRatio(SYMBOL_AMBER, p.room) < 1.8;
+  drawWordmark(ctx, M + INNER - logoW, y + 2, SIGNATURE_PX, f, p.ink, lost ? { disc: p.ink, mark: p.room } : undefined);
 }

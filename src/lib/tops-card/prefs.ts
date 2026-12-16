@@ -2,7 +2,8 @@
 // guardadas só no navegador do visitante (localStorage).
 
 import { parseVinylChoice, type VinylChoice } from "@/lib/vinyl-choice";
-import { COVER_PALETTE_ID, PALETTES } from "@/lib/recap/palettes";
+import { COVER_PALETTE_ID } from "@/lib/recap/palettes";
+import { ALL_PALETTES } from "@/lib/recap/press-palettes";
 import { TOPS_BACKGROUNDS, type TopsBackground } from "./aura";
 
 export const TOPS_CARD_KINDS = ["artists", "tracks", "albums", "genres"] as const;
@@ -54,7 +55,7 @@ export function parseTopsPrefs(raw: string | null): TopsPrefs {
     const validFormat = TOPS_FORMATS.includes(data.format as TopsCardFormat);
     const validCount = TOPS_COUNTS.includes(data.count as TopsCardCount);
     const validPalette =
-      data.paletteId === COVER_PALETTE_ID || PALETTES.some((p) => p.id === data.paletteId);
+      data.paletteId === COVER_PALETTE_ID || ALL_PALETTES.some((p) => p.id === data.paletteId);
     return {
       kind: validKind ? (data.kind as TopsCardKind) : DEFAULT_TOPS_PREFS.kind,
       format: validFormat ? (data.format as TopsCardFormat) : DEFAULT_TOPS_PREFS.format,

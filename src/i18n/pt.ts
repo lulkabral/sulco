@@ -361,8 +361,11 @@ export const pt = {
     format: "Formato",
     color: "Cor",
     coverColor: "Cor da capa",
-    layouts: { "toca-discos": "Toca-discos", mosaico: "Mosaico", lineup: "Lineup", classico: "Clássico" } as Record<string, string>,
-    palettes: { preto: "Preto", "meia-noite": "Meia-noite", vinho: "Vinho", papel: "Papel", lilas: "Lilás", esmeralda: "Esmeralda", tomate: "Tomate", menta: "Menta", ceu: "Céu", solar: "Solar" } as Record<string, string>,
+    layouts: { "toca-discos": "Toca-discos", mosaico: "Mosaico", lineup: "Lineup", classico: "Clássico", prensagem: "Prensagem" } as Record<string, string>,
+    /** Os dois pôsteres da Prensagem, como na contracapa do Beatback. */
+    pressStyle: "Pôster",
+    pressStyles: { press: "Prensagem", seal: "Selo" },
+    palettes: { preto: "Preto", "meia-noite": "Meia-noite", vinho: "Vinho", papel: "Papel", lilas: "Lilás", esmeralda: "Esmeralda", tomate: "Tomate", menta: "Menta", ceu: "Céu", solar: "Solar", "bb-rosa": "Rosa", "bb-cobalto": "Cobalto", "bb-ambar": "Âmbar", "bb-tomate": "Tomate vivo", "bb-turquesa": "Turquesa", "bb-lilas": "Lilás vivo", "bb-creme": "Creme", "bb-noite": "Noite" } as Record<string, string>,
     coloredVinyl: "Vinil colorido",
     cardPalette: "Paleta do card",
     vinylColor: "Cor do vinil",
@@ -412,6 +415,7 @@ export const pt = {
     shareTitle: (label: string) => `Meus álbuns: ${label.toLowerCase()}`,
   },
   tops: {
+    customize: "Personalizar",
     heading: "Cards de tops",
     building: "Montando o card…",
     completing: "Completando fotos e capas…",
@@ -473,6 +477,10 @@ export const pt = {
     /** Sem o @ (opção "Mostrar meu @ na imagem" desligada). */
     recapAnon: "Recap",
     presentsAnon: "sulco apresenta",
+    /** Texto em arco no selo de papel do vinil (formato Toca-discos). */
+    vinylLabel: { top: "sulco · recap", bottom: "33⅓ rpm" },
+    /** Formato Prensagem: adesivo do gênero e o número de prensagem. */
+    press: { genre: "meu gênero", number: (n: string) => `prensagem nº ${n}` },
     albumOf: {
       month: "O álbum do mês",
       year: "O álbum do ano",

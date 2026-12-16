@@ -8,7 +8,7 @@ import type { StandingPeriod, TrackProfile, TrackStandings } from "@/lib/lastfm/
 import { AllTime, PeriodFallback, Skeleton, TimelinePart } from "./ArtistSheet";
 import { Meter, OvImage, type OvItem } from "./parts";
 import { profileUrl, useProfilePart } from "./profile-data";
-import { Body, H4, Head, Kind, Title } from "./sheet-parts";
+import { Body, H4, Head, Kind, PartError, Title } from "./sheet-parts";
 
 const TRACK_PARTS = ["profile", "standings"] as const;
 
@@ -88,6 +88,8 @@ export function TrackSheet({
           <Skeleton label={s.historyLoading} />
         ) : data ? (
           <AllTime stats={data} oneIn={s.oneInTrack} extra={minutes ? s.listenTime(minutes) : null} />
+        ) : profile.status === "error" ? (
+          <PartError onRetry={profile.retry} className="mt-4" />
         ) : null}
 
         {more.length > 0 && (
@@ -125,7 +127,7 @@ export function TrackSheet({
         {data && <TimelinePart part={standings} current={current} />}
 
         <H4 className="mt-5">{s.thisPeriod}</H4>
-        {periodBlock ?? <PeriodFallback part={standings} current={current} />}
+        {periodBlock ?? (data || profile.status === "loading" ? <PeriodFallback part={standings} current={current} /> : null)}
       </Body>
     </>
   );

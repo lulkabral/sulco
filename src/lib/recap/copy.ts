@@ -40,3 +40,26 @@ export function shortTag(period: string, lang: Locale = "pt"): string {
 export function dateText(period: string, from: number, to: number, timeZone?: string, lang: Locale = "pt"): string {
   return period === "overall" ? formatSince(from, timeZone, lang) : formatDateRange(from, to, timeZone, lang);
 }
+
+/**
+ * O título já diz as datas? Mês ("Setembro de 2026"), ano ("2025") e dias livres
+ * ("10 – 20 out 2026") sim; os períodos que andam ("Últimos 30 dias", "Todo o tempo") não.
+ * Quando diz, o Toca-discos não repete a linha das datas.
+ */
+export function titleShowsDates(period: string): boolean {
+  return parseMonthId(period) !== null || parseYearId(period) !== null || parseDayRangeId(period) !== null;
+}
+
+/**
+ * A palavra do período na Prensagem, que vira o logo do card: "setembro" (mês), "2025" (ano),
+ * "30 dias", "11 dias"... (o resto, do rótulo curtinho em minúsculas).
+ */
+export function pressWord(period: string, lang: Locale = "pt"): string {
+  const locale = lang === "pt" ? "pt-BR" : lang;
+  const month = parseMonthId(period);
+  if (month) {
+    const name = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" }).format(Date.UTC(month.year, month.month - 1, 15));
+    return name.toLocaleLowerCase(locale);
+  }
+  return shortTag(period, lang).toLocaleLowerCase(locale);
+}

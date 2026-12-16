@@ -24,6 +24,8 @@ export function drawWordmark(
   fontPx: number,
   _font: string,
   inkColor: string,
+  /** Cores do disco e do "s" (padrão: âmbar e escuro, as da marca). */
+  colors?: { disc: string; mark: string },
 ): number {
   const L = LOCKUP_SVG;
   const k = fontPx / L.em;
@@ -34,19 +36,20 @@ export function drawWordmark(
   ctx.translate(x, top);
   ctx.scale(k, k);
 
-  ctx.fillStyle = SYMBOL_AMBER;
+  const disc = colors?.disc ?? SYMBOL_AMBER;
+  ctx.fillStyle = disc;
   ctx.beginPath();
   ctx.arc(L.disc.cx, L.disc.cy, L.disc.r, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = SYMBOL_DARK;
+  ctx.fillStyle = colors?.mark ?? SYMBOL_DARK;
   ctx.fill(new Path2D(L.sPath));
 
   if (realDisc >= SYMBOL_MINI_BELOW_PX) {
     ctx.beginPath();
     ctx.arc(L.disc.cx, L.disc.cy, L.ringRadius, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = SYMBOL_AMBER;
+    ctx.fillStyle = disc;
     ctx.beginPath();
     ctx.arc(L.disc.cx, L.disc.cy, L.holeRadius, 0, Math.PI * 2);
     ctx.fill();

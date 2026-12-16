@@ -5,6 +5,7 @@ import type { Locale } from "@/i18n/config";
 import { drawClassic } from "./layouts/classic";
 import { drawLineup } from "./layouts/lineup";
 import { drawMosaic } from "./layouts/mosaic";
+import { drawPress } from "./layouts/press";
 import { drawTurntable } from "./layouts/turntable";
 import { H, W } from "./helpers";
 import type { NumbersMode } from "./numbers";
@@ -25,6 +26,7 @@ export const RECAP_LAYOUTS = [
   { id: "mosaico", name: "Mosaico" },
   { id: "lineup", name: "Lineup" },
   { id: "classico", name: "Clássico" },
+  { id: "prensagem", name: "Prensagem" },
 ] as const;
 export type RecapLayoutId = (typeof RECAP_LAYOUTS)[number]["id"];
 export const DEFAULT_LAYOUT: RecapLayoutId = "toca-discos";
@@ -46,6 +48,8 @@ export type RecapData = {
   title: string;
   /** Ex.: "1 – 31 out 2026" ou "desde março de 2019". */
   dateText: string;
+  /** O título já diz as datas (mês, ano, dias livres)? Aí o Toca-discos não repete as datas. */
+  dateInTitle?: boolean;
   /** Rótulo curtinho do período, para o bloco do mosaico (ex.: "OUT 26", "7 DIAS"). */
   shortTag: string;
   /** Total de scrobbles do período (só aparece com "mostrar scrobbles"). */
@@ -62,13 +66,26 @@ export type RecapData = {
   covers: (HTMLImageElement | null)[];
   /** Top gêneros. undefined = ainda calculando; null = não deu para calcular; [] = artistas sem tags. */
   genres: string[] | null | undefined;
+  /** Palavra do período na Prensagem ("30 dias", "setembro", "2025"). */
+  pressWord?: string;
+  /** Semente do vinil manchado da Prensagem (usuário e período): o mesmo desenho a cada vez. */
+  seed?: string;
+  /** Quantos artistas, álbuns e músicas diferentes no período (null/ausente = sem a conta, ex.: ano pelos gráficos). */
+  counts?: RecapCounts | null;
 };
+
+export const PRESS_STYLES = ["press", "seal"] as const;
+export type PressStyle = (typeof PRESS_STYLES)[number];
+
+export type RecapCounts = { artists: number; albums: number; tracks: number };
 
 export type RecapOptions = {
   layout: RecapLayoutId;
   palette: Palette;
   /** Números na imagem (src/lib/recap/numbers.ts). Padrão "none": lembrar, não medir. */
   numbers: NumbersMode;
+  /** Pôster da Prensagem: o disco ao lado ("press", padrão) ou bem grande vindo de cima ("seal"). */
+  pressStyle?: PressStyle;
   /** Cor opcional do vinil no formato Toca-discos (null/ausente = vinil preto clássico). */
   vinylColor?: string | null;
   /** Família da fonte (DM Sans), já carregada. */
@@ -86,6 +103,7 @@ const DRAW: Record<RecapLayoutId, (ctx: CanvasRenderingContext2D, d: RecapData, 
   "toca-discos": drawTurntable,
   mosaico: drawMosaic,
   lineup: drawLineup,
+  prensagem: drawPress,
 };
 
 export function drawRecap(canvas: HTMLCanvasElement, data: RecapData, options: RecapOptions): void {

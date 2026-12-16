@@ -6,7 +6,7 @@ import { SiteFooter, X_AUTHOR, X_SITE } from "@/components/SiteFooter";
 import { LocaleProvider } from "@/i18n/client";
 import { HTML_LANG, LOCALES, OG_LOCALE } from "@/i18n/config";
 import { getI18n } from "@/i18n/server";
-import { THEME_INIT_SCRIPT } from "@/lib/theme-mode";
+import { THEME_COLORS, THEME_INIT_SCRIPT } from "@/lib/theme-mode";
 import { SITE_URL } from "@/lib/site";
 import "../globals.css";
 
@@ -52,13 +52,10 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-/** Cor da barra do navegador no celular, acompanhando o tema claro ou escuro. */
+/** Cor da barra do navegador no celular: a do claro (padrão); o escuro troca pelo script do tema. */
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F4EEE3" },
-    { media: "(prefers-color-scheme: dark)", color: "#14110E" },
-  ],
-  colorScheme: "light dark",
+  themeColor: THEME_COLORS.light,
+  colorScheme: "light",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {

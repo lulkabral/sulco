@@ -334,29 +334,40 @@ async function handleArtistProfile(params: URLSearchParams): Promise<Response> {
 /**
  * Ficha em partes (NDJSON): a 1ª linha ("profile") já pronta, e cada uma das outras assim que a
  * promessa dela terminar (na ordem em que terminam). Uma promessa que falha manda null: a ficha
- * mostra o erro só daquela parte.
- * O cache é o mesmo das outras fichas.
+ * mostra o erro só daquela parte, com "Tentar de novo".
+ * Sem cache na CDN nem no navegador: o cabeçalho sai antes de saber se todas as partes deram
+ * certo, e uma falha guardada mostraria a ficha errada por vários minutos. Os dados do Last.fm
+ * por trás já ficam no cache do servidor ("use cache"), então abrir de novo continua rápido.
  */
 function partsResponse(profile: unknown, later: Record<string, Promise<unknown>>): Response {
   const encoder = new TextEncoder();
+  let open = true;
+  const send = (controller: ReadableStreamDefaultController<Uint8Array>, name: string, data: unknown) => {
+    if (!open) return;
+    try {
+      controller.enqueue(encoder.encode(encodePart(name, data)));
+    } catch {
+      open = false; // A pessoa fechou a ficha: o resto não tem para quem ir.
+    }
+  };
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      controller.enqueue(encoder.encode(encodePart("profile", profile)));
+      send(controller, "profile", profile);
       await Promise.all(
         Object.entries(later).map(([name, promise]) =>
-          promise
-            .catch(() => null)
-            .then((data) => controller.enqueue(encoder.encode(encodePart(name, data)))),
+          promise.catch(() => null).then((data) => send(controller, name, data)),
         ),
       );
-      controller.close();
+      if (open) controller.close();
+    },
+    cancel() {
+      open = false;
     },
   });
-  const seconds = CACHE_SECONDS.short;
   return new Response(stream, {
     headers: {
       "Content-Type": "application/x-ndjson; charset=utf-8",
-      "Cache-Control": `public, max-age=${CACHE_SECONDS.browserShort}, s-maxage=${seconds}, stale-while-revalidate=${seconds * 2}`,
+      "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
     },
   });

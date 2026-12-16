@@ -2,7 +2,7 @@
 // card fica em stories.ts (Stories e Quadrado).
 
 import type { Locale } from "@/i18n/config";
-import type { Palette } from "@/lib/recap/palettes";
+import { contrastRatio, type Palette } from "@/lib/recap/palettes";
 import { text, type Ctx } from "@/lib/recap/helpers";
 import type { MastheadLayout } from "./layout";
 import type { TopsBackground } from "./aura";
@@ -82,10 +82,12 @@ export function drawFooter(ctx: Ctx, m: MastheadLayout, o: TopsCardOptions) {
   const discCx = wordX - 2 - discR;
   const discCy = centerY;
 
+  // No fundo âmbar (ex.: o Âmbar do Beatback), o disco âmbar sumiria: vira a cor do texto.
+  const lost = contrastRatio(AMBER, p.room) < 1.8;
   ctx.save();
   ctx.beginPath();
   ctx.arc(discCx, discCy, discR, 0, Math.PI * 2);
-  ctx.fillStyle = AMBER;
+  ctx.fillStyle = lost ? p.ink : AMBER;
   ctx.fill();
 
   ctx.beginPath();
@@ -103,7 +105,7 @@ export function drawFooter(ctx: Ctx, m: MastheadLayout, o: TopsCardOptions) {
   const sSize = stories ? 46 : 36;
   text(ctx, "s", discCx, discCy + Math.round(sSize * 0.3), {
     font: `700 ${sSize}px ${f}`,
-    color: DARK_ON_AMBER,
+    color: lost ? p.room : DARK_ON_AMBER,
     align: "center",
   });
   ctx.restore();
