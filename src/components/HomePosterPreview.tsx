@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n/client";
 import { pageFontFamily, waitForFonts } from "@/lib/canvas/image";
 import { drawGrid } from "@/lib/grid/draw";
 import { periodLabel } from "@/lib/periods";
-import { albumHeading, dateText, shortTag } from "@/lib/recap/copy";
+import { albumHeading, dateText, pressWord, shortTag } from "@/lib/recap/copy";
 import { paletteFromCover } from "@/lib/recap/cover-color";
 import { drawRecap, RECAP_HEIGHT, RECAP_SCALE, RECAP_WIDTH, type RecapListItem } from "@/lib/recap/draw";
 
@@ -18,7 +18,7 @@ import { COVER_PALETTE_ID, paletteById, type Palette } from "@/lib/recap/palette
 import type { TrendingCover } from "@/lib/trending";
 
 /** Abas do palco. "grade" é a grade de álbuns; o resto, formatos do recap. */
-const STAGE_TABS = ["toca-discos", "lineup", "mosaico", "grade"] as const;
+const STAGE_TABS = ["toca-discos", "prensagem", "lineup", "mosaico", "grade"] as const;
 type StageTab = (typeof STAGE_TABS)[number];
 
 /** Paletas fixas mostradas no palco (além da opção dinâmica "Cor da capa"). */
@@ -155,6 +155,9 @@ export function HomePosterPreview({ covers, images, offset, vinylColor = null, o
         title: periodLabel(EXAMPLE_PERIOD, lang),
         dateText: dateText(EXAMPLE_PERIOD, now - 30 * DAY, now, undefined, lang),
         shortTag: shortTag(EXAMPLE_PERIOD, lang),
+        pressWord: pressWord(EXAMPLE_PERIOD, lang),
+        // O vinil prensado muda com o disco escolhido na vitrine (mesma semente, mesmo desenho).
+        seed: `${t.home.exampleUser}-${items[0]?.cover.name ?? ""}`,
         total: 0,
         minutes: null,
         albumHeading: albumHeading(EXAMPLE_PERIOD, lang),
@@ -202,7 +205,7 @@ export function HomePosterPreview({ covers, images, offset, vinylColor = null, o
               aria-pressed={active}
               onClick={() => selectTab(id)}
               className={
-                "relative z-10 flex-auto whitespace-nowrap rounded-full px-2 py-1.5 text-center text-xs font-bold transition-colors duration-200 ease-smooth sm:px-3.5 sm:py-2 sm:text-sm " +
+                "relative z-10 flex-auto whitespace-nowrap rounded-full px-[3px] py-1.5 text-center text-[11px] font-bold min-[400px]:px-2 min-[400px]:text-xs transition-colors duration-200 ease-smooth sm:px-3.5 sm:py-2 sm:text-sm " +
                 (active
                   ? "bg-stage-ink text-stage group-data-[ready]/rail:bg-transparent"
                   : "text-stage-soft hover:text-stage-ink")
