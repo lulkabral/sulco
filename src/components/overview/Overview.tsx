@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CardShortcut } from "@/components/CardShortcut";
 import { useResolvedRankChanges, type RankChangesInput } from "@/components/RankTrend";
 import { useI18n } from "@/i18n/client";
@@ -73,22 +73,6 @@ const TONE = { artists: "var(--color-terra-text)", albums: "var(--ui-sec-album)"
 /** Nº 2 em diante embaixo da prateleira: 9 no celular (3 × 3); no computador, 8 (2 fileiras de 4). */
 const ALBUM_REST = 9;
 
-/** Largura em que a Visão geral vira duas colunas (o `lg` do Tailwind). */
-const WIDE_QUERY = "(min-width: 1024px)";
-
-/** true no computador (duas colunas). No servidor e na 1ª pintura, false (ordem do celular). */
-function useWide() {
-  return useSyncExternalStore(
-    (onChange) => {
-      const mq = window.matchMedia(WIDE_QUERY);
-      mq.addEventListener("change", onChange);
-      return () => mq.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia(WIDE_QUERY).matches,
-    () => false,
-  );
-}
-
 /**
  * Aba "Visão geral": as estatísticas do período, para a pessoa ver tudo aqui mesmo.
  * Agora (últimas músicas), Em números (dia a dia e hora favorita), Destaques, Artistas,
@@ -98,7 +82,6 @@ function useWide() {
 export function Overview(props: OverviewProps) {
   const { username, period, cardPeriod, periodLabel, range, total, artistCount, albumCount, trackCount, artists, tracks, albums } = props;
   const { lang, t } = useI18n();
-  const wide = useWide();
   const counted = (n: number | null) => (n ? t.overview.distinct(formatNumber(n, lang)) : null);
   // Pilha de fichas: a de cima é a aberta. Abrir de fora da ficha começa a pilha; abrir de
   // dentro (ex.: um álbum na ficha do artista) empilha, e "Voltar" tira a de cima.
@@ -115,7 +98,7 @@ export function Overview(props: OverviewProps) {
   useEffect(() => {
     if (props.scrobbles || !short) return;
     const controller = new AbortController();
-    loadScrobblesUpTo(username, range, OVERVIEW_MAX_PAGES, controller.signal)
+    loadScrobblesUpTo(username, range, OVERVIEW_MAX_PAGES, controller.signal, total)
       .then((list) => !controller.signal.aborted && setFetched(list ? { status: "ready", scrobbles: list } : { status: "tooMany" }))
       .catch(() => !controller.signal.aborted && setFetched({ status: "error" }));
     return () => controller.abort();
@@ -149,10 +132,9 @@ export function Overview(props: OverviewProps) {
         )
       : "";
 
-  const nowCard = (strip: boolean) => (
+  const nowCard = (
     <NowCard
       username={username}
-      strip={strip}
       onOpen={(track: RecentTrack) => setOpened({ kind: "recent", track })}
       onOpenArtist={(name) => setOpened({ kind: "artistName", name })}
     />
@@ -172,20 +154,19 @@ export function Overview(props: OverviewProps) {
     />
   );
   const highlightsCard = highlights.length > 0 && (
-    <HighlightsCard list={highlights} artists={artists} tracks={tracks} dayLabel={dayLabel} onOpen={setOpened} wide={wide} />
+    <HighlightsCard list={highlights} artists={artists} tracks={tracks} dayLabel={dayLabel} onOpen={setOpened} />
   );
-  const artistsCard = (from: 0 | 1) =>
-    artists.length > from && (
-      <OvCard
-        id="ov-artistas"
-        title={t.lists.artists}
-        tone={TONE.artists}
-        count={counted(artistCount)}
-        aside={<CardShortcut href={cardHref("artists")} listName={t.lists.artists} />}
-      >
-        <ArtistsBlock artists={artists} changes={artistChanges} total={total} from={from} onOpen={(index) => setOpened({ kind: "artist", index })} />
-      </OvCard>
-    );
+  const artistsCard = artists.length > 0 && (
+    <OvCard
+      id="ov-artistas"
+      title={t.lists.artists}
+      tone={TONE.artists}
+      count={counted(artistCount)}
+      aside={<CardShortcut href={cardHref("artists")} listName={t.lists.artists} />}
+    >
+      <ArtistsBlock artists={artists} changes={artistChanges} total={total} onOpen={(index) => setOpened({ kind: "artist", index })} />
+    </OvCard>
+  );
   const albumsCard = albums.length > 0 && (
     <OvCard
       id="ov-albuns"
@@ -194,7 +175,7 @@ export function Overview(props: OverviewProps) {
       count={counted(albumCount)}
       aside={<CardShortcut href={cardHref("albums")} listName={t.lists.albums} />}
     >
-      <AlbumsBlock albums={albums} changes={albumChanges} wide={wide} onOpen={(index) => setOpened({ kind: "album", index })} />
+      <AlbumsBlock albums={albums} changes={albumChanges} onOpen={(index) => setOpened({ kind: "album", index })} />
     </OvCard>
   );
   const tracksCard = tracks.length > 0 && (
@@ -211,13 +192,13 @@ export function Overview(props: OverviewProps) {
   const genresCard = <GenresCard genres={props.genres} href={cardHref("genres")} />;
   const makeCard = (
     <OvCard id="ov-criar" title={t.overview.makeImage}>
-      <div className={`grid gap-2 ${wide ? "grid-cols-1" : "grid-cols-3"}`}>
+      <div className="grid grid-cols-3 gap-2 lg:grid-cols-1">
         {(["recap", "grade", "tops"] as const satisfies readonly Tab[]).map((tab) => (
           <Link
             key={tab}
             href={userPageHref(username, tab, period, lang)}
             scroll={false}
-            className={`rounded-2xl bg-card-2 p-3 text-[13px] leading-snug text-soft transition-colors duration-200 ease-smooth hover:bg-line ${wide ? "" : "min-h-18"}`}
+            className="min-h-18 rounded-2xl bg-card-2 p-3 text-[13px] leading-snug text-soft transition-colors duration-200 ease-smooth hover:bg-line lg:min-h-0"
           >
             <b className="block text-[15px] text-ink">{t.profile.tabs[tab]}</b>
             {t.overview.make[tab]}
@@ -245,42 +226,31 @@ export function Overview(props: OverviewProps) {
     />
   );
 
-  // Computador: faixas lidas de cima para baixo, cada uma fechada em si (sem buraco entre colunas).
-  if (wide) {
-    const pair = Boolean(artists.length > 1 && tracks.length > 0);
-    return (
-      <div className="grid grid-cols-12 gap-4">
-        <div className="col-span-12">{nowCard(true)}</div>
-        {artists.length > 0 && (
-          <div className="relative col-span-7 min-h-[26rem]">
-            <ArtistHero artist={artists[0]} change={artistChanges?.[0]} total={total} big onOpen={() => setOpened({ kind: "artist", index: 0 })} />
-          </div>
-        )}
-        <div className={`${artists.length > 0 ? "col-span-5" : "col-span-12"} [&>section]:h-full`}>{numbersCard}</div>
-        {highlightsCard && <div className="col-span-12">{highlightsCard}</div>}
-        {artists.length > 1 && <div className={`${pair ? "col-span-6" : "col-span-12"} [&>section]:h-full`}>{artistsCard(1)}</div>}
-        {tracksCard && <div className={`${pair ? "col-span-6" : "col-span-12"} [&>section]:h-full`}>{tracksCard}</div>}
-        {albumsCard && <div className="col-span-12">{albumsCard}</div>}
-        <div className="col-span-12 flex gap-4">
-          <div className="min-w-0 flex-[2] empty:hidden">{genresCard}</div>
-          <div className="min-w-0 flex-1">{makeCard}</div>
-        </div>
-        {sheet}
-      </div>
-    );
-  }
-
-  // Celular (e telas estreitas): uma coluna, na ordem de leitura.
+  // Uma montagem só, e o CSS decide a forma: assim a página já sai do servidor certa em qualquer
+  // tela, sem trocar de desenho depois de aparecer.
+  // - Computador (lg): faixas lidas de cima para baixo, cada uma fechada em si, em 12 colunas.
+  // - Celular e telas estreitas: uma coluna; os `max-lg:order-*` põem Álbuns antes de Músicas.
+  const half = artists.length > 1 && tracks.length > 0 ? "lg:col-span-6" : "lg:col-span-12";
   return (
-    <div className="grid gap-4">
-      {nowCard(false)}
-      {numbersCard}
-      {highlightsCard}
-      {artistsCard(0)}
-      {albumsCard}
-      {tracksCard}
-      {genresCard}
-      {makeCard}
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div className="min-w-0 empty:hidden lg:col-span-12">{nowCard}</div>
+      {artists.length > 0 && (
+        // Abertura do computador; no celular o nº 1 fica dentro do cartão Artistas.
+        <div className="relative hidden min-h-[26rem] lg:col-span-7 lg:block">
+          <ArtistHero artist={artists[0]} change={artistChanges?.[0]} total={total} big onOpen={() => setOpened({ kind: "artist", index: 0 })} />
+        </div>
+      )}
+      <div className={`min-w-0 ${artists.length > 0 ? "lg:col-span-5" : "lg:col-span-12"} lg:[&>section]:h-full`}>{numbersCard}</div>
+      {highlightsCard && <div className="min-w-0 lg:col-span-12">{highlightsCard}</div>}
+      {artistsCard && (
+        <div className={`min-w-0 ${artists.length > 1 ? half : "lg:hidden"} lg:[&>section]:h-full`}>{artistsCard}</div>
+      )}
+      {tracksCard && <div className={`min-w-0 max-lg:order-2 ${half} lg:[&>section]:h-full`}>{tracksCard}</div>}
+      {albumsCard && <div className="min-w-0 max-lg:order-1 lg:col-span-12">{albumsCard}</div>}
+      <div className="contents lg:col-span-12 lg:flex lg:gap-4">
+        <div className="min-w-0 empty:hidden max-lg:order-3 lg:flex-[2]">{genresCard}</div>
+        <div className="min-w-0 max-lg:order-4 lg:flex-1">{makeCard}</div>
+      </div>
       {sheet}
     </div>
   );
@@ -407,6 +377,13 @@ function NumbersCard({
             </>
           )}
         </>
+      ) : rhythm.status === "loading" && total > 0 && total <= OVERVIEW_MAX_PAGES * 200 ? (
+        // Guarda o lugar do dia a dia e da hora favorita: o que vem embaixo não pula quando eles chegam.
+        <div aria-busy className="mt-5 flex min-h-[21.25rem] flex-col gap-3">
+          <p className="text-sm text-soft">{t.overview.rhythmLoading}</p>
+          <span aria-hidden className="block h-28 rounded-2xl bg-card-2 motion-safe:animate-pulse" />
+          <span aria-hidden className="block flex-1 rounded-2xl bg-card-2 opacity-60 motion-safe:animate-pulse" />
+        </div>
       ) : (
         <p className="mt-4 text-sm text-soft">
           {rhythm.status === "loading"
@@ -437,15 +414,12 @@ function HighlightsCard({
   tracks,
   dayLabel,
   onOpen,
-  wide = false,
 }: {
   list: Highlight[];
   artists: OvItem[];
   tracks: OvItem[];
   dayLabel: (index: number) => string;
   onOpen: (o: Opened) => void;
-  /** Computador: todos lado a lado (até 4 por fileira), sem setas. */
-  wide?: boolean;
 }) {
   const { lang, t } = useI18n();
   const hl = t.overview.hl;
@@ -502,8 +476,8 @@ function HighlightsCard({
       id="ov-destaques"
       title={t.overview.highlights}
       aside={
-        cards.length > 1 && !wide ? (
-          <span className="flex gap-1.5">
+        cards.length > 1 ? (
+          <span className="flex gap-1.5 lg:hidden">
             <button type="button" onClick={() => step(-1)} aria-label={t.overview.prevHighlight} className="flex h-9 w-11 items-center justify-center rounded-full border border-line text-soft hover:text-ink">
               ←
             </button>
@@ -514,17 +488,18 @@ function HighlightsCard({
         ) : null
       }
     >
+      {/* Celular: cartões que deslizam. Computador: todos lado a lado (até 4 por fileira), sem setas. */}
       <div
         ref={deck}
-        className={wide ? "grid gap-2.5" : "-mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-5 sm:px-5"}
-        style={wide ? { gridTemplateColumns: `repeat(${cards.length > 4 ? 3 : cards.length}, minmax(0, 1fr))` } : undefined}
+        className="-mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-5 sm:px-5 lg:mx-0 lg:grid lg:snap-none lg:overflow-visible lg:p-0"
+        style={{ gridTemplateColumns: `repeat(${cards.length > 4 ? 3 : cards.length}, minmax(0, 1fr))` }}
       >
         {cards.map((c, i) => (
           <button
             key={c.key}
             type="button"
             onClick={() => onOpen(c.open)}
-            className={`flex min-h-26 items-center gap-3 rounded-[20px] p-3.5 text-left ${wide ? "min-w-0" : "max-w-[19rem] flex-[0_0_80%] snap-start"} ${i === 0 ? "bg-terra text-terra-ink" : "bg-card-2 text-ink"}`}
+            className={`flex min-h-26 items-center gap-3 rounded-[20px] p-3.5 max-w-[19rem] flex-[0_0_80%] snap-start text-left lg:max-w-none lg:min-w-0 ${i === 0 ? "bg-terra text-terra-ink" : "bg-card-2 text-ink"}`}
           >
             {c.item ? (
               <OvImage
@@ -565,28 +540,28 @@ function ArtistsBlock({
   changes,
   total,
   onOpen,
-  from = 0,
 }: {
   artists: OvItem[];
   changes: (RankChange | null)[] | null;
   total: number;
   onOpen: (index: number) => void;
-  /** 1 = só a lista do nº 2 em diante (no computador, o nº 1 está na abertura). */
-  from?: 0 | 1;
 }) {
   const { lang, t } = useI18n();
   const fmt = (n: number) => formatNumber(n, lang);
   const [expanded, setExpanded] = useState(false);
   const hero = artists[0];
-  const rowStart = from === 1 ? 1 : 5;
-  const rows = artists.slice(rowStart, expanded ? undefined : ARTIST_ROWS);
+  // Celular: o nº 1 grande, do 2 ao 5 em fotos e o resto em lista. Computador: o nº 1 está na
+  // abertura da página, e a lista vai do nº 2 em diante.
+  const rows = artists.slice(1, expanded ? undefined : ARTIST_ROWS);
 
   return (
     <>
-      {from === 0 && <ArtistHero artist={hero} change={changes?.[0]} total={total} onOpen={() => onOpen(0)} />}
+      <div className="lg:hidden">
+        <ArtistHero artist={hero} change={changes?.[0]} total={total} onOpen={() => onOpen(0)} />
+      </div>
 
-      {from === 0 && artists.length > 1 && (
-        <div className="mt-3 grid grid-cols-2 gap-x-2.5 gap-y-3">
+      {artists.length > 1 && (
+        <div className="mt-3 grid grid-cols-2 gap-x-2.5 gap-y-3 lg:hidden">
           {artists.slice(1, 5).map((a, i) => {
             const change = changes?.[i + 1];
             return (
@@ -606,10 +581,10 @@ function ArtistsBlock({
       )}
 
       {rows.length > 0 && (
-        <ol className={from === 1 ? "-mt-2" : "mt-3"}>
+        <ol className={`mt-3 lg:-mt-2 ${artists.length > 5 ? "" : "max-lg:hidden"}`}>
           {rows.map((a, i) => (
-            <li key={a.name} className={from === 1 ? "[&:first-child>button]:border-t-0" : undefined}>
-              <ItemRow item={a} index={i + rowStart} change={changes?.[i + rowStart]} max={artists[0].playcount} round onOpen={onOpen} />
+            <li key={a.name} className={`lg:[&:first-child>button]:border-t-0 ${i < 4 ? "max-lg:hidden" : ""}`}>
+              <ItemRow item={a} index={i + 1} change={changes?.[i + 1]} max={artists[0].playcount} round onOpen={onOpen} />
             </li>
           ))}
         </ol>
@@ -712,13 +687,10 @@ function AlbumsBlock({
   albums,
   changes,
   onOpen,
-  wide = false,
 }: {
   albums: OvItem[];
   changes: (RankChange | null)[] | null;
   onOpen: (index: number) => void;
-  /** Computador: a prateleira à esquerda e as capas seguintes (2 fileiras de 4) à direita. */
-  wide?: boolean;
 }) {
   const { lang, t } = useI18n();
   const fmt = (n: number) => formatNumber(n, lang);
@@ -727,16 +699,17 @@ function AlbumsBlock({
   const rest = albums.slice(1, expanded ? undefined : 1 + ALBUM_REST);
   return (
     <>
-      <div className={wide ? "grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-center gap-8" : undefined}>
+      {/* Computador: a prateleira à esquerda e as capas seguintes (2 fileiras de 4) à direita. */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-8">
       {/* Prateleira: a capa do nº 1 com o vinil saindo por trás, e o nome e os plays ao lado. */}
       <button
         type="button"
         onClick={() => onOpen(0)}
         aria-label={t.overview.open(first.name)}
-        className={`grid w-full items-center gap-4 text-left ${wide ? "grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-5" : "grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] sm:gap-6"}`}
+        className="grid w-full grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-center gap-4 text-left sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] sm:gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-5"
       >
-        <span className={`relative block aspect-square ${wide ? "w-[70%]" : "w-[70%] sm:w-[64%]"}`}>
-          <span aria-hidden className={`ov-shelf-vinyl absolute top-[5%] block aspect-square ${wide ? "left-[50%] w-[82%]" : "left-[56%] w-[80%] sm:w-[90%]"}`} />
+        <span className="relative block aspect-square w-[70%] sm:w-[64%] lg:w-[70%]">
+          <span aria-hidden className="ov-shelf-vinyl absolute top-[5%] left-[56%] block aspect-square w-[80%] sm:w-[90%] lg:left-[50%] lg:w-[82%]" />
           <span className="relative block size-full overflow-hidden rounded-md bg-card-2 shadow-[0_14px_30px_rgb(0_0_0/0.4)]">
             <OvImage image={first.image} lookup={first.lookup} name={first.name} size={600} className="size-full text-4xl" />
           </span>
@@ -755,7 +728,7 @@ function AlbumsBlock({
       </button>
 
       {rest.length > 0 && (
-        <div className={`grid gap-x-2.5 gap-y-3.5 ${wide ? "grid-cols-4" : "mt-4 grid-cols-3 border-t border-rule pt-4 sm:grid-cols-4"}`}>
+        <div className="mt-4 grid grid-cols-3 gap-x-2.5 gap-y-3.5 border-t border-rule pt-4 sm:grid-cols-4 lg:mt-0 lg:border-t-0 lg:pt-0">
           {rest.map((a, k) => {
             const i = k + 1;
             // O nº 10 só completa o 3 × 3 do celular; no computador as fileiras são de 4.

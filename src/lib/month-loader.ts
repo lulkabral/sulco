@@ -20,6 +20,8 @@ import { MAX_SCROBBLE_PAGES } from "@/lib/lastfm/validate";
 
 /** Máximo de pedidos ao mesmo tempo (regra do projeto: 3 a 4). */
 const CONCURRENCY = 3;
+/** Scrobbles por página da nossa rota (o mesmo do servidor, `client.ts`). */
+const SCROBBLES_PER_PAGE = 200;
 
 /** Erro de uma das nossas rotas, com o nosso código. */
 export class ApiCallError extends Error {
@@ -95,15 +97,18 @@ export async function loadMonthScrobbles(
 }
 
 /**
- * Scrobbles do intervalo para a Visão geral (dia a dia e fichas). Busca a 1ª página e,
- * se o intervalo tiver mais de `maxPages` páginas, para ali e devolve null (não vale o custo).
- * Senão, busca o resto, 3 por vez.
+ * Scrobbles do intervalo para a Visão geral (dia a dia e fichas), 3 páginas por vez. Se o
+ * intervalo tiver mais de `maxPages` páginas, devolve null (não vale o custo).
+ * `expectedTotal` (os scrobbles do período, que a página já sabe) diz quantas páginas pedir sem
+ * esperar pela 1ª. Quem manda continua sendo a contagem que vem nas respostas: página que faltar
+ * é buscada depois, e pedir uma a mais só traz uma lista vazia.
  */
 export async function loadScrobblesUpTo(
   username: string,
   range: { from: number; to: number },
   maxPages: number,
   signal: AbortSignal,
+  expectedTotal = 0,
 ): Promise<Scrobble[] | null> {
   const pageUrl = (page: number) =>
     `/api/lastfm/scrobbles?${new URLSearchParams({
@@ -112,11 +117,18 @@ export async function loadScrobblesUpTo(
       to: String(range.to),
       page: String(page),
     })}`;
-  const first = await getJson<ScrobblePage>(pageUrl(1), signal);
-  if (first.totalPages > Math.min(maxPages, MAX_SCROBBLE_PAGES)) return null;
-  const rest = Array.from({ length: Math.max(first.totalPages - 1, 0) }, (_, i) => i + 2);
-  const pages = await mapWithLimit(rest, CONCURRENCY, async (page) => (await getJson<ScrobblePage>(pageUrl(page), signal)).tracks);
-  return [...first.tracks, ...pages.flat()].filter((s) => s.playedAt > 0);
+  const limit = Math.min(maxPages, MAX_SCROBBLE_PAGES);
+  const load = (pages: number[]) => mapWithLimit(pages, CONCURRENCY, (page) => getJson<ScrobblePage>(pageUrl(page), signal));
+  const pagesFrom = (from: number, to: number) => Array.from({ length: Math.max(to - from + 1, 0) }, (_, i) => from + i);
+
+  const expected = Math.max(1, Math.ceil(expectedTotal / SCROBBLES_PER_PAGE));
+  // Perto do limite (ou acima), a 1ª página decide se vale buscar o resto.
+  const upfront = expected < limit ? expected : 1;
+  const got = await load(pagesFrom(1, upfront));
+  const totalPages = got[0].totalPages;
+  if (totalPages > limit) return null;
+  got.push(...(await load(pagesFrom(upfront + 1, totalPages))));
+  return got.flatMap((p) => p.tracks).filter((s) => s.playedAt > 0);
 }
 
 /**

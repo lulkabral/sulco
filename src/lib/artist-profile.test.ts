@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { albumTrackPlays, creditsArtist, heardTracks, looseTrackKey, itemsOfArtist, listenMinutes, previousMonth, profileTags, sameTrack, standingOf, trackKey } from "./artist-profile";
+import { albumTrackPlays, artistStanding, creditsArtist, enoughOfArtist, favoriteAlbums, favoriteTracks, heardTracks, looseTrackKey, itemsOfArtist, listenMinutes, previousMonth, profileTags, sameTrack, standingOf, trackKey } from "./artist-profile";
 
 const artists = [
   { name: "ROSALÍA", playcount: 120 },
@@ -214,5 +214,38 @@ describe("heardTracks", () => {
   });
   it("ninguém ouviu: lista vazia", () => {
     expect(heardTracks([{ plays: 0 }, { plays: null }])).toEqual([]);
+  });
+});
+
+describe("favoritas e tabela do artista a partir das listas da pessoa", () => {
+  const tracks = [
+    { name: "Contact", artist: "Kelela", playcount: 9 },
+    { name: "Hentai", artist: "ROSALÍA", playcount: 8 },
+    { name: "idea 1", artist: "kelela", playcount: 5 },
+  ];
+
+  it("favoritas na ordem da lista, só do artista", () => {
+    expect(favoriteTracks(tracks, ["Kelela"])).toEqual([
+      { name: "Contact", plays: 9 },
+      { name: "idea 1", plays: 5 },
+    ]);
+    expect(favoriteAlbums([{ name: "Raven", artist: "Kelela", playcount: 3 }], ["Kelela"])).toEqual([
+      { name: "Raven", plays: 3, imageUrl: null },
+    ]);
+  });
+
+  it("para de ler quando tem itens que bastam ou quando a soma fecha", () => {
+    expect(enoughOfArtist(["Kelela"], 2, null)(tracks)).toBe(true);
+    expect(enoughOfArtist(["Kelela"], 10, 14)(tracks)).toBe(true);
+    expect(enoughOfArtist(["Kelela"], 10, 15)(tracks)).toBe(false);
+    expect(enoughOfArtist(["Kelela"], 10, null)(tracks)).toBe(false);
+  });
+
+  it("fora da lista: 0 só se ela está inteira; em Sempre, os plays vêm da ficha", () => {
+    const items = [{ name: "ROSALÍA", playcount: 8 }];
+    expect(artistStanding("7day", { items, complete: true }, ["Kelela"], 30)).toEqual({ period: "7day", plays: 0, rank: null });
+    expect(artistStanding("7day", { items, complete: false }, ["Kelela"], 30)).toEqual({ period: "7day", plays: null, rank: null });
+    expect(artistStanding("overall", { items, complete: false }, ["Kelela"], 30)).toEqual({ period: "overall", plays: 30, rank: null });
+    expect(artistStanding("7day", { items, complete: true }, ["rosalía"], 30)).toEqual({ period: "7day", plays: 8, rank: 1 });
   });
 });

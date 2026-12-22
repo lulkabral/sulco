@@ -10,12 +10,14 @@ import { useBeatbackCountdown } from "./useBeatbackCountdown";
  * (cobalto, creme, âmbar e rosa):
  * - antes da estreia (30/11/2026, 09h de Brasília): "vem aí", contagem grande e link da prévia;
  * - depois: vira o convite "já está no ar", com o link para ouvir o ano.
+ * Como a estreia já passou, o servidor (que não sabe a hora) manda direto a versão "já está no ar":
+ * assim a faixa não muda de tamanho depois que a página aparece.
  */
 export function HomeBeatbackBanner() {
   const { t, href } = useI18n();
   const parts = useBeatbackCountdown();
   const b = t.beatbackBanner;
-  const live = parts?.done === true;
+  const live = parts?.done !== false;
 
   return (
     <section aria-labelledby="beatback-teaser" className="relative overflow-hidden bg-[#2B4BFF] text-[#FFF6E8]">

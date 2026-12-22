@@ -16,10 +16,17 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { UserHeader } from "@/components/UserHeader";
 import { getI18n } from "@/i18n/server";
 import { GENRE_ARTISTS } from "@/lib/genres";
-import { getChart, getScrobbleTotal, getTop, getTopGenres, getUserInfo } from "@/lib/lastfm/client";
+import {
+  getChart,
+  getScrobbleTotal,
+  getTop,
+  getTopGenres,
+  getUserInfo,
+} from "@/lib/lastfm/client";
 import { LastfmError } from "@/lib/lastfm/errors";
-import type { ErrorCode, TopAlbum, TopArtist, TopTrack } from "@/lib/lastfm/types";
+import type { ErrorCode, TopAlbum, TopArtist, TopTrack, TopType } from "@/lib/lastfm/types";
 import { validateUsername } from "@/lib/lastfm/validate";
+import { createLimiter, type Limiter } from "@/lib/limiter";
 import {
   DEFAULT_GRID_PERIOD,
   DEFAULT_UI_PERIOD,
@@ -63,6 +70,8 @@ const MINUTE_SAMPLE = 10;
 const RECAP_ALBUMS = 9;
 /** Capas na faixa do topo da página. */
 const HEADER_COVERS = 20;
+/** Chamadas ao Last.fm ao mesmo tempo na página inteira (regra do projeto: 3 a 4). */
+const PAGE_CONCURRENCY = 4;
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/u/[username]">): Promise<Metadata> {
   const username = validateUsername(safeDecode((await params).username));
@@ -112,6 +121,28 @@ function safeDecode(value: string): string {
   }
 }
 
+/**
+ * Os três tops e o total de scrobbles do período. Começa a buscar na hora em que é chamada:
+ * quem precisa espera a promessa. Em "Todo o tempo" o total já vem no perfil (aqui, null), e
+ * ele só é preciso no recap, na Visão geral e nos Tops (a porcentagem do nº 1).
+ */
+function loadTops(username: string, period: UiPeriod, tab: Tab, gate: Limiter) {
+  const needsTotal = (tab === "recap" || tab === "overview" || tab === "tops") && period !== "overall";
+  const range = currentPeriodRange(period);
+  // A ordem é a da fila. Os artistas por último: nos 30 dias (o padrão) o topo da página já pediu
+  // essa mesma lista, e a chamada é aproveitada sem ocupar o lugar de outra.
+  const tracks = gate(() => getTop(username, "tracks", period, EXPANDED_LIMIT));
+  const albums = gate(() => getTop(username, "albums", period, ALBUM_LIMIT));
+  const total = needsTotal ? gate(() => getScrobbleTotal(username, range.from, range.to)) : null;
+  // 20 artistas: a lista abre em 10 (expande até 20) e o cálculo de gêneros usa todos.
+  const artists = gate(() => getTop(username, "artists", period, GENRE_ARTISTS));
+  const tops = Promise.all([artists, tracks, albums, total]);
+  // Quem espera trata o erro; isto só evita o aviso de erro "sem dono" se ninguém chegar a esperar
+  // (ex.: usuário inexistente).
+  tops.catch(() => {});
+  return tops;
+}
+
 async function Profile({ params, searchParams }: Pick<PageProps<"/[lang]/u/[username]">, "params" | "searchParams">) {
   const { username: rawUsername } = await params;
   const query = await searchParams;
@@ -126,7 +157,13 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/[lang]/u/[user
     return <ErrorState code="BAD_REQUEST" username={safeDecode(rawUsername)} />;
   }
 
+  // As datas dos períodos dependem de hoje: `connection()` diz ao Next que isto roda a cada pedido.
+  await connection();
+  // Uma fila só para a página inteira: nunca mais de 4 chamadas ao Last.fm ao mesmo tempo.
+  const gate = createLimiter(PAGE_CONCURRENCY);
+
   let user;
+  let tops: ReturnType<typeof loadTops> | null = null;
   let covers: string[] = [];
   let topArtist: string | null = null;
   try {
@@ -135,11 +172,17 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/[lang]/u/[user
     // cache de TopLists quando o período escolhido for "Último ano".
     // A 3ª chamada (artistas dos últimos 30 dias) é a mesma do período padrão: o cache é dividido
     // com TopLists. Ela dá a linha "Quem mais tocou nos últimos 30 dias" no topo.
-    const [info, topAlbums, recentArtists] = await Promise.all([
-      getUserInfo(username.value),
-      getTop(username.value, "albums", "12month", ALBUM_LIMIT).catch(() => null),
-      getTop(username.value, "artists", "1month", GENRE_ARTISTS).catch(() => null),
+    const header = Promise.all([
+      gate(() => getUserInfo(username.value)),
+      gate(() => getTop(username.value, "albums", "12month", ALBUM_LIMIT)).catch(() => null),
+      gate(() => getTop(username.value, "artists", "1month", GENRE_ARTISTS)).catch(() => null),
     ]);
+    // As listas do período começam junto com o topo, em vez de esperar por ele. Mês, ano e dias
+    // livres são montados no navegador, e o Caixote não usa nada disso.
+    if (tab !== "caixote" && (!rawPeriod || UI_PERIODS.some((p) => p.value === rawPeriod))) {
+      tops = loadTops(username.value, period, tab, gate);
+    }
+    const [info, topAlbums, recentArtists] = await header;
     topArtist = ((recentArtists?.items ?? []) as TopArtist[])[0]?.name ?? null;
     user = info;
     covers = ((topAlbums?.items ?? []) as TopAlbum[])
@@ -151,8 +194,6 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/[lang]/u/[user
   }
 
   // "Escolher mês ou ano": os meses fechados vão do cadastro até o mês passado.
-  // Dependem da data de hoje: `connection()` diz ao Next que isto roda a cada pedido.
-  await connection();
   const months = currentMonthsSince(user.registeredAt);
   const years = currentYearsSince(user.registeredAt);
   // Mês fechado ("2026-10") ou ano ("2025"), só se estiverem nessas listas;
@@ -220,6 +261,9 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/[lang]/u/[user
             registeredAt={user.registeredAt}
             lifetimeTotal={user.playcount}
             chosenPeriod={chosenPeriod}
+            // Endereço com um período que não existe: cai no padrão, e a busca começa aqui.
+            tops={tops ?? loadTops(username.value, period, tab, gate)}
+            gate={gate}
           />
         </Suspense>
       )}
@@ -238,27 +282,30 @@ type TopListsProps = {
   lifetimeTotal: number;
   /** Período escolhido pela pessoa (para os links das outras abas), ou undefined. */
   chosenPeriod?: string;
+  /** Tops e total do período, já em andamento (loadTops). */
+  tops: ReturnType<typeof loadTops>;
+  /** Fila de chamadas da página. */
+  gate: Limiter;
 };
 
-async function TopLists({ username, period, tab, initialCard, registeredAt, lifetimeTotal, chosenPeriod }: TopListsProps) {
+async function TopLists({
+  username,
+  period,
+  tab,
+  initialCard,
+  registeredAt,
+  lifetimeTotal,
+  chosenPeriod,
+  tops,
+  gate,
+}: TopListsProps) {
   const { lang, t } = await getI18n();
   const label = periodLabel(period, lang);
-  // O intervalo depende da hora atual: `connection()` diz ao Next que isto roda a cada pedido.
-  await connection();
   const range = currentPeriodRange(period, registeredAt);
-  // Em "Todo o tempo" o total já veio no perfil: não precisa da chamada extra.
-  const needsTotal = (tab === "recap" || tab === "overview" || tab === "tops") && period !== "overall";
 
   let artists, tracks, albums, total;
   try {
-    // Até 4 chamadas ao mesmo tempo (limite do projeto). O total só é preciso no recap, na Visão geral e nos Tops (a porcentagem do nº 1).
-    [artists, tracks, albums, total] = await Promise.all([
-      // 20 artistas: a lista abre em 10 (expande até 20) e o cálculo de gêneros usa todos.
-      getTop(username, "artists", period, GENRE_ARTISTS),
-      getTop(username, "tracks", period, EXPANDED_LIMIT),
-      getTop(username, "albums", period, ALBUM_LIMIT),
-      needsTotal ? getScrobbleTotal(username, range.from, range.to) : null,
-    ]);
+    [artists, tracks, albums, total] = await tops;
   } catch (err) {
     return <ErrorState code={errorCodeOf(err)} username={username} />;
   }
@@ -277,40 +324,29 @@ async function TopLists({ username, period, tab, initialCard, registeredAt, life
   const artistItems = artists.items as TopArtist[];
   const trackItems = tracks.items as TopTrack[];
 
-  // Começa o cálculo de gêneros (até 20 buscas de tags, 3 por vez) sem esperar:
-  // as listas aparecem já, e a lista de gêneros e a imagem do recap recebem a "promessa".
-  const genres = getTopGenres(
-    artistItems.map((a) => ({ name: a.name, playcount: a.playcount })),
-  );
-
-  // Comparação com o período anterior (em segundo plano, sem atrasar a tela).
-  // Roda 1 gráfico por vez (somado às 3 de gêneros = máx. 4 simultâneas); os gêneros
-  // anteriores só começam depois dos atuais, reaproveitando as tags já em cache.
+  // Comparação com o período anterior e gêneros: em segundo plano, sem atrasar a tela. As listas
+  // aparecem já, e cada parte recebe a sua "promessa". Tudo passa pela fila da página (4 por vez);
+  // os 3 gráficos entram primeiro, juntos, e as até 20 buscas de tags dos gêneros em seguida.
   // Só a Visão geral mostra as setas: nas abas de imagem, nenhuma chamada a mais.
   const prevRange = tab === "overview" ? previousUiPeriodRange(period, range, registeredAt) : null;
   const displayedArtists = artistItems.slice(0, EXPANDED_LIMIT);
   const displayedTracks = trackItems.slice(0, EXPANDED_LIMIT);
   const displayedAlbums = albumItems.slice(0, EXPANDED_LIMIT);
 
-  const prevArtistsP = prevRange
-    ? getChart(username, "artists", prevRange.from, prevRange.to, PREV_CHART_LIMIT)
-        .then((r) => r.items as TopArtist[])
-        .catch(() => null)
-    : null;
-  const prevTracksP = prevArtistsP
-    ? prevArtistsP.then(() =>
-        getChart(username, "tracks", prevRange!.from, prevRange!.to, PREV_CHART_LIMIT)
-          .then((r) => r.items as TopTrack[])
-          .catch(() => null),
-      )
-    : null;
-  const prevAlbumsP = prevTracksP
-    ? prevTracksP.then(() =>
-        getChart(username, "albums", prevRange!.from, prevRange!.to, PREV_CHART_LIMIT)
-          .then((r) => r.items as TopAlbum[])
-          .catch(() => null),
-      )
-    : null;
+  const previousChart = <T,>(type: TopType): Promise<T[] | null> | null =>
+    prevRange
+      ? gate(() => getChart(username, type, prevRange.from, prevRange.to, PREV_CHART_LIMIT)).then(
+          (r) => r.items as T[],
+          () => null,
+        )
+      : null;
+  const prevArtistsP = previousChart<TopArtist>("artists");
+  const prevTracksP = previousChart<TopTrack>("tracks");
+  const prevAlbumsP = previousChart<TopAlbum>("albums");
+  const genres = getTopGenres(
+    artistItems.map((a) => ({ name: a.name, playcount: a.playcount })),
+    gate,
+  );
 
   const artistChanges = prevArtistsP
     ? prevArtistsP.then((prev) =>

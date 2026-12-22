@@ -41,8 +41,11 @@ export function BigCountdown({ units, label, className, cellClassName, numClassN
   );
 }
 
-/** Mostra `children` só depois da estreia; antes (e no servidor), mostra `locked`. */
+/**
+ * Mostra `children` depois da estreia e `locked` antes. A estreia já passou, então o servidor (que
+ * não sabe a hora) manda `children`. É só a tela: quem segura os dados antes da hora é o servidor.
+ */
 export function BeatbackGate({ children, locked }: { children: React.ReactNode; locked: React.ReactNode }) {
   const parts = useBeatbackCountdown();
-  return <>{parts?.done ? children : locked}</>;
+  return <>{parts?.done === false ? locked : children}</>;
 }

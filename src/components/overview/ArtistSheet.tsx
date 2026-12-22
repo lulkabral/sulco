@@ -1,25 +1,23 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/client";
 import { INTL_LOCALE } from "@/i18n/config";
 import { previousMonth } from "@/lib/artist-profile";
 import { formatNumber } from "@/lib/format";
 import {
   STANDING_PERIODS,
-  type ArtistFavorites,
   type ArtistProfile,
   type ArtistStanding,
   type ProfileStandings,
   type StandingPeriod,
 } from "@/lib/lastfm/types";
+import { libraryOf } from "@/lib/library";
 import type { RankChange } from "@/lib/rank-change";
+import { useArtistFavorites, useArtistStandings } from "./library-data";
 import { Meter, OvImage, Trend, type OvItem } from "./parts";
-import { profileUrl, useProfile, useProfilePart, type ProfileState } from "./profile-data";
+import { useProfile, type ProfileState } from "./profile-data";
 import { Body, H4, Head, Kind, PartError, Title } from "./sheet-parts";
-
-/** Partes da rota artist-profile, a 1ª chega antes; as outras, quando ficam prontas. */
-const ARTIST_PARTS = ["profile", "standings", "favorites"] as const;
 
 type Props = {
   username: string;
@@ -54,12 +52,15 @@ export function ArtistSheet({
 }: Props) {
   const { t } = useI18n();
   const s = t.overview.sheet;
-  const url = profileUrl("artist-profile", { user: username, artist: name });
-  // A ficha chega em partes: os números primeiro, depois a tabela e as favoritas de sempre.
-  const profile = useProfilePart<ArtistProfile>(url, ARTIST_PARTS, "profile");
-  const standings = useProfilePart<ProfileStandings>(url, ARTIST_PARTS, "standings");
-  const favorites = useProfilePart<ArtistFavorites>(url, ARTIST_PARTS, "favorites");
+  // Os números do artista vêm numa chamada; a tabela e as favoritas saem das listas da pessoa,
+  // que ficam guardadas na visita (a 1ª ficha busca, as seguintes já têm tudo).
+  const profile = useProfile<ArtistProfile>(
+    `/api/lastfm/artist-profile?${new URLSearchParams({ user: username, artist: name })}`,
+    libraryOf(username).gate,
+  );
+  useEffect(() => libraryOf(username).warm(), [username]);
   const data = profile.status === "ready" ? profile.data : null;
+  const standings = useArtistStandings(username, name, data);
   const head = item ?? { name, image: null, lookup: { type: "artist" as const, artist: name, name } };
 
   return (
@@ -99,8 +100,8 @@ export function ArtistSheet({
         {data && (
           <Favorites
             username={username}
-            artist={data.artist}
-            allTime={favorites}
+            asked={name}
+            profile={data}
             onOpenTrack={onOpenTrack}
             onOpenAlbum={onOpenAlbum}
           />
@@ -318,7 +319,7 @@ export function useStandingLabel(): (p: StandingPeriod) => string {
 
 /**
  * Músicas e álbuns favoritos do artista, com a escolha do período (7 dias, 30 dias, mês
- * anterior, 12 meses ou sempre). "Sempre" já vem na ficha; os outros são buscados ao tocar.
+ * anterior, 12 meses ou sempre). Cada lista aparece com o que já foi achado e cresce no fim.
  * Tocar numa música ou num álbum abre a ficha dele.
  */
 /** Escolha de período (Sempre, 12 meses, mês anterior, 30 dias, 7 dias) em pílulas que deslizam. */
@@ -356,28 +357,28 @@ export function PeriodChips({
 
 function Favorites({
   username,
-  artist,
-  allTime,
+  asked,
+  profile,
   onOpenTrack,
   onOpenAlbum,
 }: {
   username: string;
-  artist: string;
-  /** Favoritas de sempre, que chegam na 2ª parte da ficha. */
-  allTime: ProfileState<ArtistFavorites>;
+  /** Nome com que a ficha foi aberta (o Last.fm pode ter corrigido em `profile.artist`). */
+  asked: string;
+  profile: ArtistProfile;
   onOpenTrack: (artist: string, name: string) => void;
   onOpenAlbum: (artist: string, name: string, image: string | null, period: StandingPeriod) => void;
 }) {
   const { lang, t } = useI18n();
   const s = t.overview.sheet;
   const [period, setPeriod] = useState<StandingPeriod>("overall");
-  const fetched = useProfile<ArtistFavorites>(
-    period === "overall" ? null : profileUrl("artist-favorites", { user: username, artist, period }),
-  );
-  const state = period === "overall" ? allTime : fetched;
-  const list = state.status === "ready" ? state.data : null;
-  const tracks = list?.tracks ?? [];
-  const albums = list?.albums ?? [];
+  const artist = profile.artist;
+  const state = useArtistFavorites(username, asked, profile, period);
+  const loading = state.status === "loading";
+  const tracks = state.data?.tracks ?? [];
+  const albums = state.data?.albums ?? [];
+  const moreTracks = loading && state.data?.moreTracks !== false;
+  const moreAlbums = loading && state.data?.moreAlbums !== false;
   const maxTrack = tracks[0]?.plays ?? 0;
 
   return (
@@ -385,19 +386,18 @@ function Favorites({
       <H4 className="mt-5">{s.favorites}</H4>
       <PeriodChips value={period} onChange={setPeriod} label={s.favoritesPeriod} />
 
-      {!list ? (
-        state.status === "error" ? (
-          <PartError onRetry={state.retry} />
-        ) : (
+      {tracks.length === 0 && albums.length === 0 ? (
+        loading ? (
           <div aria-busy className="mt-2 grid gap-2">
             <span className="sr-only">{s.historyLoading}</span>
             <span className="block h-40 rounded-2xl bg-card-2 motion-safe:animate-pulse" />
           </div>
+        ) : state.status === "error" ? null : (
+          <p className="mt-2 rounded-2xl bg-card-2 p-3 text-[15px] text-soft">{s.favoritesEmpty}</p>
         )
-      ) : tracks.length === 0 && albums.length === 0 ? (
-        <p className="mt-2 rounded-2xl bg-card-2 p-3 text-[15px] text-soft">{s.favoritesEmpty}</p>
       ) : (
         <>
+          {tracks.length === 0 && moreTracks && <MoreComing label={s.historyLoading} className="mt-4 h-40" />}
           {tracks.length > 0 && (
             <>
               <h5 className="mt-3 mb-1 text-xs font-bold tracking-[0.06em] text-ink-faint uppercase">{s.tracks}</h5>
@@ -427,6 +427,7 @@ function Favorites({
                   </li>
                 ))}
               </ol>
+              {moreTracks && <MoreComing label={s.historyLoading} className="h-10" />}
             </>
           )}
           {albums.length > 0 && (
@@ -458,9 +459,21 @@ function Favorites({
               </ul>
             </>
           )}
+          {albums.length === 0 && moreAlbums && <MoreComing label={s.historyLoading} className="mt-4 h-28" />}
         </>
       )}
+      {state.status === "error" && <PartError onRetry={state.retry} />}
     </>
+  );
+}
+
+/** Lugar do que ainda pode chegar no fim de uma lista. */
+function MoreComing({ label, className }: { label: string; className: string }) {
+  return (
+    <div aria-busy className={className}>
+      <span className="sr-only">{label}</span>
+      <span className="block h-full rounded-2xl bg-card-2 motion-safe:animate-pulse" />
+    </div>
   );
 }
 

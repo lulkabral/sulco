@@ -127,9 +127,8 @@ export type ArtistStanding = { period: StandingPeriod; plays: number | null; ran
 export type ProfileStandings = { standings: ArtistStanding[] };
 
 /**
- * Ficha de um artista para um usuário (rota /api/lastfm/artist-profile, parte "profile" do
- * stream). Depois vêm a tabela ("standings", ProfileStandings) e as favoritas de sempre
- * ("favorites", ArtistFavorites), cada uma quando fica pronta.
+ * Ficha de um artista para um usuário (rota /api/lastfm/artist-profile). A tabela "Ao longo do
+ * tempo" e as favoritas saem das listas da pessoa (LibraryPage), no navegador.
  */
 export type ArtistProfile = {
   artist: string;
@@ -163,7 +162,29 @@ export type TrackStandings = ProfileStandings & {
   moreByArtist: { name: string; plays: number }[];
 };
 
-/** Músicas e álbuns de um artista que a pessoa mais ouviu num período (rota /api/lastfm/artist-favorites). */
+/** Item de uma lista da pessoa, só com o que as fichas usam. A posição é a ordem na lista. */
+export type LibraryItem = {
+  name: string;
+  playcount: number;
+  /** Músicas e álbuns; ausente nos artistas. */
+  artist?: string;
+  /** Capa, só nos álbuns que têm. */
+  imageUrl?: string;
+};
+
+/** Uma página do top da pessoa num período (rota /api/lastfm/library). `total`: itens na lista inteira. */
+export type LibraryPage = { total: number; items: LibraryItem[] };
+
+/** Itens da página curta (rápida, ~0,6 s) e da normal (~2,4 s; é o máximo que o Last.fm entrega). */
+export const LIBRARY_SHORT = 200;
+export const LIBRARY_PAGE = 1000;
+/**
+ * Até quantas páginas de 1.000 ler de cada top. Quem tem 15 mil músicas diferentes tem 16
+ * páginas; 5 cobrem tudo o que a pessoa ouviu umas 5 vezes ou mais.
+ */
+export const LIBRARY_PAGES: Record<TopType, number> = { tracks: 5, albums: 2, artists: 3 };
+
+/** Músicas e álbuns de um artista que a pessoa mais ouviu num período. */
 export type ArtistFavorites = {
   period: StandingPeriod;
   tracks: { name: string; plays: number }[];

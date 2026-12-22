@@ -15,6 +15,7 @@ import { estimateMinutes } from "@/lib/minutes";
 import { formatNumber } from "@/lib/format";
 import type { Genre } from "@/lib/genres";
 import { coverUrl, recapCoverPx } from "@/lib/grid/layout";
+import { coversNeeded } from "@/lib/recap/cover-needs";
 import { albumHeading, dateText, pressWord, shortTag, titleShowsDates } from "@/lib/recap/copy";
 import { ALL_PALETTES, anyPaletteById } from "@/lib/recap/press-palettes";
 import { paletteFromCover } from "@/lib/recap/cover-color";
@@ -79,7 +80,10 @@ export function RecapImage(props: Props) {
   const [covers, setCovers] = useState<(HTMLImageElement | null)[]>(() =>
     albums.slice(0, RECAP_COVERS).map(() => null),
   );
-  const [coversDone, setCoversDone] = useState(false);
+  /** Capas já na versão final (ou sem capa nenhuma), desta lista de álbuns. */
+  const [settled, setSettled] = useState<{ albums: Props["albums"]; indexes: number[] }>({ albums, indexes: [] });
+  /** Capas já pedidas desta lista (trocar de formato nunca pede a mesma de novo). */
+  const requested = useRef<{ albums: Props["albums"]; indexes: Set<number> } | null>(null);
   /** undefined = ainda calculando; null = não deu para calcular. */
   const [genreNames, setGenreNames] = useState<string[] | null | undefined>(undefined);
   /** Paleta tirada da capa nº 1 (null se não der). */
@@ -148,20 +152,22 @@ export function RecapImage(props: Props) {
 
   // 2) Capas progressivas: 300 px (cache rápido do Fastly) entra logo para a imagem não ficar
   // vazia; em paralelo baixa 600 px nítido para substituir antes de liberar o download.
+  // Só as capas que o formato aberto usa; trocar de formato pede as que faltarem.
+  const needed = coversNeeded(prefs.layout, Math.min(albums.length, RECAP_COVERS));
   useEffect(() => {
-    let cancelled = false;
-    const list = albums.slice(0, RECAP_COVERS);
-    let pending = list.length;
-    const settle = () => {
-      pending -= 1;
-      if (pending <= 0) setCoversDone(true);
-    };
-    if (list.length === 0) Promise.resolve().then(() => !cancelled && setCoversDone(true));
-    list.forEach((a, i) => {
+    if (requested.current?.albums !== albums) requested.current = { albums, indexes: new Set() };
+    const mine = requested.current;
+    // Outra lista de álbuns chegou: o que ainda vier desta não vale mais.
+    const stale = () => requested.current !== mine;
+    const settle = (i: number) =>
+      setSettled((prev) => ({ albums, indexes: [...(prev.albums === albums ? prev.indexes : []), i] }));
+    albums.slice(0, needed).forEach((a, i) => {
+      if (mine.indexes.has(i)) return;
+      mine.indexes.add(i);
       albumCover({ ...a, artist: a.artist ?? "" }).then((url) => {
-        if (cancelled) return;
+        if (stale()) return;
         if (!url) {
-          settle();
+          settle(i);
           return;
         }
         let gotHd = false;
@@ -171,26 +177,26 @@ export function RecapImage(props: Props) {
         const hdUrl = coverUrl(url, hdPx);
         if (fastUrl !== hdUrl) {
           loadImage(fastUrl, 8_000).then((fastImg) => {
-            if (cancelled || gotHd || !fastImg) return;
+            if (stale() || gotHd || !fastImg) return;
             setCovers((prev) => prev.map((c, j) => (j === i ? fastImg : c)));
             if (i === 0) setCoverPalette(paletteFromCover(fastImg));
           });
         }
         loadImage(hdUrl, hdPx === "original" ? 30_000 : undefined).then((hdImg) => {
-          if (cancelled) return;
+          if (stale()) return;
           gotHd = true;
           if (hdImg) {
             setCovers((prev) => prev.map((c, j) => (j === i ? hdImg : c)));
             if (i === 0) setCoverPalette(paletteFromCover(hdImg));
           }
-          settle();
+          settle(i);
         });
       });
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [albums]);
+  }, [albums, needed]);
+  // Baixar e compartilhar só liberam com todas as capas do formato aberto na versão final.
+  const coversDone =
+    settled.albums === albums && Array.from({ length: needed }, (_, i) => i).every((i) => settled.indexes.includes(i));
 
   // 3) Gêneros: chegam por último (calculados a partir das tags dos artistas).
   useEffect(() => {

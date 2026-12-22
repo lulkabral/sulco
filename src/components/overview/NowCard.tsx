@@ -24,19 +24,18 @@ const STRIP_PREVIOUS = 4;
  * "Agora": a música tocando (ou a última) em destaque, com um vinil colorido saindo da capa,
  * e as últimas logo abaixo. Busca uma vez pela nossa rota (1 minuto de cache).
  * Se der erro (ex.: histórico privado), o cartão some.
- * `strip`: versão em uma linha só, no topo das faixas do computador (a música e as capinhas
- * das anteriores).
+ * No computador (lg) aparece em uma linha só, no topo das faixas (a música e as capinhas das
+ * anteriores). As duas versões saem juntas e o CSS mostra uma: a busca é uma só, e capa
+ * escondida não é baixada (OvImage só busca o que está perto da tela).
  */
 export function NowCard({
   username,
   onOpen,
   onOpenArtist,
-  strip = false,
 }: {
   username: string;
   onOpen: (track: RecentTrack) => void;
   onOpenArtist: (name: string) => void;
-  strip?: boolean;
 }) {
   const { lang, t } = useI18n();
   const [state, setState] = useState<State>({ status: "loading" });
@@ -97,111 +96,112 @@ export function NowCard({
     </li>
   );
 
-  if (strip) {
-    return (
-      <section
-        aria-labelledby="ov-agora"
-        // Clicar em qualquer parte vazia da linha abre ou fecha (os botões de dentro seguem com a ação deles).
-        onClick={(e) => {
-          if (head && tracks.length > 1 && !(e.target as Element).closest("button, a")) setOpen((o) => !o);
-        }}
-        className={`min-w-0 rounded-[24px] border border-line bg-card px-4 py-2.5 ${head && tracks.length > 1 ? "cursor-pointer" : ""}`}
-      >
-        <h2 id="ov-agora" className="sr-only">
-          {t.overview.now}
-        </h2>
-        <div className="flex min-h-11 min-w-0 items-center gap-4">
-        {state.status === "loading" ? (
-          <p className="text-sm text-soft" aria-busy>
-            {t.overview.recentLoading}
-          </p>
-        ) : !head ? (
-          <p className="text-sm text-soft">{t.overview.recentEmpty}</p>
-        ) : (
-          <>
-            {head.nowPlaying ? (
-              <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold tracking-[0.06em] text-terra-text uppercase">
-                <i aria-hidden className="block size-2 rounded-full bg-terra motion-safe:animate-pulse" />
-                {t.overview.nowPlaying}
-              </span>
-            ) : (
-              <span className="shrink-0 text-xs font-bold tracking-[0.06em] text-soft uppercase">{t.overview.lastTrack}</span>
-            )}
-            <button type="button" onClick={() => onOpen(head)} aria-label={t.overview.open(head.name)} className="shrink-0">
-              <OvImage
-                image={head.imageUrl}
-                lookup={head.imageUrl ? undefined : { type: "track", artist: head.artist, name: head.name }}
-                name={head.name}
-                size={174}
-                className="block size-10 rounded-md text-sm"
-              />
-            </button>
-            <span className="flex min-w-0 flex-1 items-baseline gap-2">
-              <button type="button" onClick={() => onOpen(head)} className="min-w-0 truncate text-left text-[15px] font-extrabold text-ink hover:underline">
-                {head.name}
-              </button>
-              <span aria-hidden className="text-ink-faint">
-                ·
-              </span>
-              <ArtistLink name={head.artist} onOpen={onOpenArtist} className="min-w-0 text-sm" />
+  const strip = (
+    <section
+      aria-labelledby="ov-agora-linha"
+      // Clicar em qualquer parte vazia da linha abre ou fecha (os botões de dentro seguem com a ação deles).
+      onClick={(e) => {
+        if (head && tracks.length > 1 && !(e.target as Element).closest("button, a")) setOpen((o) => !o);
+      }}
+      className={`min-w-0 rounded-[24px] border border-line bg-card px-4 py-2.5 ${head && tracks.length > 1 ? "cursor-pointer" : ""}`}
+    >
+      <h2 id="ov-agora-linha" className="sr-only">
+        {t.overview.now}
+      </h2>
+      <div className="flex min-h-11 min-w-0 items-center gap-4">
+      {state.status === "loading" ? (
+        <p className="text-sm text-soft" aria-busy>
+          {t.overview.recentLoading}
+        </p>
+      ) : !head ? (
+        <p className="text-sm text-soft">{t.overview.recentEmpty}</p>
+      ) : (
+        <>
+          {head.nowPlaying ? (
+            <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold tracking-[0.06em] text-terra-text uppercase">
+              <i aria-hidden className="block size-2 rounded-full bg-terra motion-safe:animate-pulse" />
+              {t.overview.nowPlaying}
             </span>
-            {!head.nowPlaying && <span className="shrink-0 text-xs font-semibold text-ink-faint">{when(head)}</span>}
-            {tracks.length > 1 && (
-              <button
-                type="button"
-                onClick={() => setOpen((o) => !o)}
-                aria-expanded={open}
-                aria-controls="ov-agora-lista"
-                aria-label={open ? t.overview.recentHide : t.overview.recentShow(tracks.length - 1)}
-                className="-my-1 flex shrink-0 items-center gap-1.5 rounded-full py-1 pr-1 pl-3 text-ink-faint hover:bg-card-2 hover:text-ink"
-              >
-                {!open && (
-                  <>
-                    <span className="mr-1 text-xs">{t.overview.before}</span>
-                    {tracks.slice(1, 1 + STRIP_PREVIOUS).map((track, i) => (
-                      <OvImage
-                        key={`${track.playedAt ?? "agora"}-${i}`}
-                        image={track.imageUrl}
-                        lookup={track.imageUrl ? undefined : { type: "track", artist: track.artist, name: track.name }}
-                        name={track.name}
-                        size={174}
-                        className="block size-8 rounded-[5px] text-xs opacity-90"
-                      />
-                    ))}
-                  </>
-                )}
-                {open && <span className="mr-1 text-xs font-semibold">{t.overview.recentHide}</span>}
-                <svg aria-hidden viewBox="0 0 16 16" className={`size-4 transition-transform duration-200 ${open ? "rotate-180" : ""}`}>
-                  <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
-            )}
-          </>
-        )}
-        </div>
-        {open && head && (
-          <ol
-            id="ov-agora-lista"
-            className="mt-2 grid grid-flow-col grid-cols-2 gap-x-8 pb-1"
-            style={{ gridTemplateRows: `repeat(${Math.ceil((tracks.length - 1) / 2)}, auto)` }}
-          >
-            {tracks.slice(1).map(row)}
-          </ol>
-        )}
-      </section>
-    );
-  }
+          ) : (
+            <span className="shrink-0 text-xs font-bold tracking-[0.06em] text-soft uppercase">{t.overview.lastTrack}</span>
+          )}
+          <button type="button" onClick={() => onOpen(head)} aria-label={t.overview.open(head.name)} className="shrink-0">
+            <OvImage
+              image={head.imageUrl}
+              lookup={head.imageUrl ? undefined : { type: "track", artist: head.artist, name: head.name }}
+              name={head.name}
+              size={174}
+              className="block size-10 rounded-md text-sm"
+            />
+          </button>
+          <span className="flex min-w-0 flex-1 items-baseline gap-2">
+            <button type="button" onClick={() => onOpen(head)} className="min-w-0 truncate text-left text-[15px] font-extrabold text-ink hover:underline">
+              {head.name}
+            </button>
+            <span aria-hidden className="text-ink-faint">
+              ·
+            </span>
+            <ArtistLink name={head.artist} onOpen={onOpenArtist} className="min-w-0 text-sm" />
+          </span>
+          {!head.nowPlaying && <span className="shrink-0 text-xs font-semibold text-ink-faint">{when(head)}</span>}
+          {tracks.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setOpen((o) => !o)}
+              aria-expanded={open}
+              aria-controls="ov-agora-lista"
+              aria-label={open ? t.overview.recentHide : t.overview.recentShow(tracks.length - 1)}
+              className="-my-1 flex shrink-0 items-center gap-1.5 rounded-full py-1 pr-1 pl-3 text-ink-faint hover:bg-card-2 hover:text-ink"
+            >
+              {!open && (
+                <>
+                  <span className="mr-1 text-xs">{t.overview.before}</span>
+                  {tracks.slice(1, 1 + STRIP_PREVIOUS).map((track, i) => (
+                    <OvImage
+                      key={`${track.playedAt ?? "agora"}-${i}`}
+                      image={track.imageUrl}
+                      lookup={track.imageUrl ? undefined : { type: "track", artist: track.artist, name: track.name }}
+                      name={track.name}
+                      size={174}
+                      className="block size-8 rounded-[5px] text-xs opacity-90"
+                    />
+                  ))}
+                </>
+              )}
+              {open && <span className="mr-1 text-xs font-semibold">{t.overview.recentHide}</span>}
+              <svg aria-hidden viewBox="0 0 16 16" className={`size-4 transition-transform duration-200 ${open ? "rotate-180" : ""}`}>
+                <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          )}
+        </>
+      )}
+      </div>
+      {open && head && (
+        <ol
+          id="ov-agora-lista"
+          className="mt-2 grid grid-flow-col grid-cols-2 gap-x-8 pb-1"
+          style={{ gridTemplateRows: `repeat(${Math.ceil((tracks.length - 1) / 2)}, auto)` }}
+        >
+          {tracks.slice(1).map(row)}
+        </ol>
+      )}
+    </section>
+  );
 
-  return (
+  const card = (
     <OvCard
       id="ov-agora"
       title={t.overview.now}
       aside={head && !head.nowPlaying ? <span className="text-xs font-semibold text-ink-faint">{when(head)}</span> : null}
     >
       {state.status === "loading" ? (
-        <p className="py-2 text-sm text-soft" aria-busy>
-          {t.overview.recentLoading}
-        </p>
+        // Guarda o lugar da música do topo e das 4 linhas: o cartão de baixo não pula quando elas chegam.
+        <div className="flex min-h-[23.5rem] flex-col gap-3" aria-busy>
+          <p className="text-sm text-soft">{t.overview.recentLoading}</p>
+          <span aria-hidden className="block h-[72px] rounded-2xl bg-card-2 motion-safe:animate-pulse" />
+          <span aria-hidden className="block flex-1 rounded-2xl bg-card-2 opacity-60 motion-safe:animate-pulse" />
+        </div>
       ) : !head ? (
         <p className="py-2 text-sm text-soft">{t.overview.recentEmpty}</p>
       ) : (
@@ -238,6 +238,13 @@ export function NowCard({
         </>
       )}
     </OvCard>
+  );
+
+  return (
+    <>
+      <div className="max-lg:hidden">{strip}</div>
+      <div className="lg:hidden">{card}</div>
+    </>
   );
 }
 

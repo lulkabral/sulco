@@ -1,6 +1,7 @@
-// Contas puras da ficha do artista (rota /api/lastfm/artist-profile): posição em cada
+// Contas puras da ficha do artista: posição em cada
 // período, músicas e álbuns do artista no top de sempre e etiquetas. Nenhuma chamada de rede.
 
+import type { ArtistFavorites, ArtistStanding, LibraryItem, StandingPeriod } from "@/lib/lastfm/types";
 import { rankKey } from "@/lib/rank-change";
 
 /** Quantas músicas e álbuns de sempre a ficha mostra. */
@@ -59,13 +60,53 @@ export function standingOf<T extends { name: string; playcount: number }>(
 }
 
 /** Itens (músicas ou álbuns) do artista, na ordem da lista, até `max`. */
-export function itemsOfArtist<T extends { artist: string; playcount: number }>(
+export function itemsOfArtist<T extends { artist?: string; playcount: number }>(
   items: readonly T[],
   names: readonly string[],
   max: number,
 ): T[] {
   const is = sameArtist(names);
-  return items.filter((item) => is(item.artist) && item.playcount > 0).slice(0, max);
+  return items.filter((item) => is(item.artist ?? "") && item.playcount > 0).slice(0, max);
+}
+
+/**
+ * Já tem as favoritas do artista nesta parte do top (em ordem de plays): `max` itens dele, ou
+ * os plays dos itens achados já somam tudo o que a pessoa ouviu dele (não sobra nenhum).
+ */
+export function enoughOfArtist(names: readonly string[], max: number, userPlays: number | null) {
+  return (items: readonly LibraryItem[]) => {
+    const found = itemsOfArtist(items, names, max);
+    if (found.length >= max) return true;
+    return userPlays !== null && found.reduce((n, item) => n + item.playcount, 0) >= userPlays;
+  };
+}
+
+/** Músicas favoritas do artista numa parte do top da pessoa. */
+export function favoriteTracks(items: readonly LibraryItem[], names: readonly string[]): ArtistFavorites["tracks"] {
+  return itemsOfArtist(items, names, PROFILE_TRACKS).map((t) => ({ name: t.name, plays: t.playcount }));
+}
+
+/** Álbuns favoritos do artista numa parte do top da pessoa. */
+export function favoriteAlbums(items: readonly LibraryItem[], names: readonly string[]): ArtistFavorites["albums"] {
+  return itemsOfArtist(items, names, PROFILE_ALBUMS).map((a) => ({
+    name: a.name,
+    plays: a.playcount,
+    imageUrl: a.imageUrl ?? null,
+  }));
+}
+
+/**
+ * Linha do artista na tabela "Ao longo do tempo". Em "Sempre", se ele ficou fora das páginas
+ * lidas, os plays vêm da ficha do Last.fm (a posição fica sem saber).
+ */
+export function artistStanding(
+  period: StandingPeriod,
+  list: { items: readonly LibraryItem[]; complete: boolean },
+  names: readonly string[],
+  userPlays: number | null,
+): ArtistStanding {
+  const { plays, rank } = standingOf(list.items, list.complete, names);
+  return { period, plays: period === "overall" && plays === null ? userPlays : plays, rank };
 }
 
 /**

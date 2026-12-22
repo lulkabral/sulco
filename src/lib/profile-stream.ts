@@ -1,5 +1,5 @@
-// Ficha em partes (rota /api/lastfm/artist-profile): uma linha JSON por parte (NDJSON), na ordem
-// em que ficam prontas. A 1ª chega em ~1 s; a 2ª (favoritas) pode levar mais. Sem rede aqui.
+// Ficha em partes (rotas track-profile e album-profile): uma linha JSON por parte (NDJSON), na ordem
+// em que ficam prontas. A 1ª chega em ~1 s; as outras (tabela, faixas) podem levar mais. Sem rede aqui.
 
 export type ProfilePart = { part: string; data: unknown };
 

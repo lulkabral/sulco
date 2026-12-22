@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { previousMonth } from "@/lib/artist-profile";
+import type { Limiter } from "@/lib/limiter";
 import { parseParts } from "@/lib/profile-stream";
 
 /**
@@ -10,10 +11,11 @@ import { parseParts } from "@/lib/profile-stream";
  */
 const cache = new Map<string, Promise<unknown>>();
 
-function fetchOnce<T>(url: string): Promise<T | null> {
+function fetchOnce<T>(url: string, gate?: Limiter): Promise<T | null> {
   let pending = cache.get(url) as Promise<T | null> | undefined;
   if (!pending) {
-    pending = fetch(url)
+    const ask = () => fetch(url);
+    pending = (gate ? gate(ask) : ask())
       .then((res) => (res.ok ? (res.json() as Promise<T>) : null))
       .catch(() => null)
       .then((data) => {
@@ -27,7 +29,7 @@ function fetchOnce<T>(url: string): Promise<T | null> {
 
 /** Endereço de uma rota de ficha, com o mês anterior no relógio da pessoa. */
 export function profileUrl(
-  route: "artist-profile" | "track-profile" | "album-profile" | "album-tracks" | "artist-favorites",
+  route: "track-profile" | "album-profile" | "album-tracks",
   params: Record<string, string>): string {
   const { from, to } = previousMonth(new Date());
   return `/api/lastfm/${route}?${new URLSearchParams({ ...params, from: String(from), to: String(to) })}`;
@@ -65,18 +67,21 @@ function useAttempt(url: string | null): number {
   return attempt.url === url ? attempt.n : 0;
 }
 
-/** Busca a ficha do endereço (uma vez por visita) e devolve carregando, erro ou os dados. Sem endereço, não busca. */
-export function useProfile<T>(url: string | null): ProfileState<T> {
+/**
+ * Busca a ficha do endereço (uma vez por visita) e devolve carregando, erro ou os dados. Sem
+ * endereço, não busca. `gate`: fila dividida com as outras buscas da ficha, se houver.
+ */
+export function useProfile<T>(url: string | null, gate?: Limiter): ProfileState<T> {
   const attempt = useAttempt(url);
   const [state, setState] = useState<{ url: string; attempt: number; data: T | null } | null>(null);
   useEffect(() => {
     if (!url) return;
     let alive = true;
-    fetchOnce<T>(url).then((data) => alive && setState({ url, attempt, data }));
+    fetchOnce<T>(url, gate).then((data) => alive && setState({ url, attempt, data }));
     return () => {
       alive = false;
     };
-  }, [url, attempt]);
+  }, [url, attempt, gate]);
   if (!url || state?.url !== url || state.attempt !== attempt) return { status: "loading" };
   return state.data ? { status: "ready", data: state.data } : { status: "error", retry: () => retryUrl(url) };
 }

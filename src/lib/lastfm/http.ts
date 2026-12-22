@@ -11,6 +11,8 @@ export const CACHE_SECONDS = {
   browserShort: 300,
   /** user.getInfo e tops por período: 10 minutos (docs/LASTFM.md). */
   short: 600,
+  /** Tops de sempre das fichas: quase não mudam de uma hora para outra. */
+  hour: 3600,
   /** Tags de artista: 7 dias (docs/LASTFM.md). */
   week: 604_800,
   /** Scrobbles de intervalo já encerrado: 1 dia. */
