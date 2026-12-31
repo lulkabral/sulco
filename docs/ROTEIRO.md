@@ -280,3 +280,8 @@ Protótipo aprovado pelo dono (`docs/prototipo-caixote/`, fora do git). Nome Cai
 - [x] Etapa 3: página `/caixote` (editor, adicionar por busca, top do Last.fm ou capa enviada; `localStorage` e IndexedDB; Baixar e Copiar; PT/EN/ES).
 - [x] Etapa 4: entradas no site (link na home, "Levar para o caixote" na Grade, SPEC).
 - [x] Mais destaque (pedido do dono): faixa própria na página inicial e aba Caixote no perfil, começando com o top do período.
+
+## Grade maior e grade de artistas (31/12/2026)
+
+- [x] Tamanhos 6x6 e 7x7 no Quadrado e 5x7 nos Stories.
+- [x] Escolha "Grade de: Álbuns | Artistas", com a foto de cada artista.

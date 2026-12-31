@@ -396,22 +396,34 @@ export const en: Dict = {
   },
   grid: {
     toCaixote: "Take to the crate",
-    heading: "Album grid",
+    heading: "Album or artist grid",
     building: "Building your grid…",
-    completing: "Adding covers…",
+    completing: { albums: "Adding covers…", artists: "Adding photos…" },
     empty: "No albums in this period.",
+    kind: "Grid of",
+    kinds: { albums: "Albums", artists: "Artists" },
     format: "Format",
     formatSquare: "Square",
     formatStories: "Stories",
     storiesHint: "Vertical (9:16), sized for the Instagram Stories screen.",
     size: "Size",
-    fewAlbums: (n: number) => `Only ${n} ${n === 1 ? "album" : "albums"} in this period; the rest of the grid stays empty.`,
+    few: {
+      albums: (n: number) => `Only ${n} ${n === 1 ? "album" : "albums"} in this period; the rest of the grid stays empty.`,
+      artists: (n: number) => `Only ${n} ${n === 1 ? "artist" : "artists"} in this period; the rest of the grid stays empty.`,
+    },
     show: "Show",
-    caption: "Album name and artist",
+    caption: { albums: "Album name and artist", artists: "Artist name" },
     plays: "Play count",
-    alt: (cols: number, rows: number, label: string) =>
-      `${cols}x${rows} grid of your most played album covers: ${label}. The list as text is below.`,
-    shareTitle: (label: string) => `My albums: ${label}`,
+    alt: {
+      albums: (cols: number, rows: number, label: string) =>
+        `${cols}x${rows} grid of your most played album covers: ${label}.`,
+      artists: (cols: number, rows: number, label: string) =>
+        `${cols}x${rows} grid of photos of your most played artists: ${label}.`,
+    },
+    shareTitle: {
+      albums: (label: string) => `My albums: ${label}`,
+      artists: (label: string) => `My artists: ${label}`,
+    },
   },
   tops: {
     customize: "Customize",

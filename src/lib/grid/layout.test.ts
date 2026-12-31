@@ -3,6 +3,8 @@ import {
   coverPxFor,
   coverUrl,
   GRID_CANVAS_SIDE,
+  GRID_MAX_ITEMS,
+  GRID_SCALE,
   gridCells,
   gridFrame,
   gridLayout,
@@ -10,6 +12,7 @@ import {
   storiesColumns,
   storiesLayout,
   thumbUrl,
+  type GridSize,
 } from "./layout";
 
 describe("gridLayout", () => {
@@ -28,11 +31,35 @@ describe("gridLayout", () => {
   });
 
   it("os quadrados cobrem a imagem inteira sem sobrar pixel", () => {
-    for (const size of [3, 4, 5] as const) {
+    for (const size of [3, 4, 5, 6] as const) {
       const last = gridLayout(size).at(-1)!;
       expect(last.x + last.side).toBe(1500);
       expect(Number.isInteger(last.side)).toBe(true);
     }
+  });
+});
+
+describe("gridLayout 7x7", () => {
+  const cells = gridLayout(7).map((c) => ({ x: c.x * GRID_SCALE, y: c.y * GRID_SCALE, side: c.side * GRID_SCALE }));
+
+  it("tem 49 quadrados em pixel inteiro da imagem final", () => {
+    expect(cells).toHaveLength(GRID_MAX_ITEMS);
+    for (const c of cells) for (const v of [c.x, c.y, c.side]) expect(v).toBeCloseTo(Math.round(v), 9);
+  });
+
+  it("não deixa fresta entre as capas e termina na borda", () => {
+    for (let col = 1; col < 7; col++) {
+      const overlap = cells[col - 1].x + cells[col - 1].side - cells[col].x;
+      expect(overlap).toBeGreaterThan(-1e-9);
+      expect(overlap).toBeLessThan(1.001);
+    }
+    expect(cells[6].x + cells[6].side).toBeCloseTo(GRID_CANVAS_SIDE, 9);
+    expect(cells[48].y + cells[48].side).toBeCloseTo(GRID_CANVAS_SIDE, 9);
+  });
+
+  it("6x6 e 7x7 pedem capas de 600", () => {
+    expect(coverPxFor(gridLayout(6)[0].side * GRID_SCALE)).toBe(600);
+    expect(coverPxFor(gridLayout(7)[0].side * GRID_SCALE)).toBe(600);
   });
 });
 
@@ -111,7 +138,7 @@ describe("storiesLayout", () => {
   });
 
   it("na exportação em 1,5x cada capa cai em pixel inteiro", () => {
-    for (const cols of [3, 4] as const) {
+    for (const cols of [3, 4, 5] as const) {
       for (const c of storiesLayout(cols)) {
         expect(Number.isInteger(c.side * 1.5)).toBe(true);
         expect(Number.isInteger(c.y * 1.5)).toBe(true);
@@ -119,10 +146,19 @@ describe("storiesLayout", () => {
     }
   });
 
-  it("5x5 do quadrado vira 4 colunas nos Stories", () => {
-    expect(storiesColumns(5)).toBe(4);
-    expect(storiesColumns(3)).toBe(3);
-    expect(gridCells(5, "stories")).toHaveLength(24);
+  it("5 colunas: 5x7 = 35 capas de 216, com 204 de sobra em cima e embaixo", () => {
+    const cells = storiesLayout(5);
+    expect(cells).toHaveLength(35);
+    expect(cells[0]).toEqual({ index: 0, x: 0, y: 204, side: 216 });
+    const last = cells.at(-1)!;
+    expect(last.x + last.side).toBe(1080);
+    expect(1920 - (last.y + last.side)).toBe(204);
+  });
+
+  it("6x6 e 7x7 do quadrado viram 5 colunas nos Stories", () => {
+    expect([3, 4, 5, 6, 7].map((n) => storiesColumns(n as GridSize))).toEqual([3, 4, 5, 5, 5]);
+    expect(gridCells(7, "stories")).toHaveLength(35);
+    expect(gridCells(7, "square")).toHaveLength(49);
     expect(gridCells(5, "square")).toHaveLength(25);
   });
 

@@ -397,22 +397,34 @@ export const pt = {
   },
   grid: {
     toCaixote: "Levar para o caixote",
-    heading: "Grade de álbuns",
+    heading: "Grade de álbuns ou artistas",
     building: "Montando a grade…",
-    completing: "Completando as capas…",
+    completing: { albums: "Completando as capas…", artists: "Completando as fotos…" },
     empty: "Nenhum álbum neste período.",
+    kind: "Grade de",
+    kinds: { albums: "Álbuns", artists: "Artistas" },
     format: "Formato",
     formatSquare: "Quadrado",
     formatStories: "Stories",
     storiesHint: "Vertical (9:16), na medida da tela dos Stories do Instagram.",
     size: "Tamanho",
-    fewAlbums: (n: number) => `Só ${n} ${n === 1 ? "álbum" : "álbuns"} neste período; o resto da grade fica vazio.`,
+    few: {
+      albums: (n: number) => `Só ${n} ${n === 1 ? "álbum" : "álbuns"} neste período; o resto da grade fica vazio.`,
+      artists: (n: number) => `Só ${n} ${n === 1 ? "artista" : "artistas"} neste período; o resto da grade fica vazio.`,
+    },
     show: "Mostrar",
-    caption: "Nome do álbum e artista",
+    caption: { albums: "Nome do álbum e artista", artists: "Nome do artista" },
     plays: "Número de reproduções",
-    alt: (cols: number, rows: number, label: string) =>
-      `Grade ${cols}x${rows} com as capas dos álbuns mais ouvidos: ${label.toLowerCase()}. A lista em texto está abaixo.`,
-    shareTitle: (label: string) => `Meus álbuns: ${label.toLowerCase()}`,
+    alt: {
+      albums: (cols: number, rows: number, label: string) =>
+        `Grade ${cols}x${rows} com as capas dos álbuns mais ouvidos: ${label.toLowerCase()}.`,
+      artists: (cols: number, rows: number, label: string) =>
+        `Grade ${cols}x${rows} com as fotos dos artistas mais ouvidos: ${label.toLowerCase()}.`,
+    },
+    shareTitle: {
+      albums: (label: string) => `Meus álbuns: ${label.toLowerCase()}`,
+      artists: (label: string) => `Meus artistas: ${label.toLowerCase()}`,
+    },
   },
   tops: {
     customize: "Personalizar",

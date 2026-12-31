@@ -5,7 +5,9 @@ import { THEME } from "@/lib/theme";
 import { gridCells, gridFrame, type GridCell, type GridFormat, type GridSize } from "./layout";
 
 export type GridAlbum = {
+  /** Nome do álbum ou, na grade de artistas, do artista. */
   name: string;
+  /** Artista do álbum; vazio na grade de artistas. */
   artist: string;
   playcount: number;
   /** Capa já carregada, ou null se o álbum não tem capa (ou ela falhou). */
@@ -82,7 +84,7 @@ function drawCell(
   ctx.restore();
 }
 
-/** Quadrado neutro com o nome do álbum e do artista no meio. */
+/** Quadrado neutro com o nome (e, no álbum, o artista) no meio. */
 function drawNoCover(
   ctx: CanvasRenderingContext2D,
   { x, y, side }: GridCell,
@@ -103,7 +105,7 @@ function drawNoCover(
 
   ctx.font = `700 ${nameSize}px ${fontFamily}`;
   const lines = wrapText(album.name, maxWidth, 3, (s) => ctx.measureText(s).width);
-  const blockHeight = lines.length * lineHeight + artistSize * 1.6;
+  const blockHeight = lines.length * lineHeight + (album.artist ? artistSize * 1.6 : 0);
   let cy = y + (side - blockHeight) / 2 + lineHeight / 2;
 
   ctx.fillStyle = TEXT;
@@ -112,6 +114,7 @@ function drawNoCover(
     cy += lineHeight;
   }
 
+  if (!album.artist) return;
   ctx.font = `400 ${artistSize}px ${fontFamily}`;
   ctx.fillStyle = TEXT_SOFT;
   const artist = truncateText(album.artist, maxWidth, (s) => ctx.measureText(s).width);
@@ -138,7 +141,9 @@ function drawCaption(
   const lines: { text: string; font: string; color: string; size: number }[] = [];
   if (showName) {
     lines.push({ text: album.name, font: `700 ${nameSize}px ${fontFamily}`, color: TEXT, size: nameSize });
-    lines.push({ text: album.artist, font: `400 ${smallSize}px ${fontFamily}`, color: TEXT_SOFT, size: smallSize });
+    if (album.artist) {
+      lines.push({ text: album.artist, font: `400 ${smallSize}px ${fontFamily}`, color: TEXT_SOFT, size: smallSize });
+    }
   }
   if (showPlays) {
     lines.push({

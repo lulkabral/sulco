@@ -1,12 +1,15 @@
 /** Tamanhos de grade oferecidos na tela (3 = 3x3 etc.). */
-export const GRID_SIZES = [3, 4, 5] as const;
+export const GRID_SIZES = [3, 4, 5, 6, 7] as const;
 export type GridSize = (typeof GRID_SIZES)[number];
+/** Itens da maior grade (7x7): o que a página precisa buscar de álbuns e de artistas. */
+export const GRID_MAX_ITEMS = 49;
 
-/** Lado do layout da grade. Divisível por 3, 4 e 5. */
+/** Lado do layout da grade. */
 export const GRID_SIDE = 1500;
 /**
  * A grade é exportada em 2400 x 2400 (1,6x): nítida no zoom sem exagerar no peso. 2400 é
- * divisível por 3, 4 e 5, então cada capa cai em pixel inteiro (sem fresta entre as capas).
+ * divisível por 3, 4, 5 e 6, então cada capa cai em pixel inteiro (sem fresta entre as capas).
+ * Na 7x7 não é: `gridLayout` arredonda as posições para o pixel da imagem final.
  */
 export const GRID_SCALE = 1.6;
 /** Lado da imagem final, em pixels. */
@@ -20,13 +23,19 @@ export type GridCell = {
   side: number;
 };
 
-/** Posição de cada quadrado da grade, linha por linha, da esquerda para a direita. */
-export function gridLayout(size: GridSize, canvasSide = GRID_SIDE): GridCell[] {
-  const side = canvasSide / size;
+/**
+ * Posição de cada quadrado da grade, linha por linha, da esquerda para a direita. Tudo cai em pixel
+ * inteiro da imagem final; quando a conta não fecha (7x7), o quadrado arredonda para cima e pode
+ * passar 1 px por baixo do vizinho, para não aparecer fresta.
+ */
+export function gridLayout(size: GridSize): GridCell[] {
+  const exact = GRID_CANVAS_SIDE / size;
+  const side = Math.ceil(exact) / GRID_SCALE;
+  const at = (n: number) => Math.round(n * exact) / GRID_SCALE;
   const cells: GridCell[] = [];
   for (let row = 0; row < size; row++) {
     for (let col = 0; col < size; col++) {
-      cells.push({ index: row * size + col, x: col * side, y: row * side, side });
+      cells.push({ index: row * size + col, x: at(col), y: at(row), side });
     }
   }
   return cells;
@@ -35,8 +44,8 @@ export function gridLayout(size: GridSize, canvasSide = GRID_SIDE): GridCell[] {
 /** Formato da grade: quadrada (feed) ou vertical 9:16 (Stories do Instagram). */
 export type GridFormat = "square" | "stories";
 
-/** Colunas oferecidas nos Stories (5 colunas daria capas pequenas demais no celular). */
-export const STORIES_COLUMNS = [3, 4] as const;
+/** Colunas oferecidas nos Stories. */
+export const STORIES_COLUMNS = [3, 4, 5] as const;
 export type StoriesColumns = (typeof STORIES_COLUMNS)[number];
 
 /** Layout dos Stories: 1080 x 1920 (9:16), exportado em 1,5x = 1620 x 2880, como o recap. */
@@ -45,20 +54,20 @@ export const STORIES_HEIGHT = 1920;
 export const STORIES_SCALE = 1.5;
 
 /**
- * Linhas por número de colunas: 3x5 = 15 álbuns, 4x6 = 24 (a página busca até 25).
+ * Linhas por número de colunas: 3x5 = 15 itens, 4x6 = 24 e 5x7 = 35.
  * A sobra de altura vira uma faixa de fundo em cima e embaixo, onde o Instagram
  * põe a barra de progresso e o campo de resposta.
  */
-const STORIES_ROWS: Record<StoriesColumns, number> = { 3: 5, 4: 6 };
+const STORIES_ROWS: Record<StoriesColumns, number> = { 3: 5, 4: 6, 5: 7 };
 
 /** Linhas da grade de Stories com `cols` colunas. */
 export function storiesRows(cols: StoriesColumns): number {
   return STORIES_ROWS[cols];
 }
 
-/** Colunas válidas nos Stories: a 5x5 do quadrado vira 4 colunas. */
+/** Colunas válidas nos Stories: a 6x6 e a 7x7 do quadrado viram 5 colunas. */
 export function storiesColumns(size: GridSize): StoriesColumns {
-  return size === 5 ? 4 : size;
+  return size > 5 ? 5 : (size as StoriesColumns);
 }
 
 /** Posição de cada quadrado da grade de Stories, centralizada na vertical, linha por linha. */
@@ -82,7 +91,7 @@ export function gridFrame(format: GridFormat): { width: number; height: number; 
     : { width: GRID_SIDE, height: GRID_SIDE, scale: GRID_SCALE };
 }
 
-/** Quadrados da grade no formato escolhido (`size` = 3, 4 ou 5 colunas). */
+/** Quadrados da grade no formato escolhido (`size` = 3 a 7 colunas). */
 export function gridCells(size: GridSize, format: GridFormat): GridCell[] {
   return format === "stories" ? storiesLayout(storiesColumns(size)) : gridLayout(size);
 }

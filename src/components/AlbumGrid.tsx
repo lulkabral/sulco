@@ -9,7 +9,8 @@ import { loadImage, pageFontFamily, waitForFonts } from "@/lib/canvas/image";
 import { useCanvasSnapshot } from "@/lib/canvas/use-snapshot";
 import { SaveHint } from "./RecapImage";
 import { drawGrid } from "@/lib/grid/draw";
-import { albumCover } from "@/lib/lookups";
+import type { GridItem } from "@/lib/grid/lists";
+import { albumCover, findCover } from "@/lib/lookups";
 import { IMPORT_KEY, serializeImport } from "@/lib/caixote/store";
 import { userPageHref } from "@/lib/tabs";
 import {
@@ -24,18 +25,21 @@ import {
   type GridFormat,
   type GridSize,
 } from "@/lib/grid/layout";
-import type { TopAlbum } from "@/lib/lastfm/types";
 import { parsePrefs, readPrefsRaw, subscribePrefs } from "@/lib/recap/prefs";
 
 type Props = {
   username: string;
   period: string;
   periodLabel: string;
-  albums: Pick<TopAlbum, "name" | "artist" | "playcount" | "imageUrl">[];
+  albums: GridItem[];
+  artists: GridItem[];
 };
 
-/** Aba Grade: colagem das capas em canvas, com opções e botão de baixar/compartilhar. */
-export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
+/** O que a grade mostra: capas de álbuns ou fotos de artistas. */
+type GridKind = "albums" | "artists";
+
+/** Aba Grade: colagem das capas (ou das fotos dos artistas) em canvas, com opções e botão de baixar/compartilhar. */
+export function AlbumGrid({ username, period, periodLabel, albums, artists }: Props) {
   // Mesma escolha do recap ("Mostrar meu @"): a grade não desenha o @, mas o nome do arquivo tem.
   const prefsRaw = useSyncExternalStore(subscribePrefs, readPrefsRaw, () => null);
   const { showUsername } = useMemo(() => parsePrefs(prefsRaw), [prefsRaw]);
@@ -46,6 +50,7 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
   // Capas já carregadas, por endereço: trocar opção não baixa tudo de novo.
   const coverCache = useRef(new Map<string, Promise<HTMLImageElement | null>>());
 
+  const [kind, setKind] = useState<GridKind>("albums");
   const [format, setFormat] = useState<GridFormat>("square");
   const [size, setSize] = useState<GridSize>(3);
   const [showCaption, setShowCaption] = useState(true);
@@ -55,17 +60,18 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
   /** Chave das opções com todas as capas já desenhadas (libera baixar e compartilhar). */
   const [doneKey, setDoneKey] = useState<string | null>(null);
 
+  const items = kind === "artists" ? artists : albums;
   const stories = format === "stories";
-  // Nos Stories a 5x5 não existe: vale como 4 colunas.
+  // Nos Stories a 6x6 e a 7x7 não existem: valem como 5 colunas.
   const cols = stories ? storiesColumns(size) : size;
   const rows = stories ? storiesRows(storiesColumns(size)) : size;
   const frame = gridFrame(format);
   const sizeOptions: readonly GridSize[] = stories ? STORIES_COLUMNS : GRID_SIZES;
 
-  const key = `${format}-${cols}-${showCaption}-${showPlays}`;
+  const key = `${kind}-${format}-${cols}-${showCaption}-${showPlays}`;
   const loading = drawnKey !== key;
   const complete = doneKey === key;
-  const altText = t.grid.alt(cols, rows, periodLabel);
+  const altText = t.grid.alt[kind](cols, rows, periodLabel);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,10 +89,10 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
       return p;
     };
 
-    const optionsKey = `${format}-${cols}-${showCaption}-${showPlays}`;
+    const optionsKey = `${kind}-${format}-${cols}-${showCaption}-${showPlays}`;
     const fontFamily = pageFontFamily();
     const cells = gridCells(cols, format);
-    const needed = albums.slice(0, cells.length);
+    const needed = items.slice(0, cells.length);
     const px = coverPxFor(cells[0].side * gridFrame(format).scale);
     const covers: (HTMLImageElement | null)[] = needed.map(() => null);
     const gotHd: boolean[] = needed.map(() => false);
@@ -125,8 +131,10 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
     // na 3x3 (600 px) mostra 300 px logo e substitui pelo 600 px nítido quando chegar.
     if (pending === 0) schedule();
     needed.forEach((a, i) => {
-      // Sem capa na lista: pergunta à página do álbum (às vezes ela tem).
-      albumCover(a).then((url) => {
+      // Artista: busca a foto (sem foto, a capa do disco dele). Álbum sem capa na lista: pergunta à
+      // página do álbum (às vezes ela tem).
+      const found = a.lookup ? findCover(a.lookup, "high") : albumCover(a);
+      found.then((url) => {
         if (cancelled) return;
         if (!url) {
           gotHd[i] = true;
@@ -160,7 +168,7 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
       cancelled = true;
       if (redraw) clearTimeout(redraw);
     };
-  }, [albums, format, cols, showCaption, showPlays, takeSnapshot, lang]);
+  }, [items, kind, format, cols, showCaption, showPlays, takeSnapshot, lang]);
 
   /** Leva as capas que aparecem na grade para a aba Caixote (pelo sessionStorage; nada vai ao servidor). */
   function takeToCaixote() {
@@ -172,16 +180,9 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
     router.push(userPageHref(username, "caixote", period, lang));
   }
 
-  if (albums.length === 0) {
+  if (albums.length === 0 && artists.length === 0) {
     return <p className="text-soft">{t.grid.empty}</p>;
   }
-
-  const sizeIndex = Math.max(0, sizeOptions.indexOf(cols));
-  const formatIndex = stories ? 1 : 0;
-  const formats: { id: GridFormat; label: string }[] = [
-    { id: "square", label: t.grid.formatSquare },
-    { id: "stories", label: t.grid.formatStories },
-  ];
 
   return (
     <section
@@ -227,23 +228,26 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
           </div>
           {!loading && !complete && (
             <p role="status" className="mt-2 text-center text-xs text-stage-faint">
-              {t.grid.completing}
+              {t.grid.completing[kind]}
             </p>
           )}
           {snapshot && <SaveHint />}
           <ExportButtons
             canvasRef={canvasRef}
-            filename={`grade-${showUsername ? `${username}-` : ""}${period}-${cols}x${rows}${stories ? "-stories" : ""}.png`}
-            shareTitle={t.grid.shareTitle(periodLabel)}
+            filename={`grade-${kind === "artists" ? "artistas-" : ""}${showUsername ? `${username}-` : ""}${period}-${cols}x${rows}${stories ? "-stories" : ""}.png`}
+            shareTitle={t.grid.shareTitle[kind](periodLabel)}
             disabled={!complete}
           />
-          <button
-            type="button"
-            onClick={takeToCaixote}
-            className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-stage-line text-sm font-bold text-stage-ink transition-colors duration-200 ease-smooth hover:border-stage-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stage-ink"
-          >
-            {t.grid.toCaixote} <span aria-hidden>→</span>
-          </button>
+          {/* O Caixote é de discos: na grade de artistas o botão sai. */}
+          {kind === "albums" && (
+            <button
+              type="button"
+              onClick={takeToCaixote}
+              className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-stage-line text-sm font-bold text-stage-ink transition-colors duration-200 ease-smooth hover:border-stage-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stage-ink"
+            >
+              {t.grid.toCaixote} <span aria-hidden>→</span>
+            </button>
+          )}
         </div>
 
         <div className="flex flex-col gap-5 rounded-2xl border border-stage-line bg-stage-card p-4 sm:p-5 lg:p-6">
@@ -251,82 +255,45 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
             {periodLabel}
           </p>
 
-          <fieldset>
-            <legend className="mb-2.5 text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">
-              {t.grid.format}
-            </legend>
-            <div className="relative grid grid-cols-2 rounded-full border border-stage-line bg-stage p-1">
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-y-1 left-1 z-0 w-[calc((100%-0.5rem)/2)] rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none"
-                style={{ transform: `translateX(${formatIndex * 100}%)` }}
-              />
-              {formats.map((f) => (
-                <label key={f.id} className="relative z-10 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="grid-format"
-                    value={f.id}
-                    checked={format === f.id}
-                    onChange={() => {
-                      setFormat(f.id);
-                      // A 5x5 vira 4 colunas nos Stories; o seletor mostra a escolha que vale.
-                      if (f.id === "stories") setSize(storiesColumns(size));
-                    }}
-                    className="peer sr-only"
-                  />
-                  <span className="block rounded-full px-3 py-2 text-center text-sm font-bold text-stage-soft transition-colors duration-200 ease-smooth hover:text-stage-ink peer-checked:text-stage peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stage-ink">
-                    {f.label}
-                  </span>
-                </label>
-              ))}
-            </div>
-            {stories && <p className="mt-2.5 text-xs text-stage-soft">{t.grid.storiesHint}</p>}
-          </fieldset>
+          <Segmented
+            legend={t.grid.kind}
+            name="grid-kind"
+            options={(["albums", "artists"] as const).map((k) => ({ id: k, label: t.grid.kinds[k] }))}
+            value={kind}
+            onChange={setKind}
+          />
 
-          <fieldset>
-            <legend className="mb-2.5 text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">
-              {t.grid.size}
-            </legend>
-            <div
-              className="relative grid rounded-full border border-stage-line bg-stage p-1"
-              style={{ gridTemplateColumns: `repeat(${sizeOptions.length}, minmax(0, 1fr))` }}
-            >
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-y-1 left-1 z-0 rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none"
-                style={{
-                  width: `calc((100% - 0.5rem) / ${sizeOptions.length})`,
-                  transform: `translateX(${sizeIndex * 100}%)`,
-                }}
-              />
-              {sizeOptions.map((s) => (
-                <label key={s} className="relative z-10 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="grid-size"
-                    value={s}
-                    checked={cols === s}
-                    onChange={() => setSize(s)}
-                    className="peer sr-only"
-                  />
-                  <span className="block rounded-full px-3 py-2 text-center text-sm font-bold text-stage-soft transition-colors duration-200 ease-smooth hover:text-stage-ink peer-checked:text-stage peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stage-ink tabular-nums">
-                    {s}×{stories ? storiesRows(storiesColumns(s)) : s}
-                  </span>
-                </label>
-              ))}
-            </div>
-            {albums.length < cols * rows && (
-              <p className="mt-2.5 text-xs text-stage-soft">{t.grid.fewAlbums(albums.length)}</p>
-            )}
-          </fieldset>
+          <Segmented
+            legend={t.grid.format}
+            name="grid-format"
+            options={[
+              { id: "square", label: t.grid.formatSquare },
+              { id: "stories", label: t.grid.formatStories },
+            ]}
+            value={format}
+            onChange={(f) => {
+              setFormat(f);
+              // A 6x6 e a 7x7 viram 5 colunas nos Stories; o seletor mostra a escolha que vale.
+              if (f === "stories") setSize(storiesColumns(size));
+            }}
+            hint={stories ? t.grid.storiesHint : undefined}
+          />
+
+          <Segmented
+            legend={t.grid.size}
+            name="grid-size"
+            options={sizeOptions.map((s) => ({ id: s, label: `${s}×${stories ? storiesRows(storiesColumns(s)) : s}` }))}
+            value={cols}
+            onChange={setSize}
+            hint={items.length < cols * rows ? t.grid.few[kind](items.length) : undefined}
+          />
 
           <fieldset className="flex flex-col gap-2.5">
             <legend className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">
               {t.grid.show}
             </legend>
             <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-stage-line py-3">
-              <span className="text-sm font-semibold text-stage-ink">{t.grid.caption}</span>
+              <span className="text-sm font-semibold text-stage-ink">{t.grid.caption[kind]}</span>
               <input
                 type="checkbox"
                 role="switch"
@@ -358,5 +325,55 @@ export function AlbumGrid({ username, period, periodLabel, albums }: Props) {
         </div>
       </div>
     </section>
+  );
+}
+
+/** Escolha única em pílula, com o destaque que desliza até a opção marcada. */
+function Segmented<T extends string | number>({
+  legend,
+  name,
+  options,
+  value,
+  onChange,
+  hint,
+}: {
+  legend: string;
+  name: string;
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (id: T) => void;
+  hint?: string;
+}) {
+  const index = Math.max(0, options.findIndex((o) => o.id === value));
+  return (
+    <fieldset>
+      <legend className="mb-2.5 text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">{legend}</legend>
+      <div
+        className="relative grid rounded-full border border-stage-line bg-stage p-1"
+        style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+      >
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-1 left-1 z-0 rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none"
+          style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${index * 100}%)` }}
+        />
+        {options.map((o) => (
+          <label key={o.id} className="relative z-10 cursor-pointer">
+            <input
+              type="radio"
+              name={name}
+              value={o.id}
+              checked={value === o.id}
+              onChange={() => onChange(o.id)}
+              className="peer sr-only"
+            />
+            <span className="block rounded-full px-1 py-2 text-center text-sm font-bold text-stage-soft transition-colors duration-200 ease-smooth hover:text-stage-ink peer-checked:text-stage peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stage-ink tabular-nums">
+              {o.label}
+            </span>
+          </label>
+        ))}
+      </div>
+      {hint && <p className="mt-2.5 text-xs text-stage-soft">{hint}</p>}
+    </fieldset>
   );
 }

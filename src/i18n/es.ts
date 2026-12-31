@@ -397,23 +397,36 @@ export const es: Dict = {
   },
   grid: {
     toCaixote: "Llevar al cajón",
-    heading: "Cuadrícula de álbumes",
+    heading: "Cuadrícula de álbumes o artistas",
     building: "Armando la cuadrícula…",
-    completing: "Completando las portadas…",
+    completing: { albums: "Completando las portadas…", artists: "Completando las fotos…" },
     empty: "Ningún álbum en este período.",
+    kind: "Cuadrícula de",
+    kinds: { albums: "Álbumes", artists: "Artistas" },
     format: "Formato",
     formatSquare: "Cuadrado",
     formatStories: "Stories",
     storiesHint: "Vertical (9:16), a la medida de la pantalla de las Stories de Instagram.",
     size: "Tamaño",
-    fewAlbums: (n: number) =>
-      `Solo ${n} ${n === 1 ? "álbum" : "álbumes"} en este período; el resto de la cuadrícula queda vacío.`,
+    few: {
+      albums: (n: number) =>
+        `Solo ${n} ${n === 1 ? "álbum" : "álbumes"} en este período; el resto de la cuadrícula queda vacío.`,
+      artists: (n: number) =>
+        `Solo ${n} ${n === 1 ? "artista" : "artistas"} en este período; el resto de la cuadrícula queda vacío.`,
+    },
     show: "Mostrar",
-    caption: "Nombre del álbum y artista",
+    caption: { albums: "Nombre del álbum y artista", artists: "Nombre del artista" },
     plays: "Número de reproducciones",
-    alt: (cols: number, rows: number, label: string) =>
-      `Cuadrícula ${cols}x${rows} con las portadas de los álbumes más escuchados: ${label.toLowerCase()}. La lista en texto está abajo.`,
-    shareTitle: (label: string) => `Mis álbumes: ${label.toLowerCase()}`,
+    alt: {
+      albums: (cols: number, rows: number, label: string) =>
+        `Cuadrícula ${cols}x${rows} con las portadas de los álbumes más escuchados: ${label.toLowerCase()}.`,
+      artists: (cols: number, rows: number, label: string) =>
+        `Cuadrícula ${cols}x${rows} con las fotos de los artistas más escuchados: ${label.toLowerCase()}.`,
+    },
+    shareTitle: {
+      albums: (label: string) => `Mis álbumes: ${label.toLowerCase()}`,
+      artists: (label: string) => `Mis artistas: ${label.toLowerCase()}`,
+    },
   },
   tops: {
     customize: "Personalizar",

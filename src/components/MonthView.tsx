@@ -3,6 +3,7 @@
 import { ChooseAnotherPeriod } from "@/components/PeriodPicker";
 import dynamic from "next/dynamic";
 import { artistPictures } from "@/lib/artist-image";
+import { gridLists } from "@/lib/grid/lists";
 import { useEffect, useMemo, useState } from "react";
 import { ErrorState } from "@/components/ErrorState";
 import { ListsSkeleton } from "@/components/ProfileSkeleton";
@@ -82,7 +83,11 @@ const RECAP_TRACKS = 5;
 /** Músicas usadas para estimar os minutos (as mesmas da lista "Músicas"). */
 const MINUTE_SAMPLE = 10;
 const RECAP_ALBUMS = 9;
-const GRID_LIMIT = 25;
+/**
+ * Álbuns da Visão geral, e capas que o ano busca antes de abrir a Grade. As que faltarem nas grades
+ * maiores a própria Grade busca depois, sem segurar a tela.
+ */
+const ALBUM_LIMIT = 25;
 
 /**
  * Mês ou ano escolhido no calendário: um mês fechado ou um ano inteiro.
@@ -98,7 +103,7 @@ export function MonthView({ username, period, label, tab, initialCard = null, re
   // não recarrega nada: os mesmos dados servem para o recap e para a grade.
   // Ano e dias livres acima de 31 dias vêm dos gráficos do Last.fm (sem capas: busca só as que aparecem).
   const viaCharts = parseYearId(period) !== null || (parseDayRangeId(period) !== null && !usesScrobbles(period));
-  const coversNeeded = viaCharts ? (tab === "grade" || tab === "caixote" ? GRID_LIMIT : RECAP_ALBUMS) : 0;
+  const coversNeeded = viaCharts ? (tab === "grade" || tab === "caixote" ? ALBUM_LIMIT : RECAP_ALBUMS) : 0;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -242,12 +247,7 @@ export function MonthView({ username, period, label, tab, initialCard = null, re
       minuteSample: tops.tracks
         .slice(0, MINUTE_SAMPLE)
         .map((t) => ({ name: t.name, artist: t.artist, playcount: t.playcount })),
-      grid: tops.albums.slice(0, GRID_LIMIT).map((a) => ({
-        name: a.name,
-        artist: a.artist,
-        playcount: a.playcount,
-        imageUrl: a.imageUrl,
-      })),
+      grid: gridLists(tops.albums, tops.artists, tops.tracks),
       // Pelos gráficos (ano, dias longos) as listas vêm cortadas: sem a conta de diferentes.
       counts: viaCharts ? null : { artists: tops.artists.length, albums: tops.albums.length, tracks: tops.tracks.length },
     };
@@ -307,7 +307,7 @@ export function MonthView({ username, period, label, tab, initialCard = null, re
             image: tr.imageUrl ?? null,
             lookup: tr.imageUrl ? undefined : { type: "track", artist: tr.artist, name: tr.name },
           }))}
-          albums={tops.albums.slice(0, GRID_LIMIT).map((al) => ({
+          albums={tops.albums.slice(0, ALBUM_LIMIT).map((al) => ({
             rank: al.rank,
             name: al.name,
             artist: al.artist,
@@ -320,7 +320,7 @@ export function MonthView({ username, period, label, tab, initialCard = null, re
           scrobbles={scrobbles ?? undefined}
         />
       ) : tab === "grade" ? (
-        <AlbumGrid username={username} period={period} periodLabel={label} albums={recapData.grid} />
+        <AlbumGrid username={username} period={period} periodLabel={label} {...recapData.grid} />
       ) : tab === "tops" ? (
         <TopsImage
           username={username}

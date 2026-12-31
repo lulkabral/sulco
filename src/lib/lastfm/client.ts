@@ -423,7 +423,7 @@ const CHART_METHODS: Record<TopType, Method> = {
   tracks: "user.getWeeklyTrackChart",
 };
 
-/** Itens devolvidos por gráfico (o bastante para lineup, grade 5x5, listas e gêneros). */
+/** Itens devolvidos por gráfico (o bastante para lineup, grade 7x7, listas e gêneros). */
 const CHART_LIMIT = 50;
 
 /**
