@@ -9,12 +9,12 @@ const album = (n: number) => ({
 });
 
 describe("gridLists", () => {
-  it("corta álbuns e artistas em 49, o tamanho da 7x7", () => {
-    const albums = Array.from({ length: 60 }, (_, i) => album(i));
-    const artists = Array.from({ length: 60 }, (_, i) => ({ name: `Artista ${i}`, playcount: 100 - i }));
+  it("corta álbuns e artistas em 100, o tamanho da 10x10", () => {
+    const albums = Array.from({ length: 120 }, (_, i) => album(i));
+    const artists = Array.from({ length: 120 }, (_, i) => ({ name: `Artista ${i}`, playcount: 100 - i }));
     const lists = gridLists(albums, artists, []);
-    expect(lists.albums).toHaveLength(49);
-    expect(lists.artists).toHaveLength(49);
+    expect(lists.albums).toHaveLength(100);
+    expect(lists.artists).toHaveLength(100);
   });
 
   it("o artista vai sem segunda linha, com a busca da foto e a capa do disco como reserva", () => {

@@ -16,6 +16,7 @@ import {
   type TopTrack,
   type TopType,
 } from "@/lib/lastfm/types";
+import { GRID_MAX_ITEMS } from "@/lib/grid/layout";
 import { MAX_SCROBBLE_PAGES } from "@/lib/lastfm/validate";
 
 /** Máximo de pedidos ao mesmo tempo (regra do projeto: 3 a 4). */
@@ -203,7 +204,13 @@ export async function loadYearTops(
   signal: AbortSignal,
 ): Promise<MonthTops> {
   const chartUrl = (type: string) =>
-    `/api/lastfm/chart?${new URLSearchParams({ user: username, type, from: String(range.from), to: String(range.to) })}`;
+    `/api/lastfm/chart?${new URLSearchParams({
+      user: username,
+      type,
+      from: String(range.from),
+      to: String(range.to),
+      limit: String(GRID_MAX_ITEMS),
+    })}`;
 
   const [artists, albums, tracks] = await Promise.all(
     ["artists", "albums", "tracks"].map((t) => getJson<ChartResponse>(chartUrl(t), signal)),

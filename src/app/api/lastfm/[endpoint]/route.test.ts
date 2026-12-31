@@ -12,6 +12,9 @@ const searchAlbumsMock = vi.fn();
 const findArtistAlbumMock = vi.fn();
 const getDeezerAlbumCoverMock = vi.fn();
 const getTrackProfileMock = vi.fn();
+const getDeezerArtistPictureMock = vi.fn();
+const getArtistCoverMock = vi.fn();
+const getAlbumInfoMock = vi.fn();
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/lastfm/client", async () => {
@@ -24,6 +27,8 @@ vi.mock("@/lib/lastfm/client", async () => {
     searchAlbums: (...args: unknown[]) => searchAlbumsMock(...args),
     findArtistAlbum: (...args: unknown[]) => findArtistAlbumMock(...args),
     getTrackProfile: (...args: unknown[]) => getTrackProfileMock(...args),
+    getArtistCover: (...args: unknown[]) => getArtistCoverMock(...args),
+    getAlbumInfo: (...args: unknown[]) => getAlbumInfoMock(...args),
   };
 });
 vi.mock("@/lib/deezer-client", async () => {
@@ -32,6 +37,7 @@ vi.mock("@/lib/deezer-client", async () => {
     ...actual,
     getDeezerTrackCover: (...args: unknown[]) => getDeezerTrackCoverMock(...args),
     getDeezerAlbumCover: (...args: unknown[]) => getDeezerAlbumCoverMock(...args),
+    getDeezerArtistPicture: (...args: unknown[]) => getDeezerArtistPictureMock(...args),
   };
 });
 vi.mock("@/lib/preview/server", () => ({
@@ -56,6 +62,9 @@ describe("GET /api/lastfm/[endpoint]", () => {
     searchAlbumsMock.mockReset();
     findArtistAlbumMock.mockReset().mockResolvedValue(null);
     getDeezerAlbumCoverMock.mockReset();
+    getDeezerArtistPictureMock.mockReset().mockResolvedValue(null);
+    getArtistCoverMock.mockReset().mockResolvedValue(null);
+    getAlbumInfoMock.mockReset();
   });
 
   it("devolve 404 para endpoints fora da lista fechada (inclusive chaves de protótipo)", async () => {
@@ -63,6 +72,32 @@ describe("GET /api/lastfm/[endpoint]", () => {
       const res = await call(bad);
       expect(res.status).toBe(404);
       expect(res.headers.get("cache-control")).toBe("no-store");
+    }
+  });
+
+  it("images: devolve as fotos na ordem pedida, com a capa do Last.fm para quem não tem foto", async () => {
+    getDeezerArtistPictureMock.mockImplementation(async (n: string) => (n === "Björk" ? "foto-bjork" : null));
+    getArtistCoverMock.mockResolvedValue("capa-lastfm");
+    const res = await call("images", "artist=Lorde&artist=Bj%C3%B6rk");
+    expect(await res.json()).toEqual({ images: ["capa-lastfm", "foto-bjork"] });
+    expect(res.headers.get("cache-control")).toContain("s-maxage=2592000");
+  });
+
+  it("images: com album, devolve as capas; item que falha vira null e a resposta não fica em cache", async () => {
+    getDeezerAlbumCoverMock.mockResolvedValue("capa");
+    getAlbumInfoMock.mockImplementation(async (_artist: string, album: string) => {
+      if (album === "B") throw new LastfmError("LASTFM_DOWN");
+      return { imageUrl: null, trackCount: null };
+    });
+    const res = await call("images", "artist=X&album=A&artist=Y&album=B");
+    expect(await res.json()).toEqual({ images: ["capa", null] });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("images: recusa lote vazio, com mais de 10 ou com pares incompletos", async () => {
+    const many = Array.from({ length: 11 }, (_, i) => `artist=A${i}`).join("&");
+    for (const query of ["", many, "artist=A&artist=B&album=X", "artist=A&artist="]) {
+      expect((await call("images", query)).status).toBe(400);
     }
   });
 

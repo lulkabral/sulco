@@ -116,13 +116,13 @@ A paleta padrão é o Preto desde 08/12/2026 (antes, o Âmbar), no Recap e nos T
 
 ## Recurso 2: Grade de álbuns ou de artistas
 
-- **Grade de (desde 31/12/2026):** Álbuns (padrão) ou Artistas. Na de artistas, cada quadrado é a foto do artista (rota `/api/lastfm/artist`, 3 por vez; sem foto, a capa do disco dele), com o nome dele e as reproduções opcionais. "Levar para o caixote" só aparece na de álbuns.
-- Tamanhos: 3x3, 4x4, 5x5, 6x6 e 7x7 (os dois últimos desde 31/12/2026). A página busca 50 álbuns e 50 artistas, numa chamada de cada.
+- **Grade de (desde 31/12/2026):** Álbuns (padrão) ou Artistas. Na de artistas, cada quadrado é a foto do artista (rota `/api/lastfm/images`, em lotes de 10; sem foto, a capa do disco dele), com o nome dele e as reproduções opcionais. "Levar para o caixote" só aparece na de álbuns.
+- Tamanhos: de 3x3 a 10x10 (até 5x5 antes de 31/12/2026), em duas fileiras de 4 opções. A aba Grade busca 100 álbuns e 100 artistas, numa chamada de cada; as outras abas continuam com 25 e 20.
 - Períodos: os mesmos do seletor (padrão: últimos 7 dias, a "semaninha").
 - Opções: mostrar ou não o nome do álbum e artista; mostrar ou não a contagem de plays. A grade não leva assinatura nem selo (só as capas); o recap continua com a assinatura e o crédito ao Last.fm.
 - Álbum que vem sem capa no top do usuário: a grade (e o recap) pergunta à página do álbum (`album.getInfo` pela rota `/api/lastfm/album`), que às vezes tem. Se nem ela tiver, quadrado neutro com o nome do álbum.
-- Exportar em **2400 x 2400** (layout de 1500 em 1,6x, desde 20/11/2026; 2400 é divisível por 3, 4, 5 e 6, sem fresta entre as capas; na 7x7 as posições são arredondadas para o pixel), com a capa original na 3x3 e 600 px nas outras. Mesmos botões e mesma prévia segurável do recap; como a 3x3 em PNG chega a ~8 MB, ela costuma sair em JPEG 92% (~1,2 MB).
-- **Formato Stories (desde 20/11/2026):** seletor "Quadrado / Stories". Stories sai em **1620 x 2880** (9:16, layout de 1080 x 1920 em 1,5x), com as capas ocupando a tela: **3x5** (15), **4x6** (24) ou **5x7** (35, desde 31/12/2026). A sobra de altura vira uma faixa do fundo em cima e embaixo, onde o Instagram cobre a tela. Sem assinatura, como a grade quadrada. A 6x6 e a 7x7 não existem nesse formato (viram 5 colunas). O nome do arquivo termina em `-stories`.
+- Exportar em **2400 x 2400** (layout de 1500 em 1,6x, desde 20/11/2026; 2400 é divisível por 3, 4, 5, 6, 8 e 10, sem fresta entre as capas; na 7x7 e na 9x9 as posições são arredondadas para o pixel), com a capa original na 3x3, 600 px da 4x4 à 7x7 e 300 px da 8x8 em diante. Mesmos botões e mesma prévia segurável do recap; como a 3x3 em PNG chega a ~8 MB, ela costuma sair em JPEG 92% (~1,2 MB).
+- **Formato Stories (desde 20/11/2026):** seletor "Quadrado / Stories". Stories sai em **1620 x 2880** (9:16, layout de 1080 x 1920 em 1,5x), com as capas ocupando a tela: **3x5** (15), **4x6** (24) ou **5x7** (35, desde 31/12/2026). A sobra de altura vira uma faixa do fundo em cima e embaixo, onde o Instagram cobre a tela. Sem assinatura, como a grade quadrada. Da 6x6 em diante, o quadrado vira 5 colunas nesse formato. O nome do arquivo termina em `-stories`.
 
 ## Gêneros
 

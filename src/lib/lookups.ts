@@ -3,6 +3,7 @@
 // no máximo 3 ao mesmo tempo (regra do projeto), e cada item pedido uma vez por visita.
 
 import type { CoverLookup } from "./artist-image";
+import { createImageBatcher } from "./image-batch";
 
 export type TrackInfo = { imageUrl: string | null; durationSec: number | null; album: string | null };
 
@@ -103,4 +104,27 @@ export function albumCover(album: { name: string; artist: string; imageUrl?: str
   if (album.imageUrl) return Promise.resolve(album.imageUrl);
   if (!album.artist) return Promise.resolve(null);
   return findCover({ type: "album", artist: album.artist, name: album.name }, "high");
+}
+
+const findInBatch = createImageBatcher(async (url) => (await getJson<{ images: (string | null)[] }>(url))?.images ?? null);
+
+/**
+ * Imagem de um quadrado da Grade, com os pedidos juntos em lotes: a foto do artista (`lookup`) ou a
+ * capa do álbum que veio sem imagem na lista. Sem achar, as mesmas reservas de `findCover`.
+ */
+export async function gridImage(item: {
+  name: string;
+  artist: string;
+  imageUrl: string | null;
+  lookup?: CoverLookup;
+}): Promise<string | null> {
+  if (item.imageUrl) return item.imageUrl;
+  if (!item.lookup) return item.artist ? findInBatch({ artist: item.artist, album: item.name }) : null;
+  const { artist, fallbackUrl, fallback } = item.lookup;
+  const url = (await findInBatch({ artist })) ?? fallbackUrl;
+  if (url) return url;
+  if (!fallback) return null;
+  return fallback.type === "album"
+    ? findInBatch({ artist: fallback.artist, album: fallback.name })
+    : findCover(fallback, "high");
 }

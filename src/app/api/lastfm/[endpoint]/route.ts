@@ -50,6 +50,7 @@ import {
 } from "@/lib/lastfm/types";
 import { fetchDeezerPreview } from "@/lib/preview/server";
 import { mapWithLimit } from "@/lib/genres";
+import { IMAGE_BATCH } from "@/lib/image-batch";
 
 type EndpointHandler = (params: URLSearchParams, signal: AbortSignal) => Promise<Response>;
 
@@ -283,6 +284,35 @@ async function handleArtist(params: URLSearchParams): Promise<Response> {
   } catch (err) {
     return handleRouteError(err);
   }
+}
+
+// GET /api/lastfm/images?artist=NOME&artist=NOME... -> { images: [url|null, ...] } (fotos de artista)
+// GET /api/lastfm/images?artist=NOME&album=NOME... (pares, na mesma ordem) -> capas de álbum
+// Até 10 por pedido, 3 por vez: as mesmas buscas de /artist e /album, para as grades grandes.
+async function handleImages(params: URLSearchParams): Promise<Response> {
+  const artists = params.getAll("artist").map(validateArtistName);
+  const albums = params.getAll("album").map(validateAlbumName);
+  if (artists.length === 0 || artists.length > IMAGE_BATCH || (albums.length > 0 && albums.length !== artists.length)) {
+    return jsonError("BAD_REQUEST", `Peça de 1 a ${IMAGE_BATCH} imagens por vez.`);
+  }
+  const invalid = [...artists, ...albums].find((v) => !v.ok);
+  if (invalid && !invalid.ok) return jsonError("BAD_REQUEST", invalid.message);
+
+  // Um item que falhar não derruba o lote: vai como null, e a resposta não fica em cache.
+  let failed = false;
+  const images = await mapWithLimit(artists, 3, async (artist, i) => {
+    const album = albums[i];
+    if (!artist.ok || (album && !album.ok)) return null;
+    try {
+      const payload = album ? await fetchAlbumPayload(artist.value, album.value) : await fetchArtistPayload(artist.value);
+      return payload.imageUrl;
+    } catch {
+      failed = true;
+      return null;
+    }
+  });
+  if (failed) return Response.json({ images }, { headers: { "Cache-Control": "no-store" } });
+  return jsonOk({ images }, images.every(Boolean) ? CACHE_SECONDS.month : CACHE_SECONDS.day, CACHE_SECONDS.day);
 }
 
 // GET /api/lastfm/artist-stats?name=NOME -> { artist, listeners, playcount }
@@ -645,6 +675,7 @@ const HANDLERS: Record<string, EndpointHandler> = {
   album: handleAlbum,
   "album-search": handleAlbumSearch,
   artist: handleArtist,
+  images: handleImages,
   "artist-stats": handleArtistStats,
   "artist-profile": handleArtistProfile,
   "track-profile": handleTrackProfile,

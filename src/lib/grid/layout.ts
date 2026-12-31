@@ -1,15 +1,15 @@
 /** Tamanhos de grade oferecidos na tela (3 = 3x3 etc.). */
-export const GRID_SIZES = [3, 4, 5, 6, 7] as const;
+export const GRID_SIZES = [3, 4, 5, 6, 7, 8, 9, 10] as const;
 export type GridSize = (typeof GRID_SIZES)[number];
-/** Itens da maior grade (7x7): o que a página precisa buscar de álbuns e de artistas. */
-export const GRID_MAX_ITEMS = 49;
+/** Itens da maior grade (10x10): o que a aba Grade precisa buscar de álbuns e de artistas. */
+export const GRID_MAX_ITEMS = 100;
 
 /** Lado do layout da grade. */
 export const GRID_SIDE = 1500;
 /**
  * A grade é exportada em 2400 x 2400 (1,6x): nítida no zoom sem exagerar no peso. 2400 é
- * divisível por 3, 4, 5 e 6, então cada capa cai em pixel inteiro (sem fresta entre as capas).
- * Na 7x7 não é: `gridLayout` arredonda as posições para o pixel da imagem final.
+ * divisível por 3, 4, 5, 6, 8 e 10, então cada capa cai em pixel inteiro (sem fresta entre as capas).
+ * Na 7x7 e na 9x9 não é: `gridLayout` arredonda as posições para o pixel da imagem final.
  */
 export const GRID_SCALE = 1.6;
 /** Lado da imagem final, em pixels. */
@@ -25,7 +25,7 @@ export type GridCell = {
 
 /**
  * Posição de cada quadrado da grade, linha por linha, da esquerda para a direita. Tudo cai em pixel
- * inteiro da imagem final; quando a conta não fecha (7x7), o quadrado arredonda para cima e pode
+ * inteiro da imagem final; quando a conta não fecha (7x7 e 9x9), o quadrado arredonda para cima e pode
  * passar 1 px por baixo do vizinho, para não aparecer fresta.
  */
 export function gridLayout(size: GridSize): GridCell[] {
@@ -65,7 +65,7 @@ export function storiesRows(cols: StoriesColumns): number {
   return STORIES_ROWS[cols];
 }
 
-/** Colunas válidas nos Stories: a 6x6 e a 7x7 do quadrado viram 5 colunas. */
+/** Colunas válidas nos Stories: da 6x6 em diante, o quadrado vira 5 colunas. */
 export function storiesColumns(size: GridSize): StoriesColumns {
   return size > 5 ? 5 : (size as StoriesColumns);
 }
@@ -91,7 +91,7 @@ export function gridFrame(format: GridFormat): { width: number; height: number; 
     : { width: GRID_SIDE, height: GRID_SIDE, scale: GRID_SCALE };
 }
 
-/** Quadrados da grade no formato escolhido (`size` = 3 a 7 colunas). */
+/** Quadrados da grade no formato escolhido (`size` = 3 a 10 colunas). */
 export function gridCells(size: GridSize, format: GridFormat): GridCell[] {
   return format === "stories" ? storiesLayout(storiesColumns(size)) : gridLayout(size);
 }

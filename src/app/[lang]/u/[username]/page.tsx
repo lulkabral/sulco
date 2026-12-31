@@ -2,6 +2,7 @@ import { ChooseAnotherPeriod } from "@/components/PeriodPicker";
 import type { Metadata } from "next";
 import dynamic from "next/dynamic";
 import { artistPictures } from "@/lib/artist-image";
+import { GRID_MAX_ITEMS } from "@/lib/grid/layout";
 import { gridLists } from "@/lib/grid/lists";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -61,9 +62,7 @@ const Overview = dynamic(() => import("@/components/overview/Overview").then((m)
 
 /** Itens das listas da Visão geral e dos cards de Tops. */
 const EXPANDED_LIMIT = 20;
-/** Álbuns e artistas buscados: o bastante para a grade 7x7 (49), numa chamada só de cada. */
-const TOP_LIMIT = 50;
-/** Álbuns usados fora da Grade (Visão geral, Recap e Tops). */
+/** Álbuns buscados fora da Grade (Visão geral, Recap e Tops). A Grade busca GRID_MAX_ITEMS. */
 const ALBUM_LIMIT = 25;
 /** Itens na imagem do recap: até 15 artistas (Lineup), 5 músicas e 9 álbuns (Mosaico). */
 const RECAP_ARTISTS = 15;
@@ -132,12 +131,15 @@ function safeDecode(value: string): string {
 function loadTops(username: string, period: UiPeriod, tab: Tab, gate: Limiter) {
   const needsTotal = (tab === "recap" || tab === "overview" || tab === "tops") && period !== "overall";
   const range = currentPeriodRange(period);
+  // Só a Grade precisa das listas compridas (até 10x10), numa chamada de cada, como as outras abas.
+  const grid = tab === "grade";
   // A ordem é a da fila. Os artistas por último: nos 30 dias (o padrão) o topo da página já pediu
   // essa mesma lista, e a chamada é aproveitada sem ocupar o lugar de outra.
   const tracks = gate(() => getTop(username, "tracks", period, EXPANDED_LIMIT));
-  const albums = gate(() => getTop(username, "albums", period, TOP_LIMIT));
+  const albums = gate(() => getTop(username, "albums", period, grid ? GRID_MAX_ITEMS : ALBUM_LIMIT));
   const total = needsTotal ? gate(() => getScrobbleTotal(username, range.from, range.to)) : null;
-  const artists = gate(() => getTop(username, "artists", period, TOP_LIMIT));
+  // 20 artistas: a lista abre em 10 (expande até 20) e o cálculo de gêneros usa todos.
+  const artists = gate(() => getTop(username, "artists", period, grid ? GRID_MAX_ITEMS : GENRE_ARTISTS));
   const tops = Promise.all([artists, tracks, albums, total]);
   // Quem espera trata o erro; isto só evita o aviso de erro "sem dono" se ninguém chegar a esperar
   // (ex.: usuário inexistente).
@@ -170,14 +172,14 @@ async function Profile({ params, searchParams }: Pick<PageProps<"/[lang]/u/[user
   let topArtist: string | null = null;
   try {
     // 2 chamadas juntas: dados do usuário e capas do último ano para a faixa do topo
-    // (a faixa não muda ao trocar de período). Pede TOP_LIMIT (50) para bater no mesmo
+    // (a faixa não muda ao trocar de período). Pede ALBUM_LIMIT (25) para bater no mesmo
     // cache de TopLists quando o período escolhido for "Último ano".
     // A 3ª chamada (artistas dos últimos 30 dias) é a mesma do período padrão: o cache é dividido
     // com TopLists. Ela dá a linha "Quem mais tocou nos últimos 30 dias" no topo.
     const header = Promise.all([
       gate(() => getUserInfo(username.value)),
-      gate(() => getTop(username.value, "albums", "12month", TOP_LIMIT)).catch(() => null),
-      gate(() => getTop(username.value, "artists", "1month", TOP_LIMIT)).catch(() => null),
+      gate(() => getTop(username.value, "albums", "12month", ALBUM_LIMIT)).catch(() => null),
+      gate(() => getTop(username.value, "artists", "1month", GENRE_ARTISTS)).catch(() => null),
     ]);
     // As listas do período começam junto com o topo, em vez de esperar por ele. Mês, ano e dias
     // livres são montados no navegador, e o Caixote não usa nada disso.
@@ -322,11 +324,10 @@ async function TopLists({
     );
   }
 
-  // As listas completas (50) são só da Grade; o resto usa o começo delas.
+  // As listas compridas (100) são só da Grade; o resto usa o começo delas.
   const allAlbums = albums.items as TopAlbum[];
   const allArtists = artists.items as TopArtist[];
   const albumItems = allAlbums.slice(0, ALBUM_LIMIT);
-  // 20 artistas: a lista abre em 10 (expande até 20) e o cálculo de gêneros usa todos.
   const artistItems = allArtists.slice(0, GENRE_ARTISTS);
   const trackItems = tracks.items as TopTrack[];
 

@@ -285,3 +285,4 @@ Protótipo aprovado pelo dono (`docs/prototipo-caixote/`, fora do git). Nome Cai
 
 - [x] Tamanhos 6x6 e 7x7 no Quadrado e 5x7 nos Stories.
 - [x] Escolha "Grade de: Álbuns | Artistas", com a foto de cada artista.
+- [x] Limite do Quadrado em 10x10 e fotos e capas pedidas em lotes de 10 (`/api/lastfm/images`).

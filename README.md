@@ -5,7 +5,7 @@
 ## O que faz
 
 - **Recap em imagem** (story 1080×1920): o álbum do período, artistas, músicas, álbuns e gêneros mais ouvidos. Quatro formatos (Toca-discos, Mosaico, Lineup e Clássico), seis opções de cor (incluindo a "Cor da capa") e, se quiser, total de scrobbles e minutos ouvidos (estimados).
-- **Grade de álbuns ou de artistas** (de 3x3 a 7x7, ou vertical para os Stories), com nome e número de reproduções opcionais.
+- **Grade de álbuns ou de artistas** (de 3x3 a 10x10, ou vertical para os Stories), com nome e número de reproduções opcionais.
 - **Períodos:** "Todo o tempo", últimos 7 dias, 30 dias, 3, 6 e 12 meses, e **escolher mês ou ano** num calendário: qualquer ano inteiro ("2026 até agora") ou qualquer mês fechado desde o cadastro no Last.fm.
 - Botões "Baixar imagem" e "Compartilhar" (menu do celular; no computador, copia a imagem). No celular, também dá para segurar a imagem e salvar. O recap leva a assinatura "sulco" e o crédito ao Last.fm; a grade é só das capas.
 - Sem cadastro e sem login: basta o username. Funciona com qualquer serviço que faça scrobble no Last.fm (Spotify, Deezer, YouTube Music etc.).

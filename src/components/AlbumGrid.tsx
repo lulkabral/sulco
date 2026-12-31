@@ -10,7 +10,7 @@ import { useCanvasSnapshot } from "@/lib/canvas/use-snapshot";
 import { SaveHint } from "./RecapImage";
 import { drawGrid } from "@/lib/grid/draw";
 import type { GridItem } from "@/lib/grid/lists";
-import { albumCover, findCover } from "@/lib/lookups";
+import { gridImage } from "@/lib/lookups";
 import { IMPORT_KEY, serializeImport } from "@/lib/caixote/store";
 import { userPageHref } from "@/lib/tabs";
 import {
@@ -62,7 +62,7 @@ export function AlbumGrid({ username, period, periodLabel, albums, artists }: Pr
 
   const items = kind === "artists" ? artists : albums;
   const stories = format === "stories";
-  // Nos Stories a 6x6 e a 7x7 não existem: valem como 5 colunas.
+  // Nos Stories não há mais que 5 colunas: da 6x6 em diante, valem 5.
   const cols = stories ? storiesColumns(size) : size;
   const rows = stories ? storiesRows(storiesColumns(size)) : size;
   const frame = gridFrame(format);
@@ -133,8 +133,7 @@ export function AlbumGrid({ username, period, periodLabel, albums, artists }: Pr
     needed.forEach((a, i) => {
       // Artista: busca a foto (sem foto, a capa do disco dele). Álbum sem capa na lista: pergunta à
       // página do álbum (às vezes ela tem).
-      const found = a.lookup ? findCover(a.lookup, "high") : albumCover(a);
-      found.then((url) => {
+      gridImage(a).then((url) => {
         if (cancelled) return;
         if (!url) {
           gotHd[i] = true;
@@ -273,7 +272,7 @@ export function AlbumGrid({ username, period, periodLabel, albums, artists }: Pr
             value={format}
             onChange={(f) => {
               setFormat(f);
-              // A 6x6 e a 7x7 viram 5 colunas nos Stories; o seletor mostra a escolha que vale.
+              // Da 6x6 em diante, os Stories usam 5 colunas; o seletor mostra a escolha que vale.
               if (f === "stories") setSize(storiesColumns(size));
             }}
             hint={stories ? t.grid.storiesHint : undefined}
@@ -285,6 +284,7 @@ export function AlbumGrid({ username, period, periodLabel, albums, artists }: Pr
             options={sizeOptions.map((s) => ({ id: s, label: `${s}×${stories ? storiesRows(storiesColumns(s)) : s}` }))}
             value={cols}
             onChange={setSize}
+            columns={stories ? undefined : 4}
             hint={items.length < cols * rows ? t.grid.few[kind](items.length) : undefined}
           />
 
@@ -328,7 +328,7 @@ export function AlbumGrid({ username, period, periodLabel, albums, artists }: Pr
   );
 }
 
-/** Escolha única em pílula, com o destaque que desliza até a opção marcada. */
+/** Escolha única em pílula, com o destaque que desliza até a opção marcada. `columns` quebra em fileiras. */
 function Segmented<T extends string | number>({
   legend,
   name,
@@ -336,6 +336,7 @@ function Segmented<T extends string | number>({
   value,
   onChange,
   hint,
+  columns = options.length,
 }: {
   legend: string;
   name: string;
@@ -343,19 +344,26 @@ function Segmented<T extends string | number>({
   value: T;
   onChange: (id: T) => void;
   hint?: string;
+  columns?: number;
 }) {
   const index = Math.max(0, options.findIndex((o) => o.id === value));
+  const rows = Math.ceil(options.length / columns);
   return (
     <fieldset>
       <legend className="mb-2.5 text-xs font-bold uppercase tracking-[0.12em] text-stage-faint">{legend}</legend>
       <div
-        className="relative grid rounded-full border border-stage-line bg-stage p-1"
-        style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+        // 1.4rem: a mesma curva da pílula de uma fileira (metade da altura dela).
+        className="relative grid rounded-[1.4rem] border border-stage-line bg-stage p-1"
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
       >
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-y-1 left-1 z-0 rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none"
-          style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${index * 100}%)` }}
+          className="pointer-events-none absolute left-1 top-1 z-0 rounded-full bg-stage-ink transition-transform duration-300 ease-smooth motion-reduce:transition-none"
+          style={{
+            width: `calc((100% - 0.5rem) / ${columns})`,
+            height: `calc((100% - 0.5rem) / ${rows})`,
+            transform: `translate(${(index % columns) * 100}%, ${Math.floor(index / columns) * 100}%)`,
+          }}
         />
         {options.map((o) => (
           <label key={o.id} className="relative z-10 cursor-pointer">
